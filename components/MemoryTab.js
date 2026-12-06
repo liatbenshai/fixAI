@@ -1,0 +1,113 @@
+'use client';
+import {useState,useEffect,useMemo} from 'react';
+import {confidence,ruleAction} from '../lib/learn.js';
+import {updateRule,deleteRule,addRules,loadRules,countJobs} from '../lib/db.js';
+import {triggerDL} from '../lib/files.js';
+
+const ACT={auto:['b-auto','מתקן אוטומטית'],flag:['b-flag','מסמן לבדיקה'],off:['b-off','עוד לומד'],manual:['b-manual','מילון קבוע']};
+const SRC={edit:'עריכה',pair:'זוג קבצים',manual:'ידני',foreign:'שיבוש שפה'};
+
+export default function MemoryTab({rules,settings,refreshRules}){
+  const [q,setQ]=useState('');
+  const [filter,setFilter]=useState('all');
+  const [jobs,setJobs]=useState(0);
+  const [err,setErr]=useState('');
+  const [nw,setNw]=useState({wrong:'',right:'',word:false});
+  useEffect(()=>{countJobs().then(setJobs).catch(()=>{});},[rules]);
+  const th={autoConf:settings.autoConf,autoMin:settings.autoMin,flagConf:settings.flagConf};
+
+  const list=useMemo(()=>rules.map(r=>({...r,act:ruleAction(r,th),conf:confidence(r)}))
+    .filter(r=>filter==='all'||r.act===filter)
+    .filter(r=>!q||r.wrong.includes(q)||r.right.includes(q))
+    .sort((a,b)=>(b.fixed-a.fixed)||(b.conf-a.conf)),[rules,q,filter,settings]);// eslint-disable-line
+  const count=k=>rules.filter(r=>ruleAction(r,th)===k).length;
+
+  const act=fn=>async(...a)=>{setErr('');try{await fn(...a);await refreshRules();}catch(e){setErr(e.message);}};
+  const setMode=act((id,mode)=>updateRule(id,{mode}));
+  const setRight=act((id,right)=>updateRule(id,{right}));
+  const del=act(async id=>{if(confirm('למחוק את הכלל הזה מהזיכרון?'))await deleteRule(id);});
+  const addManual=act(async()=>{
+    if(!nw.wrong.trim())return;
+    await addRules([{wrong:nw.wrong.trim(),right:nw.right,word:nw.word,source:'manual',mode:'always'}]);
+    setNw({wrong:'',right:'',word:false});
+  });
+
+  // ייבוא המילון מהגרסה הקודמת של העמוד (קובץ JSON שיוצא משם), או גיבוי מלא מכאן
+  const importFile=act(async e=>{
+    const f=e.target.files[0];e.target.value='';if(!f)return;
+    const data=JSON.parse(await f.text());
+    if(!Array.isArray(data))throw new Error('הקובץ אינו מילון תקין');
+    const rows=data.map(d=>d.find!=null
+      ?{wrong:String(d.find).trim(),right:String(d.replace||''),word:!!d.word,source:'manual',mode:'always'}
+      :{wrong:d.wrong,right:d.right,word:!!d.word,source:d.source||'edit',mode:d.mode||'learn',fixed:d.fixed||0,kept:d.kept||0,examples:d.examples||[]})
+      .filter(r=>r.wrong);
+    await addRules(rows);
+    alert('יובאו '+rows.length+' כללים.');
+  });
+  const exportAll=async()=>{
+    const all=await loadRules();
+    const out=all.map(({wrong,right,word,source,mode,fixed,kept,examples})=>({wrong,right,word,source,mode,fixed,kept,examples}));
+    triggerDL(new Blob([JSON.stringify(out,null,2)],{type:'application/json'}),'גיבוי-זיכרון-תמלול.json');
+  };
+
+  return (
+    <div className="wrap one">
+      <div className="card">
+        <h2>מה המערכת יודעת</h2>
+        <div className="stats">
+          <div className="stat"><b>{count('auto')}</b><span>מתוקנות אוטומטית</span></div>
+          <div className="stat"><b>{count('flag')}</b><span>מסומנות לבדיקה</span></div>
+          <div className="stat"><b>{count('off')}</b><span>עוד לומדת</span></div>
+          <div className="stat"><b>{count('manual')}</b><span>מילון קבוע</span></div>
+          <div className="stat"><b>{jobs}</b><span>עבודות שנלמדו</span></div>
+        </div>
+        <p className="hint">כל טעות מקבלת ביטחון לפי כמה פעמים תיקנת אותה, מול כמה פעמים אותה מילה הופיעה והשארת אותה. מעל הסף שבהגדרות המערכת מתקנת לבד ומסמנת בירוק; מתחת לו היא רק מסמנת בסגול. אפשר לקבוע לכל כלל ידנית: תמיד לתקן, רק לסמן, או לכבות.</p>
+        <div className="row">
+          <input className="search" placeholder="חיפוש מילה" value={q} onChange={e=>setQ(e.target.value)}/>
+          <select value={filter} onChange={e=>setFilter(e.target.value)} className="search" style={{minWidth:150}}>
+            <option value="all">הכול</option><option value="auto">מתקן אוטומטית</option><option value="flag">מסמן לבדיקה</option>
+            <option value="off">עוד לומד / כבוי</option><option value="manual">מילון קבוע</option>
+          </select>
+          <button className="btn btn-ghost btn-sm" onClick={exportAll}>גיבוי הזיכרון לקובץ</button>
+          <label className="btn btn-ghost btn-sm">ייבוא מילון או גיבוי<input type="file" accept=".json" hidden onChange={importFile}/></label>
+        </div>
+        {err&&<p className="err">{err}</p>}
+      </div>
+
+      <div className="card">
+        <h2>הוספה ידנית למילון הקבוע</h2>
+        <p className="hint">מילון קבוע מוחל תמיד, לפני כל השאר, כמו המילון בגרסה הקודמת.</p>
+        <div className="row">
+          <input className="search" placeholder="למצוא" value={nw.wrong} onChange={e=>setNw({...nw,wrong:e.target.value})}/>
+          <input className="search" placeholder="להחליף ב־" value={nw.right} onChange={e=>setNw({...nw,right:e.target.value})}/>
+          <label className="opt" style={{padding:0}}><input type="checkbox" checked={nw.word} onChange={e=>setNw({...nw,word:e.target.checked})}/><span>מילה שלמה</span></label>
+          <button className="btn btn-primary btn-sm" onClick={addManual}>+ הוספה</button>
+        </div>
+      </div>
+
+      <div className="card">
+        <table className="memtable">
+          <thead><tr><th>התוכנה כותבת</th><th>נכון</th><th>תוקן</th><th>נשאר</th><th>ביטחון</th><th>מה קורה</th><th>הגדרה</th><th></th></tr></thead>
+          <tbody>
+            {!list.length&&<tr><td colSpan={8} className="empty">אין עדיין כללים. המערכת לומדת מכל תמליל שתתקני ומכל זוג קבצים שתעלי.</td></tr>}
+            {list.map(r=>(
+              <tr key={r.id}>
+                <td className="w">{r.wrong}<small>{SRC[r.source]||r.source}{r.examples&&r.examples[0]?' · '+r.examples[0]:''}</small></td>
+                <td><input type="text" defaultValue={r.right} onBlur={e=>{if(e.target.value!==r.right)setRight(r.id,e.target.value);}}/></td>
+                <td className="cnt">{r.source==='manual'?'':r.fixed}</td>
+                <td className="cnt">{r.source==='manual'?'':r.kept}</td>
+                <td className="cnt">{r.source==='manual'?'':Math.round(r.conf*100)+'%'}</td>
+                <td><span className={'badge '+ACT[r.act][0]}>{r.act==='off'&&r.mode==='off'?'כבוי':ACT[r.act][1]}</span></td>
+                <td>{r.source==='manual'
+                  ?<select value={r.mode==='off'?'off':'always'} onChange={e=>setMode(r.id,e.target.value)}><option value="always">פעיל</option><option value="off">כבוי</option></select>
+                  :<select value={r.mode} onChange={e=>setMode(r.id,e.target.value)}>
+                    <option value="learn">לפי הלמידה</option><option value="always">תמיד לתקן</option>
+                    <option value="flag">רק לסמן</option><option value="off">כבוי</option></select>}</td>
+                <td><button className="btn btn-danger btn-sm" onClick={()=>del(r.id)}>מחיקה</button></td>
+              </tr>))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
