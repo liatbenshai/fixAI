@@ -1,18 +1,18 @@
 'use client';
 import {useState,useEffect,useMemo} from 'react';
-import {confidence,ruleAction} from '../lib/learn.js';
+import {confidence,generalAction as ruleAction,ctxAction,ctxLabel,tokens} from '../lib/learn.js';
 import {updateRule,deleteRule,addRules,loadRules,countJobs} from '../lib/db.js';
 import {triggerDL} from '../lib/files.js';
 
-const ACT={auto:['b-auto','מתקן אוטומטית'],flag:['b-flag','מסמן לבדיקה'],off:['b-off','עוד לומד'],manual:['b-manual','מילון קבוע']};
-const SRC={edit:'עריכה',pair:'זוג קבצים',manual:'ידני',foreign:'שיבוש שפה'};
+const ACT={ctx:['b-off','רק לפי הקשר'],auto:['b-auto','מתקן אוטומטית'],flag:['b-flag','מסמן לבדיקה'],off:['b-off','עוד לומד'],manual:['b-manual','מילון קבוע']};
+const SRC={edit:'עריכה',pair:'זוג קבצים',manual:'ידני',foreign:'שיבוש שפה',context:'ידני לפי הקשר'};
 
 export default function MemoryTab({rules,settings,refreshRules}){
   const [q,setQ]=useState('');
   const [filter,setFilter]=useState('all');
   const [jobs,setJobs]=useState(0);
   const [err,setErr]=useState('');
-  const [nw,setNw]=useState({wrong:'',right:'',word:false});
+  const [nw,setNw]=useState({wrong:'',right:'',word:false,after:'',before:''});
   useEffect(()=>{countJobs().then(setJobs).catch(()=>{});},[rules]);
   const th={autoConf:settings.autoConf,autoMin:settings.autoMin,flagConf:settings.flagConf};
 
@@ -28,9 +28,27 @@ export default function MemoryTab({rules,settings,refreshRules}){
   const del=act(async id=>{if(confirm('למחוק את הכלל הזה מהזיכרון?'))await deleteRule(id);});
   const addManual=act(async()=>{
     if(!nw.wrong.trim())return;
-    await addRules([{wrong:nw.wrong.trim(),right:nw.right,word:nw.word,source:'manual',mode:'always'}]);
-    setNw({wrong:'',right:'',word:false});
+    const after=tokens(nw.after).join(' '), before=tokens(nw.before).join(' ');
+    if(!after&&!before){
+      await addRules([{wrong:nw.wrong.trim(),right:nw.right,word:nw.word,source:'manual',mode:'always'}]);
+    }else{
+      // כלל לפי הקשר: המילה מתוקנת רק כשההקשר מתאים
+      const wrong=tokens(nw.wrong).join(' '), right=nw.right.trim();
+      const ctx={};
+      if(after)ctx['a:'+after]={fixed:0,kept:0,mode:'always'};
+      if(before)ctx['b:'+before]={fixed:0,kept:0,mode:'always'};
+      const ex=rules.find(r=>r.wrong===wrong&&r.right===right&&r.source!=='manual');
+      if(ex)await updateRule(ex.id,{contexts:{...(ex.contexts||{}),...ctx}});
+      else await addRules([{wrong,right,source:'context',mode:'learn',contexts:ctx}]);
+    }
+    setNw({wrong:'',right:'',word:false,after:'',before:''});
   });
+  const setCtxMode=act((r,key,mode)=>updateRule(r.id,{contexts:{...r.contexts,[key]:{...r.contexts[key],mode}}}));
+  const delCtx=act((r,key)=>{const c={...r.contexts};delete c[key];return updateRule(r.id,{contexts:c});});
+  // הקשרים שכדאי להציג: ידניים, או כאלה שמתנהגים אחרת מהכלל הכללי
+  const shownCtx=r=>Object.entries(r.contexts||{}).map(([key,c])=>({key,c,act:ctxAction(c,th)}))
+    .filter(x=>(x.c.mode&&x.c.mode!=='learn')||((x.c.fixed||0)+(x.c.kept||0)>=2&&x.act!==r.act))
+    .sort((a,b)=>((b.c.fixed||0)+(b.c.kept||0))-((a.c.fixed||0)+(a.c.kept||0)));
 
   // ייבוא המילון מהגרסה הקודמת של העמוד (קובץ JSON שיוצא משם), או גיבוי מלא מכאן
   const importFile=act(async e=>{
@@ -66,7 +84,7 @@ export default function MemoryTab({rules,settings,refreshRules}){
           <input className="search" placeholder="חיפוש מילה" value={q} onChange={e=>setQ(e.target.value)}/>
           <select value={filter} onChange={e=>setFilter(e.target.value)} className="search" style={{minWidth:150}}>
             <option value="all">הכול</option><option value="auto">מתקן אוטומטית</option><option value="flag">מסמן לבדיקה</option>
-            <option value="off">עוד לומד / כבוי</option><option value="manual">מילון קבוע</option>
+            <option value="ctx">רק לפי הקשר</option><option value="off">עוד לומד / כבוי</option><option value="manual">מילון קבוע</option>
           </select>
           <button className="btn btn-ghost btn-sm" onClick={exportAll}>גיבוי הזיכרון לקובץ</button>
           <label className="btn btn-ghost btn-sm">ייבוא מילון או גיבוי<input type="file" accept=".json" hidden onChange={importFile}/></label>
@@ -75,12 +93,14 @@ export default function MemoryTab({rules,settings,refreshRules}){
       </div>
 
       <div className="card">
-        <h2>הוספה ידנית למילון הקבוע</h2>
-        <p className="hint">מילון קבוע מוחל תמיד, לפני כל השאר, כמו המילון בגרסה הקודמת.</p>
+        <h2>הוספת תיקון ידני</h2>
+        <p className="hint">בלי הקשר: נכנס למילון הקבוע ומוחל תמיד, כמו בגרסה הקודמת. עם הקשר: המילה מתוקנת רק כשאחריה או לפניה מופיעות המילים שכתבת, למשל "הושאר" ל"אושר" רק כשאחריה "פה אחד".</p>
         <div className="row">
           <input className="search" placeholder="למצוא" value={nw.wrong} onChange={e=>setNw({...nw,wrong:e.target.value})}/>
           <input className="search" placeholder="להחליף ב־" value={nw.right} onChange={e=>setNw({...nw,right:e.target.value})}/>
-          <label className="opt" style={{padding:0}}><input type="checkbox" checked={nw.word} onChange={e=>setNw({...nw,word:e.target.checked})}/><span>מילה שלמה</span></label>
+          <input className="search" placeholder="רק כשאחריה (לא חובה)" value={nw.after} onChange={e=>setNw({...nw,after:e.target.value})}/>
+          <input className="search" placeholder="רק כשלפניה (לא חובה)" value={nw.before} onChange={e=>setNw({...nw,before:e.target.value})}/>
+          {!nw.after&&!nw.before&&<label className="opt" style={{padding:0}}><input type="checkbox" checked={nw.word} onChange={e=>setNw({...nw,word:e.target.checked})}/><span>מילה שלמה</span></label>}
           <button className="btn btn-primary btn-sm" onClick={addManual}>+ הוספה</button>
         </div>
       </div>
@@ -92,11 +112,19 @@ export default function MemoryTab({rules,settings,refreshRules}){
             {!list.length&&<tr><td colSpan={8} className="empty">אין עדיין כללים. המערכת לומדת מכל תמליל שתתקני ומכל זוג קבצים שתעלי.</td></tr>}
             {list.map(r=>(
               <tr key={r.id}>
-                <td className="w">{r.wrong}<small>{SRC[r.source]||r.source}{r.examples&&r.examples[0]?' · '+r.examples[0]:''}</small></td>
+                <td className="w">{r.wrong}<small>{SRC[r.source]||r.source}{r.examples&&r.examples[0]?' · '+r.examples[0]:''}</small>
+                  {shownCtx(r).map(({key,c,act:ca})=>(
+                    <div key={key} className="ctxrow">
+                      <span className={'badge '+ACT[ca][0]}>{ctxLabel(key)}: {ca==='auto'?'מתקן':ca==='flag'?'מסמן':'לא מתקן'}</span>
+                      {c.mode!=='always'&&<span className="ex">תוקן {c.fixed||0}, נשאר {c.kept||0}</span>}
+                      <select value={c.mode||'learn'} onChange={e=>setCtxMode(r,key,e.target.value)}>
+                        <option value="learn">לפי הלמידה</option><option value="always">תמיד לתקן</option><option value="flag">רק לסמן</option><option value="off">לא לתקן כאן</option></select>
+                      <button className="btn btn-danger btn-sm" onClick={()=>delCtx(r,key)}>✕</button>
+                    </div>))}</td>
                 <td><input type="text" defaultValue={r.right} onBlur={e=>{if(e.target.value!==r.right)setRight(r.id,e.target.value);}}/></td>
                 <td className="cnt">{r.source==='manual'?'':r.fixed}</td>
                 <td className="cnt">{r.source==='manual'?'':r.kept}</td>
-                <td className="cnt">{r.source==='manual'?'':Math.round(r.conf*100)+'%'}</td>
+                <td className="cnt">{r.source==='manual'||(r.source==='context'&&!r.fixed)?'':Math.round(r.conf*100)+'%'}</td>
                 <td><span className={'badge '+ACT[r.act][0]}>{r.act==='off'&&r.mode==='off'?'כבוי':ACT[r.act][1]}</span></td>
                 <td>{r.source==='manual'
                   ?<select value={r.mode==='off'?'off':'always'} onChange={e=>setMode(r.id,e.target.value)}><option value="always">פעיל</option><option value="off">כבוי</option></select>

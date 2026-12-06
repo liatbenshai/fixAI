@@ -1,7 +1,7 @@
 'use client';
 import {useState} from 'react';
 import {runPipeline} from '../lib/engine.js';
-import {learnFromPair,contentOfLines,contentOfText,ruleKey} from '../lib/learn.js';
+import {learnFromPair,contentOfLines,contentOfText,ruleKey,ctxLabel} from '../lib/learn.js';
 import {saveLearning,saveJob} from '../lib/db.js';
 import {readTextFile} from '../lib/files.js';
 
@@ -19,7 +19,7 @@ export default function PairTab({rules,settings,refreshRules}){
   function compare(){
     if(!raw.trim()||!fin.trim()){alert('צריך גם את הפלט הגולמי וגם את הנוסח הסופי.');return;}
     // אותם כללים קבועים כמו בתיקון רגיל, כדי שהשוואה תמצא רק טעויות מילים ולא עיצוב
-    const r=runPipeline(raw,{opts:{...settings.opts,optKw:false,optForeign:false},year:'',kwText:'',
+    const r=runPipeline(raw,{opts:{...settings.opts,optKw:false,optForeign:false},params:settings.params,year:'',kwText:'',
       alwaysRules:rules.filter(x=>x.source==='manual'&&x.mode!=='off').map(x=>({find:x.wrong,replace:x.right,word:x.word}))});
     const base=contentOfLines(r.baseline);
     const L=learnFromPair(base,contentOfText(fin),rules);
@@ -95,7 +95,7 @@ export default function PairTab({rules,settings,refreshRules}){
                 <td><input type="text" value={edits[k]!=null?edits[k]:c.right} onChange={e=>setEdits(x=>({...x,[k]:e.target.value}))}/></td>
                 <td className="cnt">{c.count}</td>
                 <td className="cnt">{res.L.kept[k]||0}</td>
-                <td className="ex">{c.examples[0]}</td>
+                <td className="ex">{c.examples[0]}{(()=>{const top=Object.entries(c.ctx||{}).filter(([,n])=>n>=2).sort((a,b)=>b[1]-a[1])[0];return top?<><br/>חוזר {ctxLabel(top[0])} ({top[1]})</>:null;})()}</td>
               </tr>);})}</tbody></table>
         </>:<p className="empty">לא נמצאו טעויות חדשות.</p>}
         <button className="btn btn-primary" style={{marginTop:12}} onClick={save} disabled={busy}>{busy?'שומרת...':'שמירה בזיכרון'}</button>

@@ -100,3 +100,12 @@
   .ex{font-size:.78rem;color:var(--muted);font-weight:300}
   .numin{width:70px;border:1px solid var(--line);border-radius:6px;padding:5px 8px;font-family:'Heebo'}
   .learnmsg{background:var(--green-bg);border:1px solid #b9dcc9;color:var(--green);border-radius:8px;padding:10px 14px;margin-top:10px;font-size:.9rem}
+  .ctxrow{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:5px;font-weight:400}
+  .ctxrow select{font-size:.8rem;padding:2px 4px}
+  .ctxrow .btn-sm{padding:1px 7px}
+  .param{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center;padding:7px 0;border-bottom:1px solid #eceff2}
+  .param b{font-weight:500}
+  .param small{display:block;color:var(--muted);font-weight:300}
+  .param select,.param input[type=text]{border:1px solid var(--line);border-radius:6px;padding:5px 8px;font-family:'Heebo';background:#fff}
+  .param input[type=text]{width:260px}
+  .sample{background:#f5f8fb;border:1px solid var(--line);border-radius:8px;padding:10px 12px;font-size:.9rem;line-height:1.8;margin-top:10px}

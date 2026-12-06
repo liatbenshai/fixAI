@@ -13,6 +13,7 @@ create table if not exists public.rules (
   fixed       integer not null default 0,     -- כמה פעמים תיקנת את זה
   kept        integer not null default 0,     -- כמה פעמים זה הופיע והשארת
   examples    jsonb not null default '[]'::jsonb,
+  contexts    jsonb not null default '{}'::jsonb, -- הקשרים: {"a:פה אחד": {fixed, kept, mode}}
   created_at  timestamptz not null default now(),
   updated_at  timestamptz not null default now(),
   unique (user_id, wrong, "right")
@@ -54,3 +55,6 @@ create policy "own settings" on public.settings for all
 
 create index if not exists rules_user_idx on public.rules(user_id);
 create index if not exists jobs_user_idx on public.jobs(user_id, created_at desc);
+
+-- עדכון למסד שכבר קיים (הוספת הקשרים). בטוח להריץ גם אם כבר קיים.
+alter table public.rules add column if not exists contexts jsonb not null default '{}'::jsonb;

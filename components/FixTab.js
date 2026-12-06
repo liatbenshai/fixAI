@@ -1,7 +1,7 @@
 'use client';
 import {useState,useRef,useEffect} from 'react';
-import {runPipeline,analyzeSpeakers,parseLines,escHtml,NOTE_CROSS} from '../lib/engine.js';
-import {makeLearnFn,learnFromPair,contentOfLines,confidence} from '../lib/learn.js';
+import {runPipeline,analyzeSpeakers,parseLines,escHtml,DEFAULT_PARAMS} from '../lib/engine.js';
+import {makeLearnFn,learnFromPair,contentOfLines,confidence,ctxLabel} from '../lib/learn.js';
 import {saveLearning,saveJob} from '../lib/db.js';
 import {buildDocx} from '../lib/docx.js';
 import {readTextFile,triggerDL,OPTIONS} from '../lib/files.js';
@@ -70,7 +70,7 @@ export default function FixTab({rules,settings,refreshRules}){
     const learned=rules.filter(r=>r.source!=='manual');
     const th={autoConf:settings.autoConf,autoMin:settings.autoMin,flagConf:settings.flagConf};
     const res=runPipeline(raw,{
-      opts,year:meta.fYear,kwText:settings.kw,speakerMap,genderMap,
+      opts,params:settings.params,year:meta.fYear,kwText:settings.kw,speakerMap,genderMap,
       alwaysRules:rules.filter(r=>r.source==='manual'&&r.mode!=='off').map(r=>({find:r.wrong,replace:r.right,word:r.word})),
       learnFn:on('optLearn')?makeLearnFn(learned,th):null
     });
@@ -78,7 +78,7 @@ export default function FixTab({rules,settings,refreshRules}){
     setReport(res.report);setForeign(res.foreign);setMsg('');
     pv.current.innerHTML=res.lines.map(l=>{
       const c=escHtml(l.content)
-        .replace(/([af])([^]*)/g,(m,k,id)=>`<mark class="lrn-${k}" data-id="${id}">`).replace(//g,'</mark>')
+        .replace(/\uE000([af])([^\uE001~]*)(?:~([^\uE001]*))?\uE001/g,(m,k,id,c)=>`<mark class="lrn-${k}" data-id="${id}" data-ctx="${c||''}">`).replace(/\uE002/g,'</mark>')
         .replace(/⁦/g,'<mark>').replace(/⁨/g,'<mark class="kw">').replace(/⁩/g,'</mark>');
       return l.speaker?'<p><b class="sp">'+escHtml(l.speaker)+':</b>   '+c+'</p>':'<p>'+c+'</p>';
     }).join('');
@@ -94,7 +94,7 @@ export default function FixTab({rules,settings,refreshRules}){
     const m=ms[cur];
     if(m&&m.dataset.id&&run.current){
       const r=run.current.rulesById.get(m.dataset.id);
-      if(r)info={auto:m.classList.contains('lrn-a'),r};
+      if(r){const c=m.dataset.ctx;info={auto:m.classList.contains('lrn-a'),r,ctx:c||'',cs:c&&r.contexts?r.contexts[c]:null};}
     }
     setNav({cur,count:ms.length,info});
   }
@@ -156,7 +156,7 @@ export default function FixTab({rules,settings,refreshRules}){
   // אם המשכת לערוך אחרי זה: רק השינויים החדשים, בלי לספור פעמיים.
   async function learnNow(silent){
     if(!run.current||busy)return;
-    const finalContent=previewParas().filter(p=>p.text.trim()!==NOTE_CROSS).map(p=>p.text).join(' ');
+    const finalContent=previewParas().filter(p=>p.text.trim()!==((settings.params&&settings.params.crossText)||DEFAULT_PARAMS.crossText)).map(p=>p.text).join(' ');
     const incremental=run.current.learnedFrom!=null;
     const base=incremental?run.current.learnedFrom:run.current.baselineContent;
     if(incremental&&base===finalContent){if(!silent)setMsg('אין עריכות חדשות מאז הלמידה האחרונה.');return;}
@@ -308,7 +308,9 @@ export default function FixTab({rules,settings,refreshRules}){
               {nav.info.auto
                 ?<>תוקן אוטומטית: <b>{nav.info.r.wrong}</b> ← <b>{nav.info.r.right}</b></>
                 :<>חשוד: התוכנה כותבת לפעמים <b>{nav.info.r.wrong}</b> במקום <b>{nav.info.r.right}</b></>}
-              <span className="ex">(תיקנת {nav.info.r.fixed} פעמים, השארת {nav.info.r.kept}, ביטחון {Math.round(confidence(nav.info.r)*100)}%)</span>
+              {nav.info.ctx
+                ?<span className="ex">(בהקשר: {ctxLabel(nav.info.ctx)}{nav.info.cs&&nav.info.cs.mode==='always'?', כלל ידני':nav.info.cs?`, תיקנת ${nav.info.cs.fixed||0}, השארת ${nav.info.cs.kept||0}`:''})</span>
+                :<span className="ex">(תיקנת {nav.info.r.fixed} פעמים, השארת {nav.info.r.kept}, ביטחון {Math.round(confidence(nav.info.r)*100)}%)</span>}
               {nav.info.auto
                 ?<button className="btn btn-danger btn-sm" onClick={()=>unwrapCurrent(nav.info.r.wrong)}>↶ להחזיר ל"{nav.info.r.wrong}"</button>
                 :<button className="btn btn-primary btn-sm" onClick={()=>unwrapCurrent(nav.info.r.right)}>להחליף ב"{nav.info.r.right}"</button>}
