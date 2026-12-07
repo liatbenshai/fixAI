@@ -192,3 +192,5 @@ select.mv{font-size:12px;padding:3px 4px;max-width:120px}
 .exinfo div{display:flex;justify-content:space-between;gap:8px}
 .exinfo span{color:var(--muted)}
 .exinfo b{font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:170px}
+.spact{font-size:.8rem;border:1px solid var(--line);border-radius:6px;background:var(--panel);color:var(--ink);margin-right:4px;padding:0 2px;cursor:pointer;width:34px}
+.sptable input[type=text]{border-color:var(--line)!important;background:var(--panel)!important}
