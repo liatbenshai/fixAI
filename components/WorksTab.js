@@ -6,6 +6,7 @@ import {parseLines} from '../lib/engine.js';
 import {assignKnown} from '../lib/speakers.js';
 import {processRaw,fmtTime,dateFromName,isoToHeb} from '../lib/doc.js';
 import {foldersOf,newFolderId,baseName} from '../lib/folders.js';
+import {listTemplates} from '../lib/templates.js';
 import {canPick,pickAudio,audioDuration,saveHandle,mb} from '../lib/audio.js';
 
 /* ---------- עבודה חדשה: קליטה ועיבוד ראשוני ---------- */
@@ -166,12 +167,18 @@ function NewWork({rules,settings,setSettings,folderId,onCreated,onCancel}){
 function FolderForm({init,onSave,onCancel}){
   const [name,setName]=useState(init?init.name:'');
   const [order,setOrder]=useState(init?init.order||'':'');
+  const [tpl,setTpl]=useState(init?init.template||'':'');
+  const [tpls,setTpls]=useState([]);
+  useEffect(()=>{listTemplates().then(setTpls).catch(()=>{});},[]);
+  const save=()=>onSave({name:name.trim(),order:order.trim(),template:tpl||undefined});
   return (
     <div className="row folder-form">
       <input className="search" style={{flex:2,minWidth:160}} placeholder="שם התיקייה, למשל שם הלקוח" value={name} autoFocus onChange={e=>setName(e.target.value)}/>
       <input className="search" style={{flex:1,minWidth:110}} placeholder="מספר הזמנה" value={order} onChange={e=>setOrder(e.target.value)}
-        onKeyDown={e=>{if(e.key==='Enter'&&name.trim())onSave({name:name.trim(),order:order.trim()});}}/>
-      <button className="btn btn-primary btn-sm" disabled={!name.trim()} onClick={()=>onSave({name:name.trim(),order:order.trim()})}>שמירה</button>
+        onKeyDown={e=>{if(e.key==='Enter'&&name.trim())save();}}/>
+      {tpls.length>0&&<select className="search" style={{minWidth:130}} value={tpl} onChange={e=>setTpl(e.target.value)} title="דף הייצוא לתיקייה">
+        <option value="">דף ייצוא: ברירת המחדל</option>{tpls.map(t=><option key={t.id} value={t.id}>{t.name}</option>)}</select>}
+      <button className="btn btn-primary btn-sm" disabled={!name.trim()} onClick={save}>שמירה</button>
       <button className="btn btn-ghost btn-sm" onClick={onCancel}>ביטול</button>
     </div>
   );

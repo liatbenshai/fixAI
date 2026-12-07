@@ -9,6 +9,7 @@ import {readTextFile,triggerDL,OPTIONS} from '../lib/files.js';
 import {linesToHtml,withCodes} from '../lib/doc.js';
 import {autoCorrectAtCaret,isTrigger,useAutocorrect} from '../lib/autocorrect.js';
 import {folderOf,orderOf,baseName} from '../lib/folders.js';
+import {listTemplates,templateB64,templateIdFor} from '../lib/templates.js';
 import {typingBeforeKey,typingAfterWord,typingOf} from '../lib/typing.js';
 
 // דובר בלי שם: מספור נפרד לכל מין, לפי סדר ההופעה
@@ -40,6 +41,12 @@ export default function FixTab({rules,settings,refreshRules,work=null,onSaveWork
   /* ---------- עבודה פתוחה: טעינה ושמירה אוטומטית ---------- */
   const saveT=useRef(null);
   const metaRef=useRef(meta);metaRef.current=meta;
+  // דף הייצוא: של העבודה, אחרת של התיקייה, אחרת ברירת המחדל
+  const [tpls,setTpls]=useState([]);
+  useEffect(()=>{listTemplates().then(setTpls).catch(()=>setTpls([]));},[]);
+  const [tplOwn,setTplOwn]=useState(()=>(work&&work.meta&&work.meta.template)||'');
+  const tplId=tplOwn||templateIdFor(settings,work?{...work,meta:{...(work.meta||{}),template:undefined}}:null);
+  function chooseTpl(v){setTplOwn(v);if(work&&onSaveWork)onSaveWork({meta:{...(work.meta||{}),template:v||undefined}}).catch(()=>{});}
   const flushWork=()=>{
     clearTimeout(saveT.current);saveT.current=null;
     if(!work||!onSaveWork||!pv.current)return;
@@ -235,11 +242,13 @@ export default function FixTab({rules,settings,refreshRules,work=null,onSaveWork
     if(meta.fDate.trim())m.push(['תאריך ההקלטה',meta.fDate.trim()]);
     if(meta.fLen.trim())m.push(['אורך ההקלטה',meta.fLen.trim()]);
     const opts={title:'תמליל הקלטת שיחה',meta:m,paras,order:orderOf(settings,work,(meta.fOrder||'').trim()).trim(),header:(settings.hdr||'').trim(),footer:(settings.ftr||'').trim(),logo:settings.logo};
+    opts.workName=work?work.name:'';
     let data;
-    if(settings.template&&settings.template.b64){
-      try{data=await buildDocxFromTemplate(settings.template.b64,opts);}
-      catch(e){setMsg('לא הצלחתי להשתמש בתבנית ('+e.message+'), ולכן הקובץ יצא בעיצוב הרגיל.');data=buildDocx(opts);}
-    }else data=buildDocx(opts);
+    try{
+      const tid=tplId;
+      const b64=tid&&tid!=='plain'?await templateB64(tid):(!tid&&settings.template&&settings.template.b64)||null;
+      data=b64?await buildDocxFromTemplate(b64,opts):buildDocx(opts);
+    }catch(e){setMsg('לא הצלחתי להשתמש בדף הייצוא ('+e.message+'), ולכן הקובץ יצא בעיצוב הפשוט.');data=buildDocx(opts);}
     triggerDL(new Blob([data],{type:'application/vnd.openxmlformats-officedocument.wordprocessingml.document'}),(meta.fName||'תמליל-מתוקן')+'.docx');
     learnNow(true);
   }
@@ -296,6 +305,10 @@ export default function FixTab({rules,settings,refreshRules,work=null,onSaveWork
           <h2>פרטי התמליל (לא חובה)</h2>
           <p className="hint">ייכללו בכותרת קובץ ה־Word. שנת ההקלטה משמשת לתאריכים שנאמרו בלי שנה.</p>
           <div className="fields">
+            <div><label>דף הייצוא</label><select value={tplOwn} onChange={e=>chooseTpl(e.target.value)}>
+              <option value="">{(()=>{const d=templateIdFor(settings,work?{...work,meta:{...(work.meta||{}),template:undefined}}:null);const t=tpls.find(x=>x.id===d);
+                return 'רגיל: '+(t?t.name:(d==='plain'||!d)&&!settings.template?'עיצוב פשוט':'דף לוגו');})()}</option>
+              {tpls.map(t=><option key={t.id} value={t.id}>{t.name}</option>)}<option value="plain">עיצוב פשוט, בלי דף</option></select></div>
             {[['fName','שם הקובץ'],['fOrder','מספר הזמנה'],['fDate','תאריך ההקלטה'],['fLen','אורך ההקלטה'],['fYear','שנת ההקלטה (לתאריכים)']].map(([k,l])=>{
               const fo=k==='fOrder'&&folderOf(settings,work);
               if(fo&&fo.order)return <div key={k}><label>{l} (מהתיקייה "{fo.name}")</label><input type="text" value={fo.order} disabled/></div>;

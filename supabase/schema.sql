@@ -94,3 +94,17 @@ alter table public.autocorrect enable row level security;
 drop policy if exists "own autocorrect" on public.autocorrect;
 create policy "own autocorrect" on public.autocorrect for all
   using (user_id = auth.uid()) with check (user_id = auth.uid());
+
+-- דפי ייצוא (דף לוגו, בית משפט וכו'): כמה תבניות Word לבחירה. אפשר להריץ שוב בלי נזק.
+create table if not exists public.templates (
+  id          uuid primary key default gen_random_uuid(),
+  user_id     uuid not null default auth.uid() references auth.users(id) on delete cascade,
+  name        text not null,   -- למשל "דף לוגו" או "בית משפט"
+  file_name   text,
+  b64         text not null,   -- קובץ ה-Word עצמו
+  created_at  timestamptz not null default now()
+);
+alter table public.templates enable row level security;
+drop policy if exists "own templates" on public.templates;
+create policy "own templates" on public.templates for all
+  using (user_id = auth.uid()) with check (user_id = auth.uid());

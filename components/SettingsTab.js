@@ -5,6 +5,8 @@ import {useEffect,useState} from 'react';
 import {useAutocorrect,upsertAutocorrect,deleteAutocorrect,readAcFile} from '../lib/autocorrect.js';
 import {triggerDL} from '../lib/files.js';
 import {TYPING_RULES,typingOf,tagsOf,DEFAULT_TIME_EXCEPTIONS} from '../lib/typing.js';
+import {listTemplates,addTemplate,renameTemplate,replaceTemplateFile,deleteTemplate,readDocxFile,MISSING} from '../lib/templates.js';
+import {PLACEHOLDERS} from '../lib/template.js';
 import {DEFAULT_PLAYER,ACTIONS,PEDAL_NAMES,connectPedal,autoConnectPedal,onPedal,onPedalStatus,pedalSupported} from '../lib/pedal.js';
 
 // החלפה אוטומטית בזמן הקלדה
@@ -173,7 +175,95 @@ const PARAMS=[
   ['crossText','נוסח "מדברים יחד"','השורה שנכנסת במקום [crosstalk]','text']
 ];
 
+/* ---------- דפי ייצוא ---------- */
+function TemplatesCard({settings,setSettings}){
+  const [list,setList]=useState(null);
+  const [err,setErr]=useState('');
+  const [busy,setBusy]=useState(false);
+  const [name,setName]=useState('');
+  const [file,setFile]=useState(null);
+  const [edit,setEdit]=useState(null);
+  const load=()=>listTemplates().then(setList).catch(e=>{setList([]);setErr(e.message);});
+  useEffect(()=>{load();},[]);
+  // דף לוגו ישן שהועלה לפני שהיו כמה דפים: עובר לרשימה פעם אחת
+  useEffect(()=>{
+    if(!list||err||!settings.template||!settings.template.b64)return;
+    addTemplate('דף לוגו',settings.template.name,settings.template.b64)
+      .then(t=>{setSettings({template:null,defaultTemplate:settings.defaultTemplate||t.id});load();}).catch(e=>setErr(e.message));
+  // eslint-disable-next-line
+  },[list,err]);
+  async function add(){
+    if(!file)return;setBusy(true);setErr('');
+    try{
+      const b64=await readDocxFile(file);
+      const t=await addTemplate(name.trim()||file.name.replace(/\.[^.]+$/,''),file.name,b64);
+      if(!settings.defaultTemplate||!list.length)setSettings({defaultTemplate:t.id});
+      setName('');setFile(null);await load();
+    }catch(e){setErr(e.message);}
+    setBusy(false);
+  }
+  async function replace(t,f){
+    setErr('');try{await replaceTemplateFile(t.id,f.name,await readDocxFile(f));await load();}catch(e){setErr(e.message);}
+  }
+  async function del(t){
+    if(!confirm(`למחוק את הדף "${t.name}"?`))return;
+    try{await deleteTemplate(t.id);if(settings.defaultTemplate===t.id)setSettings({defaultTemplate:null});await load();}catch(e){setErr(e.message);}
+  }
+  async function rename(t,n){setEdit(null);if(!n.trim()||n===t.name)return;try{await renameTemplate(t.id,n.trim());await load();}catch(e){setErr(e.message);}}
+  const def=settings.defaultTemplate;
+  return (
+    <div className="card">
+      <h2>דפי ייצוא</h2>
+      <p className="hint">כאן מעלים את הדפים שהתמליל יוצא עליהם: דף לוגו, דף בית משפט וכל סוג אחר. כל דף הוא קובץ Word (docx). הכי פשוט להעלות תמליל גמור שכבר נראה כמו שצריך, והמערכת תלמד ממנו את העיצוב.</p>
+      <div className="upload-box">
+        <b>העלאת דף חדש</b>
+        <div className="row">
+          <input className="search" style={{flex:1,minWidth:180}} placeholder='שם הדף, למשל "דף לוגו" או "בית משפט"' value={name} onChange={e=>setName(e.target.value)}/>
+          <label className="btn btn-ghost">{file?file.name:'בחירת קובץ Word'}<input type="file" accept=".docx,.dotx" hidden onChange={e=>{const f=e.target.files[0];e.target.value='';if(f)setFile(f);}}/></label>
+          <button className="btn btn-primary" disabled={!file||busy} onClick={add}>{busy?'מעלה...':'העלאה'}</button>
+        </div>
+      </div>
+      {err&&<p className="err">{err===MISSING?<>{MISSING}</>:err}</p>}
+      {list===null?<p className="empty">טוענת...</p>:!list.length?<p className="empty">עוד לא הועלו דפים. בינתיים הייצוא יוצא בעיצוב הפשוט (בהגדרות שלמטה).</p>:
+      <table className="tpl-table"><thead><tr><th>שם</th><th>קובץ</th><th>ברירת מחדל</th><th></th></tr></thead><tbody>
+        {list.map(t=>(
+          <tr key={t.id}>
+            <td>{edit===t.id?<input type="text" defaultValue={t.name} autoFocus onBlur={e=>rename(t,e.target.value)} onKeyDown={e=>{if(e.key==='Enter')e.target.blur();}}/>
+              :<b style={{fontWeight:500}}>{t.name}</b>}</td>
+            <td className="cnt">{t.file_name}</td>
+            <td><label className="radio"><input type="radio" name="deftpl" checked={def===t.id} onChange={()=>setSettings({defaultTemplate:t.id})}/> {def===t.id?'כן':''}</label></td>
+            <td style={{whiteSpace:'nowrap'}}>
+              <button className="btn btn-ghost btn-sm" onClick={()=>setEdit(t.id)}>שינוי שם</button>{' '}
+              <label className="btn btn-ghost btn-sm">החלפת קובץ<input type="file" accept=".docx,.dotx" hidden onChange={e=>{const f=e.target.files[0];e.target.value='';if(f)replace(t,f);}}/></label>{' '}
+              <button className="btn btn-danger btn-sm" onClick={()=>del(t)}>מחיקה</button>
+            </td>
+          </tr>))}
+        <tr><td><span className="cnt">בלי דף (עיצוב פשוט)</span></td><td/><td><label className="radio"><input type="radio" name="deftpl" checked={!def} onChange={()=>setSettings({defaultTemplate:null})}/> {!def?'כן':''}</label></td><td/></tr>
+      </tbody></table>}
+      <details className="howto"><summary>איך זה עובד ואיך מכינים דף</summary>
+        <ul>
+          <li><b>תמליל לדוגמה:</b> אם בקובץ יש שורות בצורה "שם הדובר:" ואחריו Tab וטקסט, המערכת לוקחת מהן את העיצוב של הכותרת, שורות הפרטים, הדוברים והטקסט, ובונה את התמליל החדש בדיוק כך.</li>
+          <li><b>מקום מסומן:</b> אם כתוב בקובץ {'{{תמליל}}'}, התמליל נכנס בדיוק שם, וכל השאר נשאר כמו שהוא. זה מתאים לדף בית משפט עם כותרת קבועה.</li>
+          <li><b>שדות:</b> בכל מקום בקובץ, גם בכותרת העליונה והתחתונה, אפשר לכתוב {PLACEHOLDERS.map(p=>'{{'+p+'}}').join(', ')}, והם יתמלאו לבד.</li>
+          <li>בכל עבודה אפשר לבחור דף אחר במסך הסקירה, ולכל תיקייה אפשר לקבוע דף משלה.</li>
+        </ul>
+      </details>
+    </div>
+  );
+}
+
+const SECTIONS=[
+  ['export','דפי ייצוא'],
+  ['typing','הקלדה והחלפה אוטומטית'],
+  ['player','נגן ופדל'],
+  ['rules','כללי התיקון'],
+  ['learn','למידה ומילים רגישות'],
+  ['look','עיצוב'],
+];
+
 export default function SettingsTab({settings,setSettings}){
+  const [sec,setSec]=useState(()=>{try{return localStorage.getItem('timlul-settings-sec')||'export';}catch(e){return 'export';}});
+  const go=k=>{setSec(k);try{localStorage.setItem('timlul-settings-sec',k);}catch(e){}window.scrollTo(0,0);};
   const opts=settings.opts||{};
   const setOpt=(id,v)=>setSettings({opts:{...opts,[id]:v}});
   function loadLogo(ev){
@@ -182,87 +272,78 @@ export default function SettingsTab({settings,setSettings}){
     rd.onload=()=>{const img=new Image();img.onload=()=>setSettings({logo:{b64:rd.result.split(',')[1],ext:file.type==='image/png'?'png':'jpeg',w:img.naturalWidth,h:img.naturalHeight}});img.src=rd.result;};
     rd.readAsDataURL(file);
   }
-  const [tplErr,setTplErr]=useState('');
-  function loadTemplate(ev){
-    const file=ev.target.files[0];ev.target.value='';if(!file)return;setTplErr('');
-    if(file.size>3*1048576){setTplErr('הקובץ גדול מ-3MB. כדאי לשמור אותו מחדש עם תמונה קטנה יותר.');return;}
-    const rd=new FileReader();
-    rd.onload=()=>setSettings({template:{name:file.name,b64:rd.result.split(',')[1]}});
-    rd.readAsDataURL(file);
-  }
   const pct=k=><input type="number" className="numin" min={0} max={100} value={Math.round((settings[k]||0)*100)}
     onChange={e=>setSettings({[k]:Math.max(0,Math.min(100,+e.target.value))/100})}/>;
-
   const prm={...DEFAULT_PARAMS,...(settings.params||{})};
   const setPrm=(k,v)=>setSettings({params:{...(settings.params||{}),[k]:v}});
   const changed=Object.keys(DEFAULT_PARAMS).filter(k=>prm[k]!==DEFAULT_PARAMS[k]);
   let sample='';
-  try{sample=runPipeline(SAMPLE,{opts:{...opts,optKw:false,optForeign:false},params:prm,year:'2026'}).lines
+  if(sec==='rules')try{sample=runPipeline(SAMPLE,{opts:{...opts,optKw:false,optForeign:false},params:prm,year:'2026'}).lines
     .map(l=>(l.speaker?l.speaker+': ':'')+stripAll(l.content)).join('\n');}catch(e){sample='';}
 
   return (
-    <div className="wrap">
-      <div className="col">
-        <div className="card">
-          <h2>אפשרויות התיקון</h2>
-          <p className="hint">נשמר אוטומטית ומשותף לכל המחשבים שלך.</p>
-          {OPTIONS.map(([id,b,s])=>(
-            <label key={id} className="opt"><input type="checkbox" checked={opts[id]!==false} onChange={e=>setOpt(id,e.target.checked)}/>
-              <span><b>{b}</b><small>{s}</small></span></label>))}
-        </div>
-      </div>
-      <div className="col">
-        <PlayerCard settings={settings} setSettings={setSettings}/>
-        <ThemeCard settings={settings} setSettings={setSettings}/>
-        <AutoCorrectCard settings={settings} setSettings={setSettings}/>
-        <TypingCard settings={settings} setSettings={setSettings}/>
-        <div className="card">
-          <h2>ניסוח הכללים</h2>
-          <p className="hint">כאן משנים איך כל כלל כותב. ברירת המחדל היא כללי הבית, ושינוי חל על כל תמליל מהרגע הזה. לכבות כלל שלם עושים ברשימה שמימין.</p>
-          {PARAMS.map(([k,b,sm,type,choices])=>(
-            <div key={k} className="param">
-              <span><b>{b}</b>{prm[k]!==DEFAULT_PARAMS[k]&&<span className="badge b-flag" style={{marginRight:6}}>שונה</span>}<small>{sm}</small></span>
-              {type==='bool'&&<input type="checkbox" checked={!!prm[k]} onChange={e=>setPrm(k,e.target.checked)}/>}
-              {type==='num'&&<input type="number" className="numin" min={0} max={99} value={prm[k]} onChange={e=>setPrm(k,Math.max(0,Math.min(99,+e.target.value||0)))}/>}
-              {type==='text'&&<input type="text" value={prm[k]} onChange={e=>setPrm(k,e.target.value)}/>}
-              {type==='sel'&&<select value={String(prm[k])} onChange={e=>{const c=choices.find(([v])=>String(v)===e.target.value);setPrm(k,c[0]);}}>
-                {choices.map(([v,l])=><option key={String(v)} value={String(v)}>{l}</option>)}</select>}
-            </div>))}
-          <div className="sample"><b>דוגמה עם ההגדרות שלך:</b><br/>{sample.split('\n').map((l,i)=><div key={i}>{l}</div>)}</div>
-          {changed.length>0&&<div className="row"><button className="btn btn-ghost btn-sm" onClick={()=>setSettings({params:{}})}>חזרה לכללי הבית</button></div>}
-        </div>
-        <div className="card">
-          <h2>מתי המערכת מתקנת לבד</h2>
-          <p className="hint">הביטחון של טעות עולה בכל פעם שתתקני אותה, ויורד בכל פעם שאותה מילה מופיעה ותשאירי אותה.</p>
-          <div className="row"><span>תיקון אוטומטי מביטחון של</span>{pct('autoConf')}<span>%, ורק אחרי</span>
-            <input type="number" className="numin" min={1} value={settings.autoMin} onChange={e=>setSettings({autoMin:Math.max(1,+e.target.value||1)})}/><span>תיקונים שלך</span></div>
-          <div className="row"><span>סימון לבדיקה מביטחון של</span>{pct('flagConf')}<span>%</span></div>
-        </div>
-        <div className="card">
-          <h2>מילים רגישות לבדיקה מול ההקלטה</h2>
-          <p className="hint">מילים שטעות בהן משנה משמעות. מסומנות באדום. מפרידים בפסיקים.</p>
-          <textarea id="kwList" value={settings.kw} onChange={e=>setSettings({kw:e.target.value})}/>
-        </div>
-        <div className="card">
-          <h2>דף הלוגו לייצוא</h2>
-          <p className="hint">מעלים את קובץ ה-Word של דף הלוגו (docx או dotx). הקובץ שיורד ייבנה עליו, עם הלוגו, הכותרות, השוליים, הגופנים ומספרי העמודים שלו. אם כתוב בדף {'{{תמליל}}'}, התמליל ייכנס בדיוק שם. אחרת הוא ייכנס בגוף הדף.</p>
-          <div className="row" style={{marginTop:0}}>
-            {settings.template?<span className="badge b-auto">בשימוש: {settings.template.name}</span>:<span className="badge b-off">אין דף לוגו, הייצוא לפי ההגדרות שלמטה</span>}
-            <label className="btn btn-primary btn-sm">{settings.template?'החלפת הקובץ':'העלאת דף לוגו'}<input type="file" accept=".docx,.dotx" hidden onChange={loadTemplate}/></label>
-            {settings.template&&<button className="btn btn-danger btn-sm" onClick={()=>setSettings({template:null})}>הסרה</button>}
+    <div className="settings">
+      <nav className="set-nav">
+        {SECTIONS.map(([k,l])=><button key={k} className={sec===k?'on':''} onClick={()=>go(k)}>{l}</button>)}
+        <p className="tip">הכול נשמר לבד ומשותף לכל המחשבים שלך.</p>
+      </nav>
+      <div className="set-body">
+        {sec==='export'&&<>
+          <TemplatesCard settings={settings} setSettings={setSettings}/>
+          <div className="card">
+            <h2>עיצוב פשוט (כשלא בוחרים דף)</h2>
+            <div className="full"><label className="lbl">כותרת עליונה</label><input type="text" value={settings.hdr} onChange={e=>setSettings({hdr:e.target.value})}/></div>
+            <div className="full"><label className="lbl">כותרת תחתונה (מספור העמודים מתווסף לבד)</label><input type="text" value={settings.ftr} onChange={e=>setSettings({ftr:e.target.value})}/></div>
+            <div className="row">
+              {settings.logo&&<img alt="לוגו" style={{maxHeight:48,maxWidth:160,border:'1px solid var(--line)',borderRadius:6,padding:3}} src={'data:image/'+settings.logo.ext+';base64,'+settings.logo.b64}/>}
+              <label className="btn btn-ghost btn-sm">העלאת לוגו<input type="file" accept="image/png,image/jpeg" hidden onChange={loadLogo}/></label>
+              {settings.logo&&<button className="btn btn-danger btn-sm" onClick={()=>setSettings({logo:null})}>הסרת לוגו</button>}
+            </div>
           </div>
-          {tplErr&&<p className="err">{tplErr}</p>}
-        </div>
-        <div className="card" style={settings.template?{opacity:.55}:null}>
-          <h2>תבנית קובץ ה־Word{settings.template?' (לא בשימוש כשיש דף לוגו)':''}</h2>
-          <div className="full"><label className="lbl">כותרת עליונה</label><input type="text" value={settings.hdr} onChange={e=>setSettings({hdr:e.target.value})}/></div>
-          <div className="full"><label className="lbl">כותרת תחתונה (מספור העמודים מתווסף לבד)</label><input type="text" value={settings.ftr} onChange={e=>setSettings({ftr:e.target.value})}/></div>
-          <div className="row">
-            {settings.logo&&<img alt="לוגו" style={{maxHeight:48,maxWidth:160,border:'1px solid var(--line)',borderRadius:6,padding:3}} src={'data:image/'+settings.logo.ext+';base64,'+settings.logo.b64}/>}
-            <label className="btn btn-ghost btn-sm">העלאת לוגו<input type="file" accept="image/png,image/jpeg" hidden onChange={loadLogo}/></label>
-            {settings.logo&&<button className="btn btn-danger btn-sm" onClick={()=>setSettings({logo:null})}>הסרת לוגו</button>}
+        </>}
+        {sec==='typing'&&<>
+          <AutoCorrectCard settings={settings} setSettings={setSettings}/>
+          <TypingCard settings={settings} setSettings={setSettings}/>
+        </>}
+        {sec==='player'&&<PlayerCard settings={settings} setSettings={setSettings}/>}
+        {sec==='rules'&&<>
+          <div className="card">
+            <h2>מה המערכת מתקנת בפלט של תוכנת התמלול</h2>
+            {OPTIONS.map(([id,b,sm])=>(
+              <label key={id} className="opt"><input type="checkbox" checked={opts[id]!==false} onChange={e=>setOpt(id,e.target.checked)}/>
+                <span><b>{b}</b><small>{sm}</small></span></label>))}
           </div>
-        </div>
+          <div className="card">
+            <h2>ניסוח הכללים</h2>
+            <p className="hint">כאן משנים איך כל כלל כותב. ברירת המחדל היא כללי הבית, ושינוי חל על כל תמליל מהרגע הזה.</p>
+            {PARAMS.map(([k,b,sm,type,choices])=>(
+              <div key={k} className="param">
+                <span><b>{b}</b>{prm[k]!==DEFAULT_PARAMS[k]&&<span className="badge b-flag" style={{marginRight:6}}>שונה</span>}<small>{sm}</small></span>
+                {type==='bool'&&<input type="checkbox" checked={!!prm[k]} onChange={e=>setPrm(k,e.target.checked)}/>}
+                {type==='num'&&<input type="number" className="numin" min={0} max={99} value={prm[k]} onChange={e=>setPrm(k,Math.max(0,Math.min(99,+e.target.value||0)))}/>}
+                {type==='text'&&<input type="text" value={prm[k]} onChange={e=>setPrm(k,e.target.value)}/>}
+                {type==='sel'&&<select value={String(prm[k])} onChange={e=>{const c=choices.find(([v])=>String(v)===e.target.value);setPrm(k,c[0]);}}>
+                  {choices.map(([v,l])=><option key={String(v)} value={String(v)}>{l}</option>)}</select>}
+              </div>))}
+            <div className="sample"><b>דוגמה עם ההגדרות שלך:</b><br/>{sample.split('\n').map((l,i)=><div key={i}>{l}</div>)}</div>
+            {changed.length>0&&<div className="row"><button className="btn btn-ghost btn-sm" onClick={()=>setSettings({params:{}})}>חזרה לכללי הבית</button></div>}
+          </div>
+        </>}
+        {sec==='learn'&&<>
+          <div className="card">
+            <h2>מתי המערכת מתקנת לבד</h2>
+            <p className="hint">הביטחון של טעות עולה בכל פעם שתתקני אותה, ויורד בכל פעם שאותה מילה מופיעה ותשאירי אותה.</p>
+            <div className="row"><span>תיקון אוטומטי מביטחון של</span>{pct('autoConf')}<span>%, ורק אחרי</span>
+              <input type="number" className="numin" min={1} value={settings.autoMin} onChange={e=>setSettings({autoMin:Math.max(1,+e.target.value||1)})}/><span>תיקונים שלך</span></div>
+            <div className="row"><span>סימון לבדיקה מביטחון של</span>{pct('flagConf')}<span>%</span></div>
+          </div>
+          <div className="card">
+            <h2>מילים רגישות לבדיקה מול ההקלטה</h2>
+            <p className="hint">מילים שטעות בהן משנה משמעות. מסומנות באדום. מפרידים בפסיקים.</p>
+            <textarea id="kwList" value={settings.kw} onChange={e=>setSettings({kw:e.target.value})}/>
+          </div>
+        </>}
+        {sec==='look'&&<ThemeCard settings={settings} setSettings={setSettings}/>}
       </div>
     </div>
   );

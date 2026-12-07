@@ -172,3 +172,19 @@
 select.mv{font-size:12px;padding:3px 4px;max-width:120px}
 .folder-head .lnk{background:none;border:none;color:inherit;cursor:pointer;font-family:inherit;padding:0}
 .fields select{width:100%;border:1px solid var(--line);border-radius:6px;padding:7px 10px;font-family:'Heebo';background:var(--panel);color:var(--ink)}
+
+/* ---------- עמוד ההגדרות: תפריט נושאים מימין ותוכן ---------- */
+.settings{max-width:1180px;margin:0 auto;padding:24px;display:grid;grid-template-columns:230px 1fr;gap:24px;align-items:start}
+@media(max-width:860px){.settings{grid-template-columns:1fr}}
+.set-nav{position:sticky;top:16px;display:flex;flex-direction:column;gap:4px;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:10px}
+.set-nav button{background:none;border:none;text-align:right;padding:10px 14px;border-radius:9px;font-family:inherit;font-size:.95rem;color:var(--ink);cursor:pointer}
+.set-nav button:hover{background:var(--chip,#eef2f5)}
+.set-nav button.on{background:var(--primary);color:#fff;font-weight:500}
+.set-nav .tip{padding:8px 14px 2px}
+.set-body{display:flex;flex-direction:column;gap:20px;min-width:0}
+.upload-box{border:2px dashed var(--line);border-radius:12px;padding:14px 16px;margin-bottom:14px;background:var(--chip,#f5f8fb)}
+.tpl-table td{padding:8px 6px}
+.radio{display:inline-flex;gap:6px;align-items:center;cursor:pointer}
+.howto{margin-top:14px;font-size:.88rem;color:var(--muted)}
+.howto summary{cursor:pointer;color:var(--primary);font-weight:500}
+.howto ul{margin:8px 20px 0 0;display:flex;flex-direction:column;gap:6px}
