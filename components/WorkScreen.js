@@ -113,7 +113,7 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
   const flush=useCallback(()=>{
     clearTimeout(saveT.current);saveT.current=null;
     if(!ed.current)return;
-    onSave({html:cleanHtml(ed.current.innerHTML),speakers:spRef.current}).then(()=>setSaved('נשמר')).catch(e=>setSaved('השמירה נכשלה: '+e.message));
+    onSave({html:cleanHtml(ed.current.innerHTML),speakers:spRef.current}).then(()=>setSaved('נשמר בענן '+new Date().toLocaleTimeString('he-IL',{hour:'2-digit',minute:'2-digit'}))).catch(e=>setSaved('השמירה נכשלה: '+e.message));
   },[onSave]);
   const dirty=useCallback(()=>{
     timesCache.current=null;setSaved('שומרת...');
@@ -510,7 +510,7 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
         paras:readParas(ed.current),name:work.name,raw:work.raw});
       clearTimeout(saveT.current);saveT.current=null;
       await onSave({html:cleanHtml(ed.current.innerHTML),speakers,learned_from:res.learnedFrom,status:'done'});
-      setSaved('נשמר');
+      setSaved('נשמר בענן '+new Date().toLocaleTimeString('he-IL',{hour:'2-digit',minute:'2-digit'}));
       if(!res.none)await refreshRules();
       setMsg(res.msg);
     }catch(e){setMsg('הלמידה לא נשמרה: '+e.message);}
@@ -526,7 +526,7 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
           {file?<>{file.name} · {mb(file.size)} · {fmtTime(cur,dur>=3600)} / {fmtTime(dur,dur>=3600)}</>:'אין הקלטה פתוחה'}
           {' · '}{pedal.connected?<span className="ok">פדל מחובר</span>:pedalSupported()?
             <button className="lnk" onClick={()=>connectPedal().catch(e=>setErr(e.message))}>חיבור פדל</button>:<span>הפדל עובד רק בכרום או Edge</span>}
-          {' · '}<span className={saved==='נשמר'?'ok':''}>{saved}</span>
+          {' · '}<span className={saved.startsWith('נשמר')?'ok':saved.startsWith('השמירה')?'err':''} title="כל שינוי נשמר לבד במסד, שתי שניות אחרי שמפסיקים להקליד">{saved}</span>
         </div>
         {!src?<div className="pl-open">
             {handle&&<button className="pbtn wide" onClick={reopen}>לפתוח שוב את "{handle.name}"</button>}
