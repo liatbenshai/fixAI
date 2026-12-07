@@ -20,6 +20,12 @@ function NewWork({rules,settings,setSettings,folderId,onCreated,onCancel}){
   const [order,setOrder]=useState('');
   const [audio,setAudio]=useState(null);   // {file, handle, duration}
   const [client,setClient]=useState(()=>{const f=folders.find(x=>x.id===folderId);return f&&f.client&&f.client.length?f.client.map(c=>({...c})):[{name:'',gender:''},{name:'',gender:''}];});
+  function newFolder(){
+    const n=prompt('שם התיקייה (למשל שם הלקוח):');if(!n||!n.trim())return;
+    const o=prompt('מספר הזמנה לכל הקבצים בתיקייה (אפשר להשאיר ריק):')||'';
+    const f={id:newFolderId(),name:n.trim(),order:o.trim()};
+    setSettings({folders:[...folders,f]});setFolder(f.id);
+  }
   // בחירת תיקייה ממלאת את הדוברים של הלקוח ששמורים בה
   function chooseFolder(id){
     setFolder(id);const f=folders.find(x=>x.id===id);
@@ -123,8 +129,9 @@ function NewWork({rules,settings,setSettings,folderId,onCreated,onCancel}){
           </div>
           <p className="hint">ההקלטה נשארת במחשב שלך ומתנגנת בדפדפן. שם הקובץ ואורך ההקלטה נלקחים ממנה, וגם התאריך, אם הוא כתוב בשם הקובץ.</p>
           <div className="fields">
-            <div><label>תיקייה</label><select value={folder} onChange={e=>chooseFolder(e.target.value)}>
-              <option value="">בלי תיקייה</option>{folders.map(f=><option key={f.id} value={f.id}>{f.name}{f.order?' · '+f.order:''}</option>)}</select></div>
+            <div><label>תיקייה</label><select value={folder} onChange={e=>{if(e.target.value==='__new')newFolder();else chooseFolder(e.target.value);}}>
+              <option value="">בלי תיקייה</option>{folders.map(f=><option key={f.id} value={f.id}>{f.name}{f.order?' · '+f.order:''}</option>)}
+              <option value="__new">+ תיקייה חדשה...</option></select></div>
             <div><label>שם העבודה</label><input type="text" value={name} onChange={e=>setName(e.target.value)}/></div>
             {fo?<div><label>מספר הזמנה (מהתיקייה)</label><input type="text" value={fo.order||''} disabled/></div>
               :<div><label>מספר הזמנה</label><input type="text" value={order} onChange={e=>setOrder(e.target.value)}/></div>}
