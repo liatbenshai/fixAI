@@ -2,6 +2,7 @@
 import {useEffect,useRef,useState,useCallback} from 'react';
 import {readParas,learnEdits,fmtTime,withCodes} from '../lib/doc.js';
 import {confidence,ctxLabel} from '../lib/learn.js';
+import {parseLines,tsSeconds} from '../lib/engine.js';
 import {CODES,colorOf} from '../lib/speakers.js';
 import {canPick,pickAudio,reopenHandle,loadHandle,saveHandle,mb} from '../lib/audio.js';
 import {autoCorrectAtCaret,isTrigger,useAutocorrect,upsertAutocorrect,wordAtCaret} from '../lib/autocorrect.js';
@@ -235,12 +236,28 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
     }
   }
   // הזמן של נקודה בתוך פסקה, לפי החלק היחסי של הטקסט
+  // חותמות הזמן של כל השורות בפלט המקורי. כשכמה שורות אוחדו לפסקה אחת, הן נותנות נקודות עיגון בתוכה
+  const rawSegs=useRef(null);
+  function segs(){
+    if(rawSegs.current)return rawSegs.current;
+    const raw=work.raw||'';const times=raw.split('\n').map(tsSeconds);
+    return (rawSegs.current=parseLines(raw,times).filter(l=>l.t!=null).map(l=>({t:l.t,len:(l.content||'').length+1})));
+  }
   function timeAt(p,container,offset){
     const {ps,ts,end}=times();const i=ps.indexOf(p);if(i<0)return null;
     const t0=ts[i],t1=i+1<ts.length?ts[i+1]:(end||t0+10);
     if(container==null)return t0;
-    const all=bodyText(p).length||1,before=textBefore(p,container,offset).length;
-    return t0+(t1-t0)*Math.min(1,before/all);
+    const all=bodyText(p).length||1,f=Math.min(1,textBefore(p,container,offset).length/all);
+    // נקודות עיגון: השורות המקוריות שהתחילו בתוך הפסקה, לפי היחס של האורך שלהן
+    const inP=segs().filter(x=>x.t>=t0&&x.t<t1);
+    if(inP.length>1){
+      const tot=inP.reduce((a,x)=>a+x.len,0);let acc=0;
+      const pts=inP.map(x=>{const r=acc/tot;acc+=x.len;return [r,x.t];});pts.push([1,t1]);
+      if(pts[0][0]>0||pts[0][1]!==t0)pts.unshift([0,t0]);
+      for(let k=0;k<pts.length-1;k++){const [r0,a0]=pts[k],[r1,a1]=pts[k+1];
+        if(f>=r0&&f<=r1)return a0+(a1-a0)*(r1>r0?(f-r0)/(r1-r0):0);}
+    }
+    return t0+(t1-t0)*f;
   }
 
   /* ---------- עריכה: ב+Tab, Enter, Backspace ---------- */
@@ -350,7 +367,10 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
     if(e.clientX>box.right-44){e.preventDefault();seekTo(timeAt(p));if(a()&&a().paused)play();}
   }
   function onClick(e){
-    if(!(e.altKey||e.ctrlKey||e.metaKey))return;
+    // Ctrl/Alt ולחיצה תמיד מקפיצים. לחיצה רגילה, לפי ההגדרה: גם כשההקלטה עצורה, או תמיד
+    const cs=P.clickSeek||'ctrl';
+    const plain=cs==='always'||(cs==='paused'&&a()&&a().paused);
+    if(!(e.altKey||e.ctrlKey||e.metaKey||(plain&&src)))return;
     const sel=getSelection();if(!sel.rangeCount)return;
     const r=sel.getRangeAt(0);const p=paraOf(r.startContainer,ed.current);
     if(p)seekTo(timeAt(p,r.startContainer,r.startOffset));

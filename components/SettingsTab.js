@@ -148,6 +148,9 @@ function PlayerCard({settings,setSettings}){
         <input type="number" className="numin" min={0} max={10} step={0.5} value={P.backOnPause} onChange={e=>setP({backOnPause:Math.max(0,Math.min(10,+e.target.value||0))})}/></div>
       <div className="param"><span><b>קפיצה ברגל קדימה ואחורה</b><small>בשניות. רגל לחוצה ממשיכה לקפוץ</small></span>
         <input type="number" className="numin" min={1} max={30} step={1} value={P.pedalStep} onChange={e=>setP({pedalStep:Math.max(1,Math.min(30,+e.target.value||3))})}/></div>
+      <div className="param"><span><b>לחיצה על מילה בתמליל</b><small>Ctrl ולחיצה, או לחיצה על מספר השורה, תמיד מקפיצים את ההקלטה לשם</small></span>
+        <select value={P.clickSeek||'ctrl'} onChange={e=>setP({clickSeek:e.target.value})}>
+          <option value="ctrl">רק עם Ctrl</option><option value="paused">מקפיצה כשההקלטה עצורה</option><option value="always">תמיד מקפיצה</option></select></div>
       <div className="param"><span><b>גלילה אחרי ההקלטה</b><small>הפסקה שמושמעת נגללת למרכז, אבל לא בזמן שאת מקלידה</small></span>
         <input type="checkbox" checked={!!P.autoScroll} onChange={e=>setP({autoScroll:e.target.checked})}/></div>
       <p className="hint" style={{marginTop:12}}>מקשים במקום פדל, או אם תוכנת הפדל ממפה אותו למקשים. לוחצים על הכפתור ואז על המקש הרצוי.</p>
