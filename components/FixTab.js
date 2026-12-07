@@ -3,7 +3,8 @@ import {useState,useRef,useEffect} from 'react';
 import {runPipeline,analyzeSpeakers,parseLines,escHtml,DEFAULT_PARAMS} from '../lib/engine.js';
 import {makeLearnFn,learnFromPair,contentOfLines,confidence,ctxLabel} from '../lib/learn.js';
 import {saveLearning,saveJob} from '../lib/db.js';
-import {buildDocx,buildDocxFromTemplate} from '../lib/docx.js';
+import {buildDocx} from '../lib/docx.js';
+import {buildDocxFromTemplate} from '../lib/template.js';
 import {readTextFile,triggerDL,OPTIONS} from '../lib/files.js';
 import {linesToHtml,withCodes} from '../lib/doc.js';
 import {autoCorrectAtCaret,isTrigger,DEFAULT_AUTOCORRECT} from '../lib/autocorrect.js';
@@ -17,7 +18,7 @@ function autoLabels(rows){
 export default function FixTab({rules,settings,refreshRules,work=null,onSaveWork=null}){
   const [raw,setRaw]=useState('');
   const [rows,setRows]=useState([]);
-  const [meta,setMeta]=useState({fName:'',fDate:'',fLen:'',fYear:''});
+  const [meta,setMeta]=useState({fName:'',fDate:'',fLen:'',fYear:'',fOrder:''});
   const [report,setReport]=useState(null);
   const [foreign,setForeign]=useState([]);
   const [shown,setShown]=useState(false);
@@ -41,7 +42,7 @@ export default function FixTab({rules,settings,refreshRules,work=null,onSaveWork
     if(!work||!onSaveWork||!pv.current)return;
     const m=metaRef.current;
     const html=pv.current.innerHTML.replace(/ cur"/g,'"').replace(/ class="cur"/g,'');
-    onSaveWork({html,name:m.fName||work.name,meta:{...(work.meta||{}),fDate:m.fDate,fLen:m.fLen,fYear:m.fYear}}).catch(e=>setMsg('השמירה נכשלה: '+e.message));
+    onSaveWork({html,name:m.fName||work.name,meta:{...(work.meta||{}),fDate:m.fDate,fLen:m.fLen,fYear:m.fYear,fOrder:m.fOrder}}).catch(e=>setMsg('השמירה נכשלה: '+e.message));
   };
   const schedWork=()=>{if(!work)return;clearTimeout(saveT.current);saveT.current=setTimeout(flushWork,1500);};
   useEffect(()=>{
@@ -49,7 +50,7 @@ export default function FixTab({rules,settings,refreshRules,work=null,onSaveWork
     const m=work.meta||{};
     setRaw(work.raw||'');
     setRows((m.mapping||[]).map(r=>({orig:r.orig,name:r.name||'',suggested:false,why:'',gender:r.gender||'',count:r.count||0,gWhy:''})));
-    setMeta({fName:work.name||'',fDate:m.fDate||'',fLen:m.fLen||'',fYear:m.fYear||''});
+    setMeta({fName:work.name||'',fDate:m.fDate||'',fLen:m.fLen||'',fYear:m.fYear||'',fOrder:m.fOrder||''});
     setReport(m.report||null);setForeign(m.foreign||[]);
     pv.current.innerHTML=work.html||'';
     run.current={baselineContent:work.baseline||'',rulesById:new Map(rules.map(r=>[r.id,r])),learnedFrom:work.learned_from||null};
@@ -230,7 +231,7 @@ export default function FixTab({rules,settings,refreshRules,work=null,onSaveWork
     if(speakers.length)m.push(['דוברים',speakers.join(', ')]);
     if(meta.fDate.trim())m.push(['תאריך ההקלטה',meta.fDate.trim()]);
     if(meta.fLen.trim())m.push(['אורך ההקלטה',meta.fLen.trim()]);
-    const opts={title:'תמליל הקלטת שיחה',meta:m,paras,header:(settings.hdr||'').trim(),footer:(settings.ftr||'').trim(),logo:settings.logo};
+    const opts={title:'תמליל הקלטת שיחה',meta:m,paras,order:(meta.fOrder||'').trim(),header:(settings.hdr||'').trim(),footer:(settings.ftr||'').trim(),logo:settings.logo};
     let data;
     if(settings.template&&settings.template.b64){
       try{data=await buildDocxFromTemplate(settings.template.b64,opts);}
@@ -243,7 +244,7 @@ export default function FixTab({rules,settings,refreshRules,work=null,onSaveWork
   function clearAll(){
     if(!confirm('לנקות את הטקסט, הדוברים והתוצאה? (הזיכרון וההגדרות נשמרים)'))return;
     setRaw('');setRows([]);setReport(null);setForeign([]);setShown(false);setMsg('');
-    setMeta({fName:'',fDate:'',fLen:'',fYear:''});
+    setMeta({fName:'',fDate:'',fLen:'',fYear:'',fOrder:''});
     if(pv.current)pv.current.innerHTML='';
     run.current=null;undoStack.current=[];setCanUndo(false);setNav({cur:-1,count:0,info:null});
   }
@@ -292,8 +293,8 @@ export default function FixTab({rules,settings,refreshRules,work=null,onSaveWork
           <h2>פרטי התמליל (לא חובה)</h2>
           <p className="hint">ייכללו בכותרת קובץ ה־Word. שנת ההקלטה משמשת לתאריכים שנאמרו בלי שנה.</p>
           <div className="fields">
-            {[['fName','שם הקובץ'],['fDate','תאריך ההקלטה'],['fLen','אורך ההקלטה'],['fYear','שנת ההקלטה (לתאריכים)']].map(([k,l])=>(
-              <div key={k}><label>{l}</label><input type="text" value={meta[k]} placeholder={k==='fYear'?String(new Date().getFullYear()):''}
+            {[['fName','שם הקובץ'],['fOrder','מספר הזמנה'],['fDate','תאריך ההקלטה'],['fLen','אורך ההקלטה'],['fYear','שנת ההקלטה (לתאריכים)']].map(([k,l])=>(
+              <div key={k}><label>{l}</label><input type="text" value={meta[k]||''} placeholder={k==='fYear'?String(new Date().getFullYear()):''}
                 onChange={e=>setMeta(m=>({...m,[k]:e.target.value}))}/></div>))}
           </div>
         </div>

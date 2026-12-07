@@ -12,6 +12,7 @@ function NewWork({rules,settings,onCreated,onCancel}){
   const [raw,setRaw]=useState('');
   const [name,setName]=useState('');
   const [recDate,setRecDate]=useState('');
+  const [order,setOrder]=useState('');
   const [audio,setAudio]=useState(null);   // {file, handle, duration}
   const [client,setClient]=useState([{name:'',gender:''},{name:'',gender:''}]);
   const [manual,setManual]=useState({});   // שינויים ידניים בשיוך: orig -> {name, gender}
@@ -61,7 +62,7 @@ function NewWork({rules,settings,onCreated,onCancel}){
     try{
       const year=recDate?recDate.slice(0,4):'';
       const res=processRaw({raw,rows,settings,rules,year});
-      const meta={recDate,fDate:isoToHeb(recDate),fYear:year,
+      const meta={recDate,fDate:isoToHeb(recDate),fYear:year,fOrder:order.trim(),
         fLen:audio&&audio.duration?fmtTime(audio.duration,true):'',
         audioName:audio?audio.file.name:'',audioSize:audio?audio.file.size:0,duration:audio?audio.duration:null,
         client:names,mapping:rows.map(({orig,name,gender,count})=>({orig,name,gender,count})),
@@ -94,6 +95,7 @@ function NewWork({rules,settings,onCreated,onCancel}){
           <p className="hint">ההקלטה נשארת במחשב שלך ומתנגנת בדפדפן. שם הקובץ ואורך ההקלטה נלקחים ממנה, וגם התאריך, אם הוא כתוב בשם הקובץ.</p>
           <div className="fields">
             <div><label>שם העבודה</label><input type="text" value={name} onChange={e=>setName(e.target.value)}/></div>
+            <div><label>מספר הזמנה</label><input type="text" value={order} onChange={e=>setOrder(e.target.value)}/></div>
             <div><label>תאריך ההקלטה (גם שנה לתאריכים שנאמרו בלי שנה)</label><input type="date" value={recDate} onChange={e=>setRecDate(e.target.value)}/></div>
           </div>
         </div>
