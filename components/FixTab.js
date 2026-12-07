@@ -8,6 +8,7 @@ import {buildDocxFromTemplate} from '../lib/template.js';
 import {readTextFile,triggerDL,OPTIONS} from '../lib/files.js';
 import {linesToHtml,withCodes} from '../lib/doc.js';
 import {autoCorrectAtCaret,isTrigger,useAutocorrect} from '../lib/autocorrect.js';
+import {typingBeforeKey,typingAfterWord,typingOf} from '../lib/typing.js';
 
 // דובר בלי שם: מספור נפרד לכל מין, לפי סדר ההופעה
 function autoLabels(rows){
@@ -361,7 +362,7 @@ export default function FixTab({rules,settings,refreshRules,work=null,onSaveWork
                 :<button className="btn btn-primary btn-sm" onClick={()=>unwrapCurrent(nav.info.r.right)}>להחליף ב"{nav.info.r.right}"</button>}
             </div>}
           </div>}
-          <div id="preview" ref={pv} onKeyDown={e=>{if(isTrigger(e)&&settings.autocorrectOn!==false)autoCorrectAtCaret(ac.map);}} contentEditable suppressContentEditableWarning spellCheck={false} style={{display:shown?'block':'none'}}/>
+          <div id="preview" ref={pv} onKeyDown={e=>{const tr=typingOf(settings);if(typingBeforeKey(e,tr))return;if(isTrigger(e)){if(settings.autocorrectOn!==false)autoCorrectAtCaret(ac.map);typingAfterWord(e,tr);}}} contentEditable suppressContentEditableWarning spellCheck={false} style={{display:shown?'block':'none'}}/>
           {shown&&<div className="toolbar" style={{display:'flex'}}>
             <button className="btn btn-primary" onClick={copyOut}>העתקה</button>
             <button className="btn btn-ghost" onClick={downloadTxt}>הורדה כ־TXT</button>

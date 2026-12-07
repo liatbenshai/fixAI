@@ -4,6 +4,7 @@ import {runPipeline,stripAll,DEFAULT_PARAMS} from '../lib/engine.js';
 import {useEffect,useState} from 'react';
 import {useAutocorrect,upsertAutocorrect,deleteAutocorrect,readAcFile} from '../lib/autocorrect.js';
 import {triggerDL} from '../lib/files.js';
+import {TYPING_RULES,typingOf,tagsOf} from '../lib/typing.js';
 import {DEFAULT_PLAYER,ACTIONS,PEDAL_NAMES,connectPedal,autoConnectPedal,onPedal,onPedalStatus,pedalSupported} from '../lib/pedal.js';
 
 // החלפה אוטומטית בזמן הקלדה
@@ -60,6 +61,29 @@ function AutoCorrectCard({settings,setSettings}){
         </tbody></table></div>
         {(q?list.filter(r=>r.src.includes(q)||r.dst.includes(q)).length:list.length)>200&&<p className="hint">מוצגים 200 ראשונים. אפשר לחפש.</p>}
       </>}
+    </div>
+  );
+}
+
+// כללי הקלדה כלליים ותגיות
+function TypingCard({settings,setSettings}){
+  const T=typingOf(settings);
+  const tags=tagsOf(settings);
+  const setTags=(k,txt)=>setSettings({tags:{...tags,[k]:txt.split('\n').map(x=>x.trim().replace(/^\(|\)$/g,'')).filter(Boolean)}});
+  return (
+    <div className="card">
+      <h2>כללי הקלדה ותגיות</h2>
+      <p className="hint">תיקונים קטנים שקורים לבד בזמן ההקלדה, במסך העבודה ובסקירה. Ctrl+Z מבטל כל תיקון.</p>
+      {TYPING_RULES.map(([k,label])=>(
+        <label key={k} className="opt"><input type="checkbox" checked={T[k]} onChange={e=>setSettings({typing:{...T,[k]:e.target.checked}})}/><span>{label}</span></label>))}
+      <h3 style={{marginTop:14}}>תגיות</h3>
+      <p className="hint">מופיעות בצד מסך העבודה ונכנסות לתמליל בסוגריים. שורה לכל תגית. Alt+1 עד Alt+9 מכניסים את תשע הראשונות.</p>
+      <div className="row" style={{alignItems:'flex-start'}}>
+        <label style={{flex:1}}><small>תגיות אירוע (צוחקים, רעשי רקע)</small>
+          <textarea rows={8} style={{width:'100%'}} defaultValue={tags.block.join('\n')} onBlur={e=>setTags('block',e.target.value)}/></label>
+        <label style={{flex:1}}><small>תגיות בתוך משפט (צוחק, נאנח)</small>
+          <textarea rows={8} style={{width:'100%'}} defaultValue={tags.inline.join('\n')} onBlur={e=>setTags('inline',e.target.value)}/></label>
+      </div>
     </div>
   );
 }
@@ -171,6 +195,7 @@ export default function SettingsTab({settings,setSettings}){
       <div className="col">
         <PlayerCard settings={settings} setSettings={setSettings}/>
         <AutoCorrectCard settings={settings} setSettings={setSettings}/>
+        <TypingCard settings={settings} setSettings={setSettings}/>
         <div className="card">
           <h2>ניסוח הכללים</h2>
           <p className="hint">כאן משנים איך כל כלל כותב. ברירת המחדל היא כללי הבית, ושינוי חל על כל תמליל מהרגע הזה. לכבות כלל שלם עושים ברשימה שמימין.</p>

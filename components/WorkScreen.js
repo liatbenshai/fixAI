@@ -5,6 +5,7 @@ import {confidence,ctxLabel} from '../lib/learn.js';
 import {CODES,colorOf} from '../lib/speakers.js';
 import {canPick,pickAudio,reopenHandle,loadHandle,saveHandle,mb} from '../lib/audio.js';
 import {autoCorrectAtCaret,isTrigger,useAutocorrect,upsertAutocorrect,wordAtCaret} from '../lib/autocorrect.js';
+import {typingBeforeKey,typingAfterWord,typingOf,tagsOf,insertTag,endsWithMark} from '../lib/typing.js';
 import {onPedal,onPedalStatus,autoConnectPedal,connectPedal,pedalSupported,DEFAULT_PLAYER} from '../lib/pedal.js';
 
 const MARK_SEL='mark.lrn-a,mark.lrn-f,mark.kw';
@@ -257,7 +258,11 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
   function onKeyDown(e){
     lastType.current=Date.now();
     if(e.key==='F8'){e.preventDefault();startAcAdd();return;}
-    if(isTrigger(e)&&settings.autocorrectOn!==false)autoCorrectAtCaret(ac.map);
+    // Alt+1..9: תגית לפי המספר שלה ברשימה
+    if(e.altKey&&!e.ctrlKey&&/^Digit[1-9]$/.test(e.code)){const t=allTags[+e.code.slice(5)-1];if(t){e.preventDefault();insertTag(t);dirty();}return;}
+    const tr=typingOf(settings);
+    if(typingBeforeKey(e,tr))return;
+    if(isTrigger(e)){if(settings.autocorrectOn!==false)autoCorrectAtCaret(ac.map);typingAfterWord(e,tr);}
     const sel=getSelection();if(!sel.rangeCount)return;
     const r=sel.getRangeAt(0);
     const p=paraOf(r.startContainer,ed.current);
@@ -352,6 +357,28 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
     const p=sel.rangeCount?paraOf(sel.getRangeAt(0).startContainer,ed.current):null;
     if(!p){setMsg('קודם מקמי את הסמן בפסקה.');return;}
     setSpeakerOn(p,sp);recount();dirty();
+  }
+
+  /* ---------- תגיות ופסקאות בלי פיסוק בסוף ---------- */
+  const tags=tagsOf(settings);
+  const allTags=[...tags.block,...tags.inline];
+  function tagClick(t){
+    const sel=getSelection();
+    if(!sel.rangeCount||!ed.current.contains(sel.getRangeAt(0).startContainer)){setMsg('קודם מקמי את הסמן בתמליל.');return;}
+    insertTag(t);dirty();
+  }
+  const [np,setNp]=useState(null);
+  function nextUnpunct(){
+    const ps=[...ed.current.querySelectorAll('p')].filter(p=>{const b=spOf(p);return !endsWithMark(p.textContent.slice(b?b.textContent.length:0));});
+    setNp(ps.length);if(!ps.length)return;
+    const sel=getSelection();
+    const curP=sel.rangeCount?paraOf(sel.getRangeAt(0).startContainer,ed.current):null;
+    let target=ps[0];
+    if(curP){const all=[...ed.current.querySelectorAll('p')];const ci=all.indexOf(curP);target=ps.find(p=>all.indexOf(p)>ci)||ps[0];}
+    ed.current.focus();
+    const r=document.createRange();r.selectNodeContents(target);r.collapse(false);sel.removeAllRanges();sel.addRange(r);
+    target.scrollIntoView({block:'center',behavior:'smooth'});
+    if(src){const t=timeAt(target);if(t!=null)seekTo(Math.max(0,t));}
   }
 
   /* ---------- סימונים ---------- */
@@ -458,6 +485,8 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
               <span className="count">{nav.count?(nav.cur>=0?`${nav.cur+1} מתוך ${nav.count}`:`${nav.count} סימונים`):'אין ✓'}</span>
               <button className="btn btn-ghost btn-sm" onClick={()=>markNav(1)}>›</button>
             </div>
+            <div className="row"><button className="btn btn-ghost btn-sm" onClick={nextUnpunct} title="פסקאות שלא מסתיימות בנקודה, פסיק, סימן שאלה וכו'">פסקה בלי פיסוק בסוף ›</button>
+              {np!=null&&<span className="count">{np?np+' פסקאות':'אין ✓'}</span>}</div>
             {nav.cur>=0&&<div className="markinfo" style={{marginTop:8}}>
               {nav.info&&nav.info.r&&(nav.info.auto
                 ?<span>תוקן לבד: <b>{nav.info.r.wrong}</b> ← <b>{nav.info.r.right}</b></span>
@@ -471,6 +500,15 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
                 <button className="btn btn-ok btn-sm" onClick={()=>resolveMark()}>✓ תקין</button>
               </div>
             </div>}
+          </div>
+
+          <div className="side-card">
+            <h3>תגיות</h3>
+            <div className="tags">
+              {allTags.map((t,i)=><button key={i} className={'tag'+(i<tags.block.length?' blk':'')} onMouseDown={e=>e.preventDefault()} onClick={()=>tagClick(t)}
+                title={i<9?'Alt+'+(i+1):''}>{i<9&&<small>{i+1}</small>}{t}</button>)}
+            </div>
+            <p className="tip">לחיצה מכניסה את התגית בסוגריים במקום הסמן. Alt ומספר עושים את אותו דבר מהמקלדת. את הרשימה עורכים בהגדרות.</p>
           </div>
 
           <div className="side-card">

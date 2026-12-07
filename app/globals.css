@@ -154,3 +154,10 @@
   .tip{font-size:.78rem;color:var(--muted);font-weight:300;margin-top:8px;line-height:1.5}
   .side-card .count{font-size:.85rem;flex:1;text-align:center}
   @media(max-width:900px){.ws-body{grid-template-columns:1fr}.ws-side{border-right:none}}
+
+/* תגיות במסך העבודה */
+.tags{display:flex;flex-wrap:wrap;gap:4px}
+.tag{border:1px solid #bfdbfe;background:#eff6ff;color:#1e3a8a;border-radius:12px;padding:2px 8px;font-size:12px;cursor:pointer;font-family:inherit;text-align:right;max-width:100%}
+.tag.blk{border-color:#bbf7d0;background:#f0fdf4;color:#14532d}
+.tag:hover{filter:brightness(.95)}
+.tag small{opacity:.55;margin-left:4px}
