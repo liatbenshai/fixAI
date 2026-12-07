@@ -7,6 +7,7 @@ import {assignKnown} from '../lib/speakers.js';
 import {processRaw,fmtTime,dateFromName,isoToHeb} from '../lib/doc.js';
 import {foldersOf,newFolderId,baseName} from '../lib/folders.js';
 import {listTemplates} from '../lib/templates.js';
+import FieldsForm,{useTemplateFields} from './FieldsForm.js';
 import {canPick,pickAudio,audioDuration,saveHandle,mb} from '../lib/audio.js';
 
 /* ---------- עבודה חדשה: קליטה ועיבוד ראשוני ---------- */
@@ -171,13 +172,15 @@ function NewWork({rules,settings,setSettings,folderId,onCreated,onCancel}){
 }
 
 /* ---------- רשימת העבודות, לפי תיקיות ---------- */
-function FolderForm({init,onSave,onCancel}){
+function FolderForm({init,onSave,onCancel,settings}){
   const [name,setName]=useState(init?init.name:'');
   const [order,setOrder]=useState(init?init.order||'':'');
   const [tpl,setTpl]=useState(init?init.template||'':'');
   const [tpls,setTpls]=useState([]);
   useEffect(()=>{listTemplates().then(setTpls).catch(()=>{});},[]);
-  const save=()=>onSave({name:name.trim(),order:order.trim(),template:tpl||undefined});
+  const [vars,setVars]=useState(init&&init.vars||{});
+  const fields=useTemplateFields(settings,tpl||settings.defaultTemplate||null);
+  const save=()=>onSave({name:name.trim(),order:order.trim(),template:tpl||undefined,vars});
   return (
     <div className="row folder-form">
       <input className="search" style={{flex:2,minWidth:160}} placeholder="שם התיקייה, למשל שם הלקוח" value={name} autoFocus onChange={e=>setName(e.target.value)}/>
@@ -187,6 +190,9 @@ function FolderForm({init,onSave,onCancel}){
         <option value="">דף ייצוא: ברירת המחדל</option>{tpls.map(t=><option key={t.id} value={t.id}>{t.name}</option>)}</select>}
       <button className="btn btn-primary btn-sm" disabled={!name.trim()} onClick={save}>שמירה</button>
       <button className="btn btn-ghost btn-sm" onClick={onCancel}>ביטול</button>
+      {fields.length>0&&<div style={{flexBasis:'100%'}}>
+        <p className="hint" style={{margin:'6px 0 0'}}>שדות של דף הייצוא, לכל העבודות בתיקייה (בעבודה עצמה אפשר לשנות):</p>
+        <FieldsForm fields={fields} own={vars} onCommit={setVars}/></div>}
     </div>
   );
 }
@@ -258,7 +264,7 @@ export default function WorksTab({rules,settings,setSettings,currentId,onOpen,on
           <button className="btn btn-primary" onClick={()=>setAdding({folder:''})}>+ עבודה חדשה</button>
           <button className="btn btn-ghost" onClick={()=>setEditF('new')}>+ תיקייה חדשה</button>
         </div>
-        {editF==='new'&&<FolderForm onSave={v=>saveFolder('new',v)} onCancel={()=>setEditF(null)}/>}
+        {editF==='new'&&<FolderForm settings={settings} onSave={v=>saveFolder('new',v)} onCancel={()=>setEditF(null)}/>}
         <p className="hint">תיקייה מאגדת כמה קבצים של אותה עבודה. מספר ההזמנה והדוברים של הלקוח מוגדרים בה פעם אחת וחלים על כל הקבצים, גם בייצוא.</p>
         {err&&<p className="err">{/works/.test(err)?'טבלת העבודות עוד לא קיימת במסד. צריך להריץ את פקודת ה-SQL החדשה ב-Supabase.':err}</p>}
         {works===null?<p className="empty">טוענת...</p>:
@@ -268,7 +274,7 @@ export default function WorksTab({rules,settings,setSettings,currentId,onOpen,on
             const key=f?f.id:'none';const isClosed=closed[key];
             return <tbody key={key}>
               {(f||folders.length>0)&&<tr className="folder-row"><td colSpan={6}>
-                {f&&editF===f.id?<FolderForm init={f} onSave={v=>saveFolder(f.id,v)} onCancel={()=>setEditF(null)}/>:
+                {f&&editF===f.id?<FolderForm settings={settings} init={f} onSave={v=>saveFolder(f.id,v)} onCancel={()=>setEditF(null)}/>:
                 <div className="folder-head">
                   <button className="lnk" onClick={()=>setClosed(c=>({...c,[key]:!c[key]}))}>{isClosed?'◂':'▾'} 📁 <b>{f?f.name:'בלי תיקייה'}</b></button>
                   {f&&f.order&&<span className="cnt">הזמנה {f.order}</span>}

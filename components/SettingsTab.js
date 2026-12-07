@@ -5,6 +5,8 @@ import {useEffect,useState} from 'react';
 import {useAutocorrect,upsertAutocorrect,deleteAutocorrect,readAcFile} from '../lib/autocorrect.js';
 import {triggerDL} from '../lib/files.js';
 import {TYPING_RULES,typingOf,tagsOf,DEFAULT_TIME_EXCEPTIONS} from '../lib/typing.js';
+import {forgetFields} from '../lib/fields.js';
+import {useTemplateFields} from './FieldsForm.js';
 import {listTemplates,addTemplate,renameTemplate,replaceTemplateFile,deleteTemplate,readDocxFile,MISSING} from '../lib/templates.js';
 import {PLACEHOLDERS} from '../lib/template.js';
 import {DEFAULT_PLAYER,ACTIONS,PEDAL_NAMES,connectPedal,autoConnectPedal,onPedal,onPedalStatus,pedalSupported} from '../lib/pedal.js';
@@ -179,6 +181,11 @@ const PARAMS=[
 ];
 
 /* ---------- דפי ייצוא ---------- */
+function TplFields({settings,id,stamp}){
+  const f=useTemplateFields(settings,id,stamp);
+  if(!f.length)return null;
+  return <div className="tplfields">שדות למילוי: {f.map(x=>x.name).join(', ')}</div>;
+}
 function TemplatesCard({settings,setSettings}){
   const [list,setList]=useState(null);
   const [err,setErr]=useState('');
@@ -206,7 +213,7 @@ function TemplatesCard({settings,setSettings}){
     setBusy(false);
   }
   async function replace(t,f){
-    setErr('');try{await replaceTemplateFile(t.id,f.name,await readDocxFile(f));await load();}catch(e){setErr(e.message);}
+    setErr('');try{await replaceTemplateFile(t.id,f.name,await readDocxFile(f));forgetFields(t.id);await load();}catch(e){setErr(e.message);}
   }
   async function del(t){
     if(!confirm(`למחוק את הדף "${t.name}"?`))return;
@@ -232,7 +239,7 @@ function TemplatesCard({settings,setSettings}){
         {list.map(t=>(
           <tr key={t.id}>
             <td>{edit===t.id?<input type="text" defaultValue={t.name} autoFocus onBlur={e=>rename(t,e.target.value)} onKeyDown={e=>{if(e.key==='Enter')e.target.blur();}}/>
-              :<b style={{fontWeight:500}}>{t.name}</b>}</td>
+              :<b style={{fontWeight:500}}>{t.name}</b>}<TplFields settings={settings} id={t.id} stamp={t.file_name}/></td>
             <td className="cnt">{t.file_name}</td>
             <td><label className="radio"><input type="radio" name="deftpl" checked={def===t.id} onChange={()=>setSettings({defaultTemplate:t.id})}/> {def===t.id?'כן':''}</label></td>
             <td style={{whiteSpace:'nowrap'}}>
@@ -248,6 +255,8 @@ function TemplatesCard({settings,setSettings}){
           <li><b>תמליל לדוגמה:</b> אם בקובץ יש שורות בצורה "שם הדובר:" ואחריו Tab וטקסט, המערכת לוקחת מהן את העיצוב של הכותרת, שורות הפרטים, הדוברים והטקסט, ובונה את התמליל החדש בדיוק כך.</li>
           <li><b>מקום מסומן:</b> אם כתוב בקובץ {'{{תמליל}}'}, התמליל נכנס בדיוק שם, וכל השאר נשאר כמו שהוא. זה מתאים לדף בית משפט עם כותרת קבועה.</li>
           <li><b>שדות:</b> בכל מקום בקובץ, גם בכותרת העליונה והתחתונה, אפשר לכתוב {PLACEHOLDERS.map(p=>'{{'+p+'}}').join(', ')}, והם יתמלאו לבד.</li>
+          <li><b>תאריכים:</b> {'{{תאריך עברי}}'} ו-{'{{תאריך לועזי}}'} מחושבים לבד מתאריך ההקלטה (ואם אין, מהיום), למשל כ״ז בכסלו תשפ״ז ו-07.12.2026.</li>
+          <li><b>שדות משלך:</b> כל שם אחר בסוגריים כפולים, כמו {'{{סוג ישיבה}}'} או {'{{מספר ישיבה}}'}, המערכת מוצאת לבד כשמעלים את הדף, ומציגה אותו למילוי בתיקייה, במסך העבודה ובסקירה. גם תווית ריקה, כמו "מספר תיק:" בלי כלום אחריה, נמצאת ומתמלאת. שדה שבשמו "תאריך" מקבל לוח תאריכים, ואם יש בשמו "עברי" הוא יוצא כתאריך עברי.</li>
           <li>בכל עבודה אפשר לבחור דף אחר במסך הסקירה, ולכל תיקייה אפשר לקבוע דף משלה.</li>
         </ul>
       </details>

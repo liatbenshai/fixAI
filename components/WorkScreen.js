@@ -9,6 +9,8 @@ import {autoCorrectAtCaret,isTrigger,useAutocorrect,upsertAutocorrect,wordAtCare
 import {typingBeforeKey,typingAfterWord,typingOf,tagsOf,insertTag,endsWithMark} from '../lib/typing.js';
 import {listTemplates,templateIdFor} from '../lib/templates.js';
 import {exportWord} from '../lib/export.js';
+import FieldsForm,{useTemplateFields} from './FieldsForm.js';
+import {varsFor} from '../lib/fields.js';
 import {orderOf,folderOf,baseName} from '../lib/folders.js';
 import {onPedal,onPedalStatus,autoConnectPedal,connectPedal,pedalSupported,DEFAULT_PLAYER} from '../lib/pedal.js';
 
@@ -522,7 +524,9 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
   // שם קובץ הקול ואורך ההקלטה: מההקלטה הפתוחה, אחרת ממה שנשמר
   const exInfo={fName:(m0.fNameEdited&&m0.fName)||baseName(file?file.name:m0.audioName)||m0.fName||work.name,
     fLen:dur?fmtTime(dur,true):(m0.fLen||(m0.duration?fmtTime(m0.duration,true):'')),fDate:m0.fDate||'',
-    order:orderOf(settings,work,m0.fOrder||''),workName:work.name};
+    order:orderOf(settings,work,m0.fOrder||''),workName:work.name,vars:varsFor(settings,work)};
+  const tplFields=useTemplateFields(settings,tplOwn||tplInherited);
+  const wFolder=folderOf(settings,work);
   async function doExport(){
     flush();
     const warn=await exportWord({settings,paras:readParas(ed.current),templateId:tplOwn||tplInherited,info:exInfo});
@@ -665,6 +669,8 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
               <div><span>אורך</span><b>{exInfo.fLen||'—'}</b></div>
               <div><span>מספר הזמנה</span><b>{exInfo.order||'—'}</b></div>
             </div>
+            {tplFields.length>0&&<FieldsForm compact fields={tplFields} own={m0.vars} inherited={(wFolder&&wFolder.vars)||{}} from={wFolder?'התיקייה':''}
+              onCommit={v=>onSave({meta:{...(work.meta||{}),vars:v}}).catch(()=>{})}/>}
             <button className="btn btn-primary" style={{width:'100%'}} onClick={doExport}>הורדת קובץ Word</button>
             {!file&&!m0.fLen&&<p className="tip">כדי שהאורך יתמלא לבד, צריך לפתוח את ההקלטה פעם אחת במסך הזה.</p>}
             <p className="tip">לשינוי השם או התאריך: במסך הסקירה.</p>

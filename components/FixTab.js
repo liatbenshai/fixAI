@@ -11,6 +11,8 @@ import {autoCorrectAtCaret,isTrigger,useAutocorrect} from '../lib/autocorrect.js
 import {folderOf,orderOf,baseName} from '../lib/folders.js';
 import {listTemplates,templateIdFor} from '../lib/templates.js';
 import {exportWord} from '../lib/export.js';
+import FieldsForm,{useTemplateFields} from './FieldsForm.js';
+import {varsFor} from '../lib/fields.js';
 import {fmtTime} from '../lib/doc.js';
 import {typingBeforeKey,typingAfterWord,typingOf} from '../lib/typing.js';
 
@@ -49,13 +51,18 @@ export default function FixTab({rules,settings,refreshRules,work=null,onSaveWork
   useEffect(()=>{listTemplates().then(setTpls).catch(()=>setTpls([]));},[]);
   const [tplOwn,setTplOwn]=useState(()=>(work&&work.meta&&work.meta.template)||'');
   const tplId=tplOwn||templateIdFor(settings,work?{...work,meta:{...(work.meta||{}),template:undefined}}:null);
+  const workR=useRef(work);workR.current=work;
+  const tplFields=useTemplateFields(settings,tplId);
+  const [looseVars,setLooseVars]=useState({});   // בלי עבודה פתוחה
+  const fFolder=work?folderOf(settings,work):null;
+  function saveVars(v){if(work&&onSaveWork)onSaveWork({meta:{...((workR.current&&workR.current.meta)||{}),vars:v}}).catch(()=>{});else setLooseVars(v);}
   function chooseTpl(v){setTplOwn(v);if(work&&onSaveWork)onSaveWork({meta:{...(work.meta||{}),template:v||undefined}}).catch(()=>{});}
   const flushWork=()=>{
     clearTimeout(saveT.current);saveT.current=null;
     if(!work||!onSaveWork||!pv.current)return;
     const m=metaRef.current;
     const html=pv.current.innerHTML.replace(/ cur"/g,'"').replace(/ class="cur"/g,'');
-    onSaveWork({html,meta:{...(work.meta||{}),fName:m.fName,fNameEdited:fnEdited.current||(work.meta||{}).fNameEdited,fDate:m.fDate,fLen:m.fLen||(work.meta||{}).fLen,fYear:m.fYear,fOrder:m.fOrder}}).catch(e=>setMsg('השמירה נכשלה: '+e.message));
+    onSaveWork({html,meta:{...((workR.current&&workR.current.meta)||work.meta||{}),fName:m.fName,fNameEdited:fnEdited.current||(work.meta||{}).fNameEdited,fDate:m.fDate,fLen:m.fLen||(work.meta||{}).fLen,fYear:m.fYear,fOrder:m.fOrder}}).catch(e=>setMsg('השמירה נכשלה: '+e.message));
   };
   const schedWork=()=>{if(!work)return;clearTimeout(saveT.current);saveT.current=setTimeout(flushWork,1500);};
   useEffect(()=>{
@@ -238,7 +245,7 @@ export default function FixTab({rules,settings,refreshRules,work=null,onSaveWork
   }
   async function downloadDocx(){
     const warn=await exportWord({settings,paras:previewParas(),templateId:tplId,
-      info:{fName:meta.fName.trim(),fDate:meta.fDate.trim(),fLen:meta.fLen.trim(),order:orderOf(settings,work,(meta.fOrder||'').trim()).trim(),workName:work?work.name:''}});
+      info:{fName:meta.fName.trim(),fDate:meta.fDate.trim(),fLen:meta.fLen.trim(),order:orderOf(settings,work,(meta.fOrder||'').trim()).trim(),workName:work?work.name:'',vars:work?varsFor(settings,workR.current):looseVars}});
     if(warn)setMsg(warn);
     learnNow(true);
   }
@@ -305,6 +312,9 @@ export default function FixTab({rules,settings,refreshRules,work=null,onSaveWork
               return <div key={k}><label>{l}</label><input type="text" value={meta[k]||''} placeholder={k==='fYear'?String(new Date().getFullYear()):''}
                 onChange={e=>{if(k==='fName')fnEdited.current=true;setMeta(m=>({...m,[k]:e.target.value}));}}/></div>;})}
           </div>
+          {tplFields.length>0&&<><h3 style={{margin:'14px 0 2px',fontSize:15}}>שדות של דף הייצוא</h3>
+            <p className="hint">המערכת מצאה את השדות האלה בדף. מה שממלאים כאן נשמר לעבודה הזו.{fFolder?' שדה ריק נלקח מהתיקייה.':''}</p>
+            <FieldsForm fields={tplFields} own={work?(work.meta||{}).vars:looseVars} inherited={(fFolder&&fFolder.vars)||{}} from={fFolder?'התיקייה':''} onCommit={saveVars}/></>}
         </div>
       </div>
 
