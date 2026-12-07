@@ -289,9 +289,9 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
       const n=r.startContainer,o=r.startOffset;
       if(n.nodeType!==3||o<1)return;
       const ch=n.data[o-1],prev=o>=2?n.data[o-2]:'';
-      const idx=CODES.indexOf(ch);
-      const sp=spRef.current[idx];
-      if(idx<0||!sp||(prev&&!/[\s ]/.test(prev)))return;
+      // הדובר לפי האות שלו (אפשר לשנות אותה בלוח הדוברים)
+      const sp=spRef.current.find(x=>x.code===ch);
+      if(!sp||(prev&&!/[\s\u00a0]/.test(prev)))return;
       n.deleteData(o-1,1);
       applyCode(sp,p,n,o-1);
       return;
@@ -395,20 +395,29 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
   }
   function mergeSpeaker(i,j){
     const a=speakers[i],b=speakers[j];
-    relabel({[a.name]:b.name},withCodes(speakers.filter((s,k)=>k!==i).map(({code,...s})=>s)));
+    relabel({[a.name]:b.name},speakers.filter((s,k)=>k!==i));
     setMsg(`כל הפסקאות של "${a.name}" עברו ל"${b.name}".`);
   }
-  function removeSpeaker(i){relabel({},withCodes(speakers.filter((s,k)=>k!==i).map(({code,...s})=>s)));}
+  function removeSpeaker(i){relabel({},speakers.filter((s,k)=>k!==i));}
+  // שינוי האות של דובר. אם האות תפוסה, שני הדוברים מתחלפים באותיות
+  function changeCode(i){
+    const v=(prompt(`איזו אות להקליד בשביל "${speakers[i].name}"? (אות אחת, ואחריה Tab)`,speakers[i].code)||'').trim();
+    if(!v)return;if(v.length!==1){setMsg('הקוד צריך להיות אות אחת.');return;}
+    const j=speakers.findIndex((x,k)=>k!==i&&x.code===v);
+    setSpeakers(sp=>sp.map((x,k)=>k===i?{...x,code:v}:k===j?{...x,code:speakers[i].code}:x));dirty();
+    setMsg(j>=0?`האות ${v} הייתה של "${speakers[j].name}", ועכשיו שלו ${speakers[i].code}.`:`"${speakers[i].name}": מקלידים ${v} ואז Tab.`);
+  }
   function spAction(i,v){
     if(!v)return;const [kind,j]=v.split(':');
     if(kind==='swap')swapSpeaker(i,+j);
     else if(kind==='merge')mergeSpeaker(i,+j);
     else if(kind==='del')removeSpeaker(i);
+    else if(kind==='code')changeCode(i);
   }
   function setGender(i,g){setSpeakers(sp=>sp.map((s,j)=>j===i?{...s,gender:g}:s));dirty();}
   function addSpeaker(){
     const i=speakers.length;
-    setSpeakers(sp=>[...sp,{name:'דובר '+(i+1),gender:'',code:CODES[i]||'',color:colorOf(i)}]);dirty();
+    setSpeakers(sp=>[...sp,{name:'דובר '+(i+1),gender:'',code:CODES.find(c=>!sp.some(x=>x.code===c))||'',color:colorOf(i)}]);dirty();
   }
   // לחיצה על קוד בלוח: הפסקה שבה נמצא הסמן עוברת לדובר הזה
   function codeClick(sp){
@@ -551,6 +560,7 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
                   <td className="cnt">({counts[s.name]||0})
                     <select className="spact" value="" onChange={e=>spAction(i,e.target.value)} title="החלפה או איחוד עם דובר אחר">
                       <option value="">⋯</option>
+                      <option value="code">שינוי האות ({s.code||'אין'})</option>
                       {speakers.map((o,j)=>j!==i&&<option key={'s'+j} value={'swap:'+j}>החלפה עם {o.name}</option>)}
                       {speakers.map((o,j)=>j!==i&&<option key={'m'+j} value={'merge:'+j}>איחוד לתוך {o.name}</option>)}
                       {!counts[s.name]&&<option value="del">מחיקת הדובר</option>}
