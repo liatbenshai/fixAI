@@ -5,6 +5,7 @@ import {makeLearnFn,learnFromPair,contentOfLines,confidence,ctxLabel} from '../l
 import {saveLearning,saveJob} from '../lib/db.js';
 import {buildDocx} from '../lib/docx.js';
 import {readTextFile,triggerDL,OPTIONS} from '../lib/files.js';
+import {linesToHtml,withCodes} from '../lib/doc.js';
 
 // דובר בלי שם: מספור נפרד לכל מין, לפי סדר ההופעה
 function autoLabels(rows){
@@ -12,7 +13,7 @@ function autoLabels(rows){
   return rows.map(r=>({...r,label:r.name.trim()||(r.gender==='f'?'דוברת '+(++f):'דובר '+(++m))}));
 }
 
-export default function FixTab({rules,settings,refreshRules}){
+export default function FixTab({rules,settings,refreshRules,work=null,onSaveWork=null}){
   const [raw,setRaw]=useState('');
   const [rows,setRows]=useState([]);
   const [meta,setMeta]=useState({fName:'',fDate:'',fLen:'',fYear:''});
@@ -30,6 +31,34 @@ export default function FixTab({rules,settings,refreshRules}){
   const on=id=>opts[id]!==false;
 
   const labeled=autoLabels(rows);
+
+  /* ---------- עבודה פתוחה: טעינה ושמירה אוטומטית ---------- */
+  const saveT=useRef(null);
+  const metaRef=useRef(meta);metaRef.current=meta;
+  const flushWork=()=>{
+    clearTimeout(saveT.current);saveT.current=null;
+    if(!work||!onSaveWork||!pv.current)return;
+    const m=metaRef.current;
+    const html=pv.current.innerHTML.replace(/ cur"/g,'"').replace(/ class="cur"/g,'');
+    onSaveWork({html,name:m.fName||work.name,meta:{...(work.meta||{}),fDate:m.fDate,fLen:m.fLen,fYear:m.fYear}}).catch(e=>setMsg('השמירה נכשלה: '+e.message));
+  };
+  const schedWork=()=>{if(!work)return;clearTimeout(saveT.current);saveT.current=setTimeout(flushWork,1500);};
+  useEffect(()=>{
+    if(!work)return;
+    const m=work.meta||{};
+    setRaw(work.raw||'');
+    setRows((m.mapping||[]).map(r=>({orig:r.orig,name:r.name||'',suggested:false,why:'',gender:r.gender||'',count:r.count||0,gWhy:''})));
+    setMeta({fName:work.name||'',fDate:m.fDate||'',fLen:m.fLen||'',fYear:m.fYear||''});
+    setReport(m.report||null);setForeign(m.foreign||[]);
+    pv.current.innerHTML=work.html||'';
+    run.current={baselineContent:work.baseline||'',rulesById:new Map(rules.map(r=>[r.id,r])),learnedFrom:work.learned_from||null};
+    setShown(!!work.html);updateNav(-1);
+    const ob=new MutationObserver(schedWork);
+    ob.observe(pv.current,{childList:true,subtree:true,characterData:true});
+    return ()=>{ob.disconnect();if(saveT.current)flushWork();};
+    // eslint-disable-next-line
+  },[]);
+  useEffect(()=>{schedWork();/* eslint-disable-next-line */},[meta]);
 
   function detect(text=raw,silent){
     if(!text.trim()){if(!silent)alert('קודם צריך להדביק טקסט.');return [];}
@@ -63,6 +92,7 @@ export default function FixTab({rules,settings,refreshRules}){
   /* ---------- הרצה ---------- */
   function runFix(){
     if(!raw.trim()){alert('אין טקסט לתיקון.');return;}
+    if(work&&work.html&&!confirm('הרצה מחדש בונה את התמליל מחדש מהפלט הגולמי. העריכות שעשית במסך העבודה יימחקו. להמשיך?'))return;
     if(shown)snapshot();
     const lab=autoLabels(rows.length?rows:detect(raw,true));
     const speakerMap={},genderMap={};
@@ -76,13 +106,18 @@ export default function FixTab({rules,settings,refreshRules}){
     });
     run.current={baselineContent:contentOfLines(res.baseline),rulesById:new Map(rules.map(r=>[r.id,r])),learnedFrom:null};
     setReport(res.report);setForeign(res.foreign);setMsg('');
-    pv.current.innerHTML=res.lines.map(l=>{
-      const c=escHtml(l.content)
-        .replace(/\uE000([af])([^\uE001~]*)(?:~([^\uE001]*))?\uE001/g,(m,k,id,c)=>`<mark class="lrn-${k}" data-id="${id}" data-ctx="${c||''}">`).replace(/\uE002/g,'</mark>')
-        .replace(/⁦/g,'<mark>').replace(/⁨/g,'<mark class="kw">').replace(/⁩/g,'</mark>');
-      return l.speaker?'<p><b class="sp">'+escHtml(l.speaker)+':</b>   '+c+'</p>':'<p>'+c+'</p>';
-    }).join('');
+    // שומרים על הקודים והצבעים של הדוברים בעבודה
+    const sp=work?[...(work.speakers||[])]:[];
+    lab.forEach(r=>{if(!sp.some(x=>x.name===r.label))sp.push({name:r.label,gender:r.gender});});
+    const speakers=withCodes(sp);
+    pv.current.innerHTML=linesToHtml(res.lines,speakers);
     setShown(true);updateNav(-1);
+    if(work&&onSaveWork){
+      clearTimeout(saveT.current);saveT.current=null;
+      onSaveWork({raw,baseline:run.current.baselineContent,html:pv.current.innerHTML,speakers,learned_from:null,
+        meta:{...(work.meta||{}),mapping:lab.map(({orig,name,gender,count})=>({orig,name,gender,count})),report:res.report,foreign:res.foreign}})
+        .catch(e=>setMsg('השמירה נכשלה: '+e.message));
+    }
   }
 
   /* ---------- ניווט בין סימונים ---------- */
@@ -168,6 +203,8 @@ export default function FixTab({rules,settings,refreshRules}){
       await saveJob({name:meta.fName||null,kind:'edit',raw:incremental?null:raw,baseline:base,final:plainText(),
         summary:{...s,changed:L.stats.changed,incremental}});
       run.current.learnedFrom=finalContent;
+      if(work&&onSaveWork){clearTimeout(saveT.current);saveT.current=null;
+        await onSaveWork({learned_from:finalContent,status:'done',html:pv.current.innerHTML.replace(/ cur"/g,'"').replace(/ class="cur"/g,'')});}
       await refreshRules();
       setMsg(`נשמר בזיכרון: ${s.added} טעויות חדשות נלמדו, ${s.confirmed} תיקונים חיזקו טעויות מוכרות.`);
     }catch(e){setMsg('הלמידה לא נשמרה: '+e.message);}
@@ -222,7 +259,7 @@ export default function FixTab({rules,settings,refreshRules}){
           <div className="row">
             <button className="btn btn-primary" onClick={()=>detect()}>זיהוי דוברים</button>
             <label className="btn btn-ghost">פתיחת קובץ (TXT / Word)<input type="file" accept=".txt,.docx" hidden onChange={onRawFile}/></label>
-            <button className="btn btn-ghost" onClick={clearAll}>ניקוי הכול</button>
+            {!work&&<button className="btn btn-ghost" onClick={clearAll}>ניקוי הכול</button>}
           </div>
         </div>
 

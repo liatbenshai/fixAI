@@ -1,12 +1,14 @@
 'use client';
 import {useEffect,useState,useCallback,useRef} from 'react';
-import {sb,loadRules,loadSettings,saveSettings} from '../lib/db.js';
+import {sb,loadRules,loadSettings,saveSettings,getWork,updateWork} from '../lib/db.js';
 import {DEFAULT_KW} from '../lib/engine.js';
 import {DEFAULT_LEARN} from '../lib/learn.js';
 import FixTab from '../components/FixTab.js';
 import PairTab from '../components/PairTab.js';
 import MemoryTab from '../components/MemoryTab.js';
 import SettingsTab from '../components/SettingsTab.js';
+import WorksTab from '../components/WorksTab.js';
+import WorkScreen from '../components/WorkScreen.js';
 
 const DEFAULT_SETTINGS={opts:{},hdr:'המרכז הישראלי לתמלול והקלטה',ftr:'מ.י. לתמלול והקלטה בע"מ | ח.פ. 516323953',
   kw:DEFAULT_KW,logo:null,...DEFAULT_LEARN};
@@ -31,7 +33,9 @@ function Login(){
 
 export default function Home(){
   const [session,setSession]=useState(undefined);
-  const [tab,setTab]=useState('fix');
+  const [tab,setTab]=useState('works');
+  const [work,setWork]=useState(null);
+  const [audioFile,setAudioFile]=useState(null);
   const [rules,setRules]=useState([]);
   const [settings,setSettingsState]=useState(DEFAULT_SETTINGS);
   const [loadErr,setLoadErr]=useState('');
@@ -63,22 +67,52 @@ export default function Home(){
     });
   },[]);
 
+  // העבודה הפתוחה: משותפת למסך העבודה ולמסך הסקירה
+  const openWork=useCallback(async(id,toTab)=>{
+    try{
+      const w=await getWork(id);
+      setWork(w);setAudioFile(null);localStorage.setItem('timlul-work',id);
+      if(toTab)setTab(toTab);
+    }catch(e){setLoadErr(e.message);localStorage.removeItem('timlul-work');}
+  },[]);
+  useEffect(()=>{
+    if(!session)return;
+    const id=localStorage.getItem('timlul-work');
+    if(id)getWork(id).then(setWork).catch(()=>localStorage.removeItem('timlul-work'));
+  },[session]);
+  const workRef=useRef(null);workRef.current=work;
+  const saveWork=useCallback(async patch=>{
+    const id=workRef.current&&workRef.current.id;
+    if(!id)return;
+    setWork(w=>w&&w.id===id?{...w,...patch}:w);
+    const updated_at=await updateWork(id,patch);
+    setWork(w=>w&&w.id===id?{...w,updated_at}:w);
+  },[]);
+
   if(session===undefined)return null;
   if(!session)return (<><header className="top"><h1>מתקן תמלול לומד</h1><p>המרכז הישראלי לתמלול והקלטה</p></header><Login/></>);
 
-  const T=[['fix','תיקון תמליל'],['pair','למידה מזוג קבצים'],['memory','הזיכרון ('+rules.filter(r=>r.source!=='manual').length+')'],['settings','הגדרות']];
+  const T=[['works','עבודות'],...(work?[['work','מסך עבודה'],['fix','סקירה וייצוא']]:[['fix','תיקון תמליל']]),
+    ['pair','למידה מזוג קבצים'],['memory','הזיכרון ('+rules.filter(r=>r.source!=='manual').length+')'],['settings','הגדרות']];
   return (
     <>
-      <header className="top">
+      {tab!=='work'&&<header className="top">
         <h1>מתקן תמלול לומד</h1>
         <p>מנקה את הפלט של תוכנת התמלול, ולומד מכל תיקון שלך לזהות את הטעויות שלה מראש</p>
-      </header>
+      </header>}
       <nav className="tabs">
         {T.map(([k,l])=><button key={k} className={tab===k?'on':''} onClick={()=>setTab(k)}>{l}</button>)}
+        {work&&<span className="curwork">{work.name} <button className="btn-ghost btn" title="סגירת העבודה"
+          onClick={()=>{setWork(null);localStorage.removeItem('timlul-work');if(tab==='work')setTab('works');}}>✕</button></span>}
         <span className="who">{session.user.email} <button className="btn-ghost btn" onClick={()=>sb().auth.signOut()}>יציאה</button></span>
       </nav>
       {loadErr&&<p className="err" style={{padding:'10px 24px'}}>שגיאה מול מסד הנתונים: {loadErr}</p>}
-      <div style={{display:tab==='fix'?'block':'none'}}><FixTab rules={rules} settings={settings} refreshRules={refreshRules}/></div>
+      {tab==='works'&&<WorksTab rules={rules} settings={settings} currentId={work&&work.id} onOpen={openWork}
+        onCreated={(w,file)=>{setWork(w);setAudioFile(file);localStorage.setItem('timlul-work',w.id);setTab('work');}}/>}
+      {tab==='work'&&work&&<WorkScreen key={work.id} work={work} rules={rules} settings={settings} setSettings={setSettings}
+        refreshRules={refreshRules} audioFile={audioFile} onSave={saveWork} goReview={()=>setTab('fix')}/>}
+      {work?(tab==='fix'&&<FixTab key={work.id} work={work} onSaveWork={saveWork} rules={rules} settings={settings} refreshRules={refreshRules}/>)
+        :<div style={{display:tab==='fix'?'block':'none'}}><FixTab key="free" rules={rules} settings={settings} refreshRules={refreshRules}/></div>}
       {tab==='pair'&&<PairTab rules={rules} settings={settings} refreshRules={refreshRules}/>}
       {tab==='memory'&&<MemoryTab rules={rules} settings={settings} refreshRules={refreshRules}/>}
       {tab==='settings'&&<SettingsTab settings={settings} setSettings={setSettings}/>}

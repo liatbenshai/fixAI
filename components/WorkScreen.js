@@ -1,0 +1,460 @@
+'use client';
+import {useEffect,useRef,useState,useCallback} from 'react';
+import {readParas,learnEdits,fmtTime,withCodes} from '../lib/doc.js';
+import {confidence,ctxLabel} from '../lib/learn.js';
+import {CODES,colorOf} from '../lib/speakers.js';
+import {canPick,pickAudio,reopenHandle,loadHandle,saveHandle,mb} from '../lib/audio.js';
+import {onPedal,onPedalStatus,autoConnectPedal,connectPedal,pedalSupported,DEFAULT_PLAYER} from '../lib/pedal.js';
+
+const MARK_SEL='mark.lrn-a,mark.lrn-f,mark.kw';
+const cleanHtml=h=>h.replace(/ class="now"/g,'').replace(/ cur"/g,'"').replace(/ class="cur"/g,'');
+
+/* ---------- עזרים לעריכה ---------- */
+function paraOf(node,root){
+  while(node&&node!==root){if(node.nodeName==='P')return node;node=node.parentNode;}
+  return null;
+}
+function spOf(p){return p.querySelector('b.sp');}
+function textBefore(p,container,offset){
+  const r=document.createRange();r.selectNodeContents(p);r.setEnd(container,offset);
+  const s=r.toString(),b=spOf(p);
+  return b&&s.startsWith(b.textContent)?s.slice(b.textContent.length):s;
+}
+function bodyText(p){const b=spOf(p);const s=p.textContent;return b?s.slice(b.textContent.length):s;}
+// מנקה רווחים בתחילת הפסקה (שם הדובר עומד בעמודה משלו, כך שאין צורך ברווח)
+function tidyLead(p){
+  p.normalize();
+  const b=spOf(p);
+  let n=b?b.nextSibling:p.firstChild;
+  while(n){
+    if(n.nodeType===3){
+      const t=n.data.replace(/^[\s ]+/,'');
+      if(t){n.data=t;break;}
+      const nx=n.nextSibling;n.remove();n=nx;continue;
+    }
+    break;
+  }
+  p.normalize();
+}
+function caretToStart(p){
+  const b=spOf(p);
+  const n=b?b.nextSibling:p.firstChild;
+  const r=document.createRange();
+  if(n&&n.nodeType===3)r.setStart(n,0);
+  else r.setStart(p,b?1:0);
+  r.collapse(true);
+  const s=getSelection();s.removeAllRanges();s.addRange(r);
+}
+// מאחד רווחים כפולים שנוצרו בחיבור פסקאות
+function tidyInner(p){
+  p.normalize();
+  const w=document.createTreeWalker(p,NodeFilter.SHOW_TEXT);let n,prevSpace=false;
+  while((n=w.nextNode())){
+    let t=n.data.replace(/[  ]{2,}/g,' ');
+    if(prevSpace)t=t.replace(/^ /,'');
+    n.data=t;if(t)prevSpace=/ $/.test(t);
+  }
+}
+// מציב את הסמן אחרי k תווים מתחילת הפסקה (כולל שם הדובר)
+function caretAtOffset(p,k){
+  const w=document.createTreeWalker(p,NodeFilter.SHOW_TEXT);let n,left=k,last=null;
+  while((n=w.nextNode())){
+    last=n;
+    if(left<=n.data.length&&!(n.parentNode&&n.parentNode.classList&&n.parentNode.classList.contains('sp'))){
+      const r=document.createRange();r.setStart(n,Math.max(0,left));r.collapse(true);
+      const s=getSelection();s.removeAllRanges();s.addRange(r);return;
+    }
+    left-=n.data.length;
+  }
+  if(last){const r=document.createRange();r.setStart(last,last.data.length);r.collapse(true);const s=getSelection();s.removeAllRanges();s.addRange(r);}
+}
+function setSpeakerOn(p,sp){
+  const old=spOf(p);if(old)old.remove();
+  if(sp){
+    const b=document.createElement('b');
+    b.className='sp';b.contentEditable='false';b.style.color=sp.color||'';b.textContent=sp.name+':';
+    p.insertBefore(b,p.firstChild);
+  }
+  tidyLead(p);
+}
+
+export default function WorkScreen({work,rules,settings,setSettings,refreshRules,audioFile,onSave,goReview}){
+  const ed=useRef(null),au=useRef(null);
+  const P={...DEFAULT_PLAYER,...(settings.player||{})};
+  const Pref=useRef(P);Pref.current=P;
+  const [speakers,setSpeakers]=useState(()=>withCodes(work.speakers||[]));
+  const spRef=useRef(speakers);spRef.current=speakers;
+  const [counts,setCounts]=useState({});
+  const [src,setSrc]=useState(null);
+  const [file,setFile]=useState(null);
+  const [handle,setHandle]=useState(null);
+  const [playing,setPlaying]=useState(false);
+  const [cur,setCur]=useState(0);
+  const [dur,setDur]=useState(work.meta&&work.meta.duration||0);
+  const [pedal,setPedal]=useState({connected:false});
+  const [saved,setSaved]=useState('נשמר');
+  const [nav,setNav]=useState({cur:-1,count:0,info:null});
+  const [msg,setMsg]=useState('');
+  const [busy,setBusy]=useState(false);
+  const [err,setErr]=useState('');
+  const saveT=useRef(null),lastType=useRef(0),nowP=useRef(null),timesCache=useRef(null);
+
+  /* ---------- שמירה ---------- */
+  const flush=useCallback(()=>{
+    clearTimeout(saveT.current);saveT.current=null;
+    if(!ed.current)return;
+    onSave({html:cleanHtml(ed.current.innerHTML),speakers:spRef.current}).then(()=>setSaved('נשמר')).catch(e=>setSaved('השמירה נכשלה: '+e.message));
+  },[onSave]);
+  const dirty=useCallback(()=>{
+    timesCache.current=null;setSaved('שומרת...');
+    clearTimeout(saveT.current);saveT.current=setTimeout(flush,2000);
+  },[flush]);
+  const recount=useCallback(()=>{
+    const c={};ed.current&&ed.current.querySelectorAll('b.sp').forEach(b=>{const n=b.textContent.replace(/:\s*$/,'');c[n]=(c[n]||0)+1;});
+    setCounts(c);
+  },[]);
+
+  /* ---------- טעינה ---------- */
+  useEffect(()=>{
+    ed.current.innerHTML=work.html||'';
+    recount();updateNav(-1);
+    autoConnectPedal();
+    if(audioFile)loadFile(audioFile);
+    else loadHandle(work.id).then(async h=>{
+      if(!h)return;setHandle(h);
+      try{if(await h.queryPermission({mode:'read'})==='granted')loadFile(await h.getFile());}catch(e){}
+    });
+    const off=onPedalStatus(setPedal);
+    const flushOnHide=()=>{if(saveT.current)flush();};
+    window.addEventListener('pagehide',flushOnHide);
+    return ()=>{off();window.removeEventListener('pagehide',flushOnHide);if(saveT.current)flush();};
+    // eslint-disable-next-line
+  },[work.id]);
+  useEffect(()=>()=>{if(src)URL.revokeObjectURL(src);},[src]);
+
+  function loadFile(f){
+    setFile(f);setSrc(URL.createObjectURL(f));setErr('');
+  }
+  async function openAudio(){
+    try{
+      if(canPick()){const r=await pickAudio();await saveHandle(work.id,r.handle);setHandle(r.handle);loadFile(r.file);}
+      else document.getElementById('wsAudioIn').click();
+    }catch(e){if(e.name!=='AbortError')setErr(e.message);}
+  }
+  async function reopen(){
+    try{const f=await reopenHandle(handle);if(f)loadFile(f);else setErr('הדפדפן לא אישר את הגישה לקובץ. אפשר לפתוח אותו מחדש.');}
+    catch(e){setErr('הקובץ לא נמצא במקום שבו היה. צריך לפתוח אותו מחדש.');setHandle(null);}
+  }
+
+  /* ---------- נגן ---------- */
+  const a=()=>au.current;
+  const play=()=>{const x=a();if(x&&x.src)x.play().catch(()=>{});};
+  const pause=()=>{const x=a();if(!x||x.paused)return;x.pause();x.currentTime=Math.max(0,x.currentTime-(+Pref.current.backOnPause||0));};
+  const toggle=()=>{const x=a();if(!x||!x.src)return;x.paused?play():pause();};
+  const jump=s=>{const x=a();if(x&&x.src)x.currentTime=Math.max(0,Math.min(x.duration||1e9,x.currentTime+s));};
+  const seekTo=t=>{const x=a();if(x&&x.src&&t!=null)x.currentTime=Math.max(0,t);};
+
+  // פדל: לחיצה על רגל קדימה/אחורה קופצת, ורגל לחוצה ממשיכה לקפוץ
+  useEffect(()=>{
+    const rep={};
+    const off=onPedal(({type,bit})=>{
+      const act=(Pref.current.pedalMap||{})[bit];
+      if(!act||act==='none')return;
+      if(act==='play'){
+        if(Pref.current.playMode==='hold'){type==='down'?play():pause();}
+        else if(type==='down')toggle();
+        return;
+      }
+      const step=(+Pref.current.pedalStep||3)*(act==='back'?-1:1);
+      if(type==='down'){jump(step);clearInterval(rep[bit]);rep[bit]=setInterval(()=>jump(step),+Pref.current.repeatMs||400);}
+      else{clearInterval(rep[bit]);}
+    });
+    return ()=>{off();Object.values(rep).forEach(clearInterval);};
+    // eslint-disable-next-line
+  },[]);
+  // מקשים במקום פדל (למשל אם תוכנת הפדל ממפה אותו למקשים)
+  useEffect(()=>{
+    const h=e=>{
+      const k=Pref.current.keys||{};
+      if(e.key===k.play){e.preventDefault();toggle();}
+      else if(e.key===k.back){e.preventDefault();jump(-(+Pref.current.pedalStep||3));}
+      else if(e.key===k.fwd){e.preventDefault();jump(+Pref.current.pedalStep||3);}
+    };
+    window.addEventListener('keydown',h);return ()=>window.removeEventListener('keydown',h);
+    // eslint-disable-next-line
+  },[]);
+  useEffect(()=>{if(a())a().playbackRate=+P.rate||1;},[P.rate,src]);
+
+  /* ---------- סנכרון בין הטקסט להקלטה ---------- */
+  // זמן לכל פסקה. פסקה בלי חותמת (למשל אחרי פיצול) מקבלת זמן משוער בין השכנות
+  function times(){
+    if(timesCache.current)return timesCache.current;
+    const ps=[...ed.current.querySelectorAll('p')];
+    const ts=ps.map(p=>p.dataset.t!=null&&p.dataset.t!==''?+p.dataset.t:null);
+    const end=a()&&a().duration||dur||null;
+    for(let i=0;i<ts.length;i++){
+      if(ts[i]!=null)continue;
+      let j=i;while(j<ts.length&&ts[j]==null)j++;
+      const t0=i?ts[i-1]:0,t1=j<ts.length?ts[j]:(end||t0);
+      for(let k=i;k<j;k++)ts[k]=t0+(t1-t0)*(k-i+1)/(j-i+1);
+      i=j;
+    }
+    return (timesCache.current={ps,ts,end});
+  }
+  function onTime(){
+    const x=a();if(!x)return;setCur(x.currentTime);
+    const {ps,ts}=times();
+    let i=-1;for(let k=0;k<ts.length;k++){if(ts[k]<=x.currentTime+0.05)i=k;else break;}
+    const p=ps[i]||null;
+    if(p!==nowP.current){
+      if(nowP.current)nowP.current.classList.remove('now');
+      if(p){
+        p.classList.add('now');
+        if(Pref.current.autoScroll&&Date.now()-lastType.current>4000){
+          const r=p.getBoundingClientRect(),box=ed.current.getBoundingClientRect();
+          if(r.top<box.top||r.bottom>box.bottom)p.scrollIntoView({block:'center',behavior:'smooth'});
+        }
+      }
+      nowP.current=p;
+    }
+  }
+  // הזמן של נקודה בתוך פסקה, לפי החלק היחסי של הטקסט
+  function timeAt(p,container,offset){
+    const {ps,ts,end}=times();const i=ps.indexOf(p);if(i<0)return null;
+    const t0=ts[i],t1=i+1<ts.length?ts[i+1]:(end||t0+10);
+    if(container==null)return t0;
+    const all=bodyText(p).length||1,before=textBefore(p,container,offset).length;
+    return t0+(t1-t0)*Math.min(1,before/all);
+  }
+
+  /* ---------- עריכה: ב+Tab, Enter, Backspace ---------- */
+  // זמן לפסקה חדשה: המקום בהקלטה, אם הוא בתוך הפסקה. אחרת הערכה לפי מיקום הטקסט
+  function newParaTime(p,container,offset){
+    const {ps,ts,end}=times();const i=ps.indexOf(p);
+    const t0=ts[i],t1=i+1<ts.length?ts[i+1]:(end||1e9);
+    const now=src&&a()?a().currentTime:null;
+    if(now!=null&&now>t0&&now<t1)return Math.round(now*10)/10;
+    const t=timeAt(p,container,offset);return t!=null?Math.round(t*10)/10:null;
+  }
+  function splitAt(p,container,offset){
+    const t=newParaTime(p,container,offset);
+    const r=document.createRange();r.setStart(container,offset);r.setEnd(p,p.childNodes.length);
+    const frag=r.extractContents();
+    const np=document.createElement('p');np.appendChild(frag);
+    const stray=np.querySelector('b.sp');if(stray)stray.remove();
+    if(t!=null)np.dataset.t=String(t);
+    p.after(np);tidyLead(np);
+    return np;
+  }
+  function applyCode(sp,p,container,offset){
+    const before=textBefore(p,container,offset);
+    let target=p;
+    if(before.trim())target=splitAt(p,container,offset);
+    setSpeakerOn(target,sp);caretToStart(target);
+    recount();dirty();
+  }
+  function onKeyDown(e){
+    lastType.current=Date.now();
+    const sel=getSelection();if(!sel.rangeCount)return;
+    const r=sel.getRangeAt(0);
+    const p=paraOf(r.startContainer,ed.current);
+    if(e.key==='Tab'){
+      e.preventDefault();
+      if(!p||!r.collapsed)return;
+      const n=r.startContainer,o=r.startOffset;
+      if(n.nodeType!==3||o<1)return;
+      const ch=n.data[o-1],prev=o>=2?n.data[o-2]:'';
+      const idx=CODES.indexOf(ch);
+      const sp=spRef.current[idx];
+      if(idx<0||!sp||(prev&&!/[\s ]/.test(prev)))return;
+      n.deleteData(o-1,1);
+      applyCode(sp,p,n,o-1);
+      return;
+    }
+    if(e.key==='Enter'&&!e.shiftKey&&p){
+      e.preventDefault();
+      if(!r.collapsed)r.deleteContents();
+      const np=splitAt(p,r.startContainer,r.startOffset);
+      caretToStart(np);dirty();
+      return;
+    }
+    if(e.key==='Backspace'&&p&&r.collapsed&&!textBefore(p,r.startContainer,r.startOffset).replace(/[\s ]/g,'')){
+      const prevP=p.previousElementSibling;
+      if(!prevP||prevP.nodeName!=='P')return;
+      e.preventDefault();
+      const b=spOf(p);if(b)b.remove();
+      const k=prevP.textContent.replace(/[\s ]+$/,'').length;
+      prevP.appendChild(document.createTextNode(' '));
+      while(p.firstChild)prevP.appendChild(p.firstChild);
+      p.remove();tidyInner(prevP);
+      caretAtOffset(prevP,k);
+      recount();dirty();
+    }
+  }
+  function onMouseDown(e){
+    const p=paraOf(e.target,ed.current);if(!p)return;
+    const box=p.getBoundingClientRect();
+    // לחיצה על מספר השורה מקפיצה את ההקלטה לתחילת הפסקה
+    if(e.clientX>box.right-44){e.preventDefault();seekTo(timeAt(p));if(a()&&a().paused)play();}
+  }
+  function onClick(e){
+    if(!(e.altKey||e.ctrlKey||e.metaKey))return;
+    const sel=getSelection();if(!sel.rangeCount)return;
+    const r=sel.getRangeAt(0);const p=paraOf(r.startContainer,ed.current);
+    if(p)seekTo(timeAt(p,r.startContainer,r.startOffset));
+  }
+  function onInput(){lastType.current=Date.now();
+    if(!ed.current.querySelector('p')&&ed.current.textContent){const p=document.createElement('p');while(ed.current.firstChild)p.appendChild(ed.current.firstChild);ed.current.appendChild(p);}
+    dirty();}
+
+  /* ---------- דוברים ---------- */
+  function renameSpeaker(i,name){
+    const old=speakers[i].name;
+    ed.current.querySelectorAll('b.sp').forEach(b=>{if(b.textContent.replace(/:\s*$/,'')===old)b.textContent=name+':';});
+    setSpeakers(sp=>sp.map((s,j)=>j===i?{...s,name}:s));
+    setCounts(c=>{const n={...c};n[name]=n[old];delete n[old];return n;});
+    dirty();
+  }
+  function setGender(i,g){setSpeakers(sp=>sp.map((s,j)=>j===i?{...s,gender:g}:s));dirty();}
+  function addSpeaker(){
+    const i=speakers.length;
+    setSpeakers(sp=>[...sp,{name:'דובר '+(i+1),gender:'',code:CODES[i]||'',color:colorOf(i)}]);dirty();
+  }
+  // לחיצה על קוד בלוח: הפסקה שבה נמצא הסמן עוברת לדובר הזה
+  function codeClick(sp){
+    const sel=getSelection();
+    const p=sel.rangeCount?paraOf(sel.getRangeAt(0).startContainer,ed.current):null;
+    if(!p){setMsg('קודם מקמי את הסמן בפסקה.');return;}
+    setSpeakerOn(p,sp);recount();dirty();
+  }
+
+  /* ---------- סימונים ---------- */
+  const marks=()=>ed.current?[...ed.current.querySelectorAll(MARK_SEL)]:[];
+  const rulesById=useRef(new Map());
+  useEffect(()=>{rulesById.current=new Map(rules.map(r=>[r.id,r]));},[rules]);
+  function updateNav(i){
+    const ms=marks();
+    ed.current.querySelectorAll('mark.cur').forEach(m=>m.classList.remove('cur'));
+    if(ms[i])ms[i].classList.add('cur');
+    let info=null;const m=ms[i];
+    if(m&&m.dataset.id){const r=rulesById.current.get(m.dataset.id);if(r){const c=m.dataset.ctx;info={auto:m.classList.contains('lrn-a'),r,ctx:c||'',cs:c&&r.contexts?r.contexts[c]:null};}}
+    else if(m&&m.classList.contains('kw'))info={kw:true};
+    setNav({cur:i,count:ms.length,info});
+  }
+  function markNav(dir){
+    const ms=marks();if(!ms.length){updateNav(-1);return;}
+    const i=nav.cur<0?(dir>0?0:ms.length-1):(nav.cur+dir+ms.length)%ms.length;
+    updateNav(i);const m=ms[i];m.scrollIntoView({block:'center',behavior:'smooth'});
+    const p=paraOf(m,ed.current);
+    if(p&&src){const t=timeAt(p,m,0);seekTo(Math.max(0,(t||0)-2));}
+  }
+  function resolveMark(text){
+    const ms=marks();const m=ms[nav.cur];if(!m){markNav(1);return;}
+    m.replaceWith(document.createTextNode(text!=null?text:m.textContent));ed.current.normalize();
+    dirty();
+    const left=marks().length;if(!left){updateNav(-1);return;}
+    updateNav(Math.min(nav.cur,left-1));
+  }
+
+  /* ---------- סיום ולמידה ---------- */
+  async function finish(){
+    if(busy)return;setBusy(true);setMsg('');
+    try{
+      const res=await learnEdits({rules,settings,baseline:work.baseline,learnedFrom:work.learned_from,
+        paras:readParas(ed.current),name:work.name,raw:work.raw});
+      clearTimeout(saveT.current);saveT.current=null;
+      await onSave({html:cleanHtml(ed.current.innerHTML),speakers,learned_from:res.learnedFrom,status:'done'});
+      setSaved('נשמר');
+      if(!res.none)await refreshRules();
+      setMsg(res.msg);
+    }catch(e){setMsg('הלמידה לא נשמרה: '+e.message);}
+    setBusy(false);
+  }
+
+  const pct=dur?Math.min(100,cur/dur*100):0;
+  return (
+    <div className="ws">
+      <div className="player">
+        <div className="pl-title">{work.name}</div>
+        <div className="pl-meta">
+          {file?<>{file.name} · {mb(file.size)} · {fmtTime(cur,dur>=3600)} / {fmtTime(dur,dur>=3600)}</>:'אין הקלטה פתוחה'}
+          {' · '}{pedal.connected?<span className="ok">פדל מחובר</span>:pedalSupported()?
+            <button className="lnk" onClick={()=>connectPedal().catch(e=>setErr(e.message))}>חיבור פדל</button>:<span>הפדל עובד רק בכרום או Edge</span>}
+          {' · '}<span className={saved==='נשמר'?'ok':''}>{saved}</span>
+        </div>
+        {!src?<div className="pl-open">
+            {handle&&<button className="pbtn wide" onClick={reopen}>לפתוח שוב את "{handle.name}"</button>}
+            <button className="pbtn wide" onClick={openAudio}>{handle?'הקלטה אחרת':'פתיחת הקלטה'}</button>
+            <input id="wsAudioIn" type="file" accept="audio/*,video/*" hidden onChange={e=>{const f=e.target.files[0];e.target.value='';if(f)loadFile(f);}}/>
+          </div>
+          :<div className="pl-btns" dir="ltr">
+            {[15,10,5].map(s=><button key={'b'+s} className="pbtn" onClick={()=>jump(-s)} title={'אחורה '+s+' שניות'}>⏪<small>{s}s</small></button>)}
+            <button className="pbtn play" onClick={toggle} title="הפעלה ועצירה">{playing?'❚❚':'▶'}</button>
+            {[5,10,15].map(s=><button key={'f'+s} className="pbtn" onClick={()=>jump(s)} title={'קדימה '+s+' שניות'}>⏩<small>{s}s</small></button>)}
+            <select className="rate" value={String(P.rate||1)} onChange={e=>setSettings({player:{...(settings.player||{}),rate:+e.target.value}})} title="מהירות">
+              {[0.5,0.6,0.7,0.8,0.9,1,1.1,1.2,1.3,1.5,1.75,2].map(v=><option key={v} value={String(v)}>×{v}</option>)}
+            </select>
+          </div>}
+        {src&&<input className="seek" type="range" min={0} max={dur||0} step={0.1} value={cur} dir="ltr"
+          onChange={e=>seekTo(+e.target.value)} style={{'--p':pct+'%'}}/>}
+        <audio ref={au} src={src||undefined} preload="auto" onTimeUpdate={onTime} onPlay={()=>setPlaying(true)} onPause={()=>setPlaying(false)}
+          onLoadedMetadata={e=>{if(isFinite(e.target.duration))setDur(e.target.duration);e.target.playbackRate=+P.rate||1;timesCache.current=null;}}
+          onError={()=>src&&setErr('הדפדפן לא מצליח לנגן את הקובץ הזה. אם זה WMA, צריך להמיר אותו ל-MP3 או M4A.')}/>
+        {err&&<div className="pl-err">{err}</div>}
+      </div>
+
+      <div className="ws-body">
+        <div className="ws-page">
+          <div ref={ed} id="editor" contentEditable suppressContentEditableWarning spellCheck={false}
+            onKeyDown={onKeyDown} onInput={onInput} onMouseDown={onMouseDown} onClick={onClick}/>
+        </div>
+
+        <aside className="ws-side">
+          <div className="side-card">
+            <h3>דוברים</h3>
+            <table className="sptable"><thead><tr><th>קוד</th><th>שם</th><th></th></tr></thead><tbody>
+              {speakers.map((s,i)=>(
+                <tr key={i}>
+                  <td><button className="code" style={{color:s.color}} onClick={()=>codeClick(s)} title={'הקלדת '+s.code+' ואז Tab, או לחיצה כאן'}>{s.code}</button></td>
+                  <td><input type="text" value={s.name} style={{color:s.color}} onChange={e=>renameSpeaker(i,e.target.value)}/>
+                    <select value={s.gender||''} onChange={e=>setGender(i,e.target.value)}><option value="">מין</option><option value="m">דובר</option><option value="f">דוברת</option></select></td>
+                  <td className="cnt">({counts[s.name]||0})</td>
+                </tr>))}
+            </tbody></table>
+            <button className="btn btn-ghost btn-sm" onClick={addSpeaker}>+ דובר</button>
+            <p className="tip">להחלפת דובר: מקלידים את הקוד ואז Tab. בתחילת פסקה זה מחליף את הדובר שלה, ובאמצע פסקה זה פותח פסקה חדשה לדובר הזה.</p>
+          </div>
+
+          <div className="side-card">
+            <h3>לבדיקה</h3>
+            <div className="row" style={{marginTop:0}}>
+              <button className="btn btn-ghost btn-sm" onClick={()=>markNav(-1)}>‹</button>
+              <span className="count">{nav.count?(nav.cur>=0?`${nav.cur+1} מתוך ${nav.count}`:`${nav.count} סימונים`):'אין ✓'}</span>
+              <button className="btn btn-ghost btn-sm" onClick={()=>markNav(1)}>›</button>
+            </div>
+            {nav.cur>=0&&<div className="markinfo" style={{marginTop:8}}>
+              {nav.info&&nav.info.r&&(nav.info.auto
+                ?<span>תוקן לבד: <b>{nav.info.r.wrong}</b> ← <b>{nav.info.r.right}</b></span>
+                :<span>חשוד: אולי <b>{nav.info.r.right}</b>?</span>)}
+              {nav.info&&nav.info.r&&<span className="ex">{nav.info.ctx?ctxLabel(nav.info.ctx):`ביטחון ${Math.round(confidence(nav.info.r)*100)}%`}</span>}
+              {nav.info&&nav.info.kw&&<span>מילה רגישה, כדאי לשמוע שוב</span>}
+              <div className="row" style={{marginTop:4}}>
+                {nav.info&&nav.info.r&&(nav.info.auto
+                  ?<button className="btn btn-danger btn-sm" onClick={()=>resolveMark(nav.info.r.wrong)}>להחזיר</button>
+                  :<button className="btn btn-primary btn-sm" onClick={()=>resolveMark(nav.info.r.right)}>להחליף</button>)}
+                <button className="btn btn-ok btn-sm" onClick={()=>resolveMark()}>✓ תקין</button>
+              </div>
+            </div>}
+          </div>
+
+          <div className="side-card">
+            <button className="btn btn-run" onClick={finish} disabled={busy}>{busy?'לומדת...':'סיום ולמידה'}</button>
+            {msg&&<div className="learnmsg">{msg}</div>}
+            <div className="row"><button className="btn btn-ghost btn-sm" onClick={()=>{flush();goReview();}}>לסקירה ולייצוא ←</button></div>
+            <p className="tip">שמירה אוטומטית תוך שתי שניות. לחיצה על מספר שורה, או Ctrl ולחיצה על מילה, מקפיצה את ההקלטה לשם.</p>
+          </div>
+        </aside>
+      </div>
+    </div>
+  );
+}

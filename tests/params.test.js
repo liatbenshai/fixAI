@@ -12,7 +12,8 @@ Speaker 2: (1:03:00) : תגידי, את מבינה? הלכנו בשנה שעבר
 test('default params give exactly the same output as before',()=>{
   const cfg={opts:{},year:'2026',kwText:NEW.DEFAULT_KW};
   const a=NEW.runPipeline(SAMPLE,cfg), b=OLD.runPipeline(SAMPLE,cfg);
-  assert.deepStrictEqual(a.lines,b.lines);
+  // חותמות הזמן נשמרות עכשיו בצד (t), לסנכרון עם ההקלטה. התוכן עצמו חייב להיות זהה
+  assert.deepStrictEqual(a.lines.map(({t,...l})=>l),b.lines);
   assert.deepStrictEqual(a.report,b.report);
 });
 
@@ -29,4 +30,13 @@ test('changed params take effect',()=>{
   assert.ok(t.includes('"אני לא חתמתי"'));
   assert.ok(/דולר!$/m.test(t));
   assert.ok(t.includes('עשרים ושלוש') || t.includes('23%'));   // אחוזים תמיד בספרות
+});
+
+test('timestamps are kept per paragraph, the first line of a merged paragraph wins',()=>{
+  const r=NEW.runPipeline(`Speaker 2: (0:00) : מקום X בחלקי.
+Speaker 1: (0:03) : לא, לא. באתי לבדיקה אצלכם. אתם 
+Speaker 1: (0:47) : אמורים גם להגיד לי.
+Speaker 2: (1:21) : שנייה, שנייה.`,{opts:{},year:'2026'});
+  const speakers=r.lines.filter(l=>l.speaker);
+  assert.deepStrictEqual(speakers.map(l=>l.t),[0,3,81]);
 });

@@ -1,6 +1,57 @@
 'use client';
 import {OPTIONS} from '../lib/files.js';
 import {runPipeline,stripAll,DEFAULT_PARAMS} from '../lib/engine.js';
+import {useEffect,useState} from 'react';
+import {DEFAULT_PLAYER,ACTIONS,PEDAL_NAMES,connectPedal,autoConnectPedal,onPedal,onPedalStatus,pedalSupported} from '../lib/pedal.js';
+
+// הגדרות הנגן והפדל
+function PlayerCard({settings,setSettings}){
+  const P={...DEFAULT_PLAYER,...(settings.player||{})};
+  const setP=patch=>setSettings({player:{...(settings.player||{}),...patch}});
+  const [st,setSt]=useState({connected:false});
+  const [last,setLast]=useState(null);
+  const [err,setErr]=useState('');
+  const [grab,setGrab]=useState(null);
+  useEffect(()=>{autoConnectPedal();const a=onPedalStatus(setSt);const b=onPedal(e=>{if(e.type==='down')setLast(e.bit);});return ()=>{a();b();};},[]);
+  useEffect(()=>{
+    if(!grab)return;
+    const h=e=>{e.preventDefault();setP({keys:{...P.keys,[grab]:e.key}});setGrab(null);};
+    window.addEventListener('keydown',h,{once:true});return ()=>window.removeEventListener('keydown',h);
+    // eslint-disable-next-line
+  },[grab]);
+  const bits=[...new Set([1,2,4,...Object.keys(P.pedalMap).map(Number),...(last?[last]:[])])].sort((a,b)=>a-b);
+  return (
+    <div className="card">
+      <h2>הקלטה ופדל</h2>
+      <p className="hint">הפדל מתחבר ישירות לכרום או ל-Edge. מחברים פעם אחת, ומאז הוא מתחבר לבד. אם התוכנה של השותפה פתוחה ותופסת את הפדל, צריך לסגור אותה בזמן העבודה כאן.</p>
+      <div className="row" style={{marginTop:0}}>
+        {st.connected?<span className="badge b-auto">מחובר: {st.name}</span>:<span className="badge b-off">לא מחובר</span>}
+        {pedalSupported()?<>
+          <button className="btn btn-primary btn-sm" onClick={()=>connectPedal().catch(e=>setErr(e.message))}>חיבור פדל Infinity</button>
+          <button className="btn btn-ghost btn-sm" onClick={()=>connectPedal(true).catch(e=>setErr(e.message))}>פדל אחר</button></>
+          :<span className="err">הדפדפן הזה לא תומך בפדל. צריך כרום או Edge.</span>}
+      </div>
+      {st.connected&&<p className="hint" style={{marginTop:8}}>לחצי על כל רגל כדי לבדוק: {last?<b>נלחצה {PEDAL_NAMES[last]||('רגל '+last)}</b>:'עוד לא נלחצה רגל'}</p>}
+      {err&&<p className="err">{err}</p>}
+      {bits.map(b=>(
+        <div key={b} className="param"><span><b>{PEDAL_NAMES[b]||('רגל '+b)}</b>{last===b&&<span className="badge b-auto" style={{marginRight:6}}>נלחצה עכשיו</span>}</span>
+          <select value={P.pedalMap[b]||'none'} onChange={e=>setP({pedalMap:{...P.pedalMap,[b]:e.target.value}})}>
+            {ACTIONS.map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></div>))}
+      <div className="param"><span><b>רגל ההפעלה</b><small>לחיצה מפעילה ועוצרת, או מתנגן רק כל עוד הרגל לחוצה</small></span>
+        <select value={P.playMode} onChange={e=>setP({playMode:e.target.value})}><option value="toggle">לחיצה מפעילה ועוצרת</option><option value="hold">מתנגן כל עוד לחוצה</option></select></div>
+      <div className="param"><span><b>חזרה אחורה בכל עצירה</b><small>בשניות. 0 = בלי חזרה</small></span>
+        <input type="number" className="numin" min={0} max={10} step={0.5} value={P.backOnPause} onChange={e=>setP({backOnPause:Math.max(0,Math.min(10,+e.target.value||0))})}/></div>
+      <div className="param"><span><b>קפיצה ברגל קדימה ואחורה</b><small>בשניות. רגל לחוצה ממשיכה לקפוץ</small></span>
+        <input type="number" className="numin" min={1} max={30} step={1} value={P.pedalStep} onChange={e=>setP({pedalStep:Math.max(1,Math.min(30,+e.target.value||3))})}/></div>
+      <div className="param"><span><b>גלילה אחרי ההקלטה</b><small>הפסקה שמושמעת נגללת למרכז, אבל לא בזמן שאת מקלידה</small></span>
+        <input type="checkbox" checked={!!P.autoScroll} onChange={e=>setP({autoScroll:e.target.checked})}/></div>
+      <p className="hint" style={{marginTop:12}}>מקשים במקום פדל, או אם תוכנת הפדל ממפה אותו למקשים. לוחצים על הכפתור ואז על המקש הרצוי.</p>
+      {[['play','הפעלה ועצירה'],['back','אחורה'],['fwd','קדימה']].map(([k,l])=>(
+        <div key={k} className="param"><span><b>{l}</b></span>
+          <button className="btn btn-ghost btn-sm" onClick={()=>setGrab(k)}>{grab===k?'לחצי על מקש...':(P.keys[k]||'ללא')}</button></div>))}
+    </div>
+  );
+}
 
 const SAMPLE='דוברת: בחמישה עשר בספטמבר אלפיים עשרים וחמש, בשעה שלוש וחצי, הוא אמר "אני לא חתמתי" על שנים עשר אלף שקל... [inaudible]\nדובר: [crosstalk] ממש לא!';
 
@@ -50,6 +101,7 @@ export default function SettingsTab({settings,setSettings}){
         </div>
       </div>
       <div className="col">
+        <PlayerCard settings={settings} setSettings={setSettings}/>
         <div className="card">
           <h2>ניסוח הכללים</h2>
           <p className="hint">כאן משנים איך כל כלל כותב. ברירת המחדל היא כללי הבית, ושינוי חל על כל תמליל מהרגע הזה. לכבות כלל שלם עושים ברשימה שמימין.</p>

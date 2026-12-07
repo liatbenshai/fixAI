@@ -58,3 +58,25 @@ create index if not exists jobs_user_idx on public.jobs(user_id, created_at desc
 
 -- עדכון למסד שכבר קיים (הוספת הקשרים). בטוח להריץ גם אם כבר קיים.
 alter table public.rules add column if not exists contexts jsonb not null default '{}'::jsonb;
+
+-- עבודות: כל תמליל שנקלט, עם ההקלטה, הדוברים והנוסח הנוכחי.
+-- מסך העבודה ומסך הסקירה קוראים וכותבים לאותה רשומה. אפשר להריץ שוב בלי נזק.
+create table if not exists public.works (
+  id            uuid primary key default gen_random_uuid(),
+  user_id       uuid not null default auth.uid() references auth.users(id) on delete cascade,
+  name          text,
+  status        text not null default 'open',   -- open | done
+  raw           text,                           -- הפלט הגולמי מתוכנת התמלול
+  baseline      text,                           -- מה שהכללים הקבועים הפיקו, לפני הלמידה
+  html          text,                           -- הנוסח הנוכחי, כולל סימונים וחותמות זמן
+  learned_from  text,                           -- הנוסח שממנו כבר נלמד, כדי לא לספור פעמיים
+  speakers      jsonb not null default '[]'::jsonb, -- [{name, gender, code, color}]
+  meta          jsonb not null default '{}'::jsonb, -- פרטי ההקלטה, דוברים מהלקוח, מיפוי, דו"ח
+  created_at    timestamptz not null default now(),
+  updated_at    timestamptz not null default now()
+);
+alter table public.works enable row level security;
+drop policy if exists "own works" on public.works;
+create policy "own works" on public.works for all
+  using (user_id = auth.uid()) with check (user_id = auth.uid());
+create index if not exists works_user_idx on public.works(user_id, updated_at desc);
