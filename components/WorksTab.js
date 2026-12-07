@@ -99,7 +99,23 @@ function NewWork({rules,settings,setSettings,folderId,onCreated,onCancel}){
           <div className="row"><label className="btn btn-ghost">פתיחת קובץ (TXT / Word)<input type="file" accept=".txt,.docx" hidden onChange={onRawFile}/></label></div>
         </div>
         <div className="card">
-          <h2><span className="step">2</span> ההקלטה ופרטי העבודה</h2>
+          <h2><span className="step">2</span> הדוברים, כפי שקיבלת מהלקוח</h2>
+          <p className="hint">כשהמערכת יודעת את השמות, היא רק צריכה לשייך: לפי הצגה עצמית, פנייה בשם, תואר ולשון זכר או נקבה. כדאי למלא לפני העיבוד. אפשר גם להשאיר ריק.</p>
+          {client.map((c,i)=>(
+            <div key={i} className="row" style={{marginTop:6}}>
+              <input type="text" className="search" style={{flex:1,minWidth:150}} placeholder={'שם, למשל '+(i?'ירון':'אורית')} value={c.name}
+                onChange={e=>setC(i,{name:e.target.value})}
+                onKeyDown={e=>{if(e.key==='Enter'){e.preventDefault();setClient(cs=>[...cs,{name:'',gender:''}]);}}}/>
+              <select value={c.gender} onChange={e=>setC(i,{gender:e.target.value})} className="search" style={{minWidth:90}}>
+                <option value="">מין</option><option value="f">אישה</option><option value="m">גבר</option></select>
+              {client.length>1&&<button className="btn btn-ghost btn-sm" onClick={()=>setClient(cs=>cs.filter((x,j)=>j!==i))}>✕</button>}
+            </div>))}
+          <div className="row"><button className="btn btn-ghost btn-sm" onClick={()=>setClient(cs=>[...cs,{name:'',gender:''}])}>+ דובר נוסף</button></div>
+        </div>
+      </div>
+      <div className="col">
+        <div className="card">
+          <h2><span className="step">3</span> ההקלטה ופרטי העבודה</h2>
           <div className="row" style={{marginTop:0,marginBottom:12}}>
             <button className="btn btn-primary" onClick={openAudio}>פתיחת הקלטה</button>
             <input id="audioIn" type="file" accept="audio/*,video/*" hidden onChange={e=>{const f=e.target.files[0];e.target.value='';if(f)onAudio(f,null);}}/>
@@ -114,22 +130,6 @@ function NewWork({rules,settings,setSettings,folderId,onCreated,onCancel}){
               :<div><label>מספר הזמנה</label><input type="text" value={order} onChange={e=>setOrder(e.target.value)}/></div>}
             <div><label>תאריך ההקלטה (גם שנה לתאריכים שנאמרו בלי שנה)</label><input type="date" value={recDate} onChange={e=>setRecDate(e.target.value)}/></div>
           </div>
-        </div>
-      </div>
-      <div className="col">
-        <div className="card">
-          <h2><span className="step">3</span> הדוברים, כפי שקיבלת מהלקוח</h2>
-          <p className="hint">כשהמערכת יודעת את השמות, היא רק צריכה לשייך: לפי הצגה עצמית, פנייה בשם, תואר ולשון זכר או נקבה. אפשר להשאיר ריק.</p>
-          {client.map((c,i)=>(
-            <div key={i} className="row" style={{marginTop:6}}>
-              <input type="text" className="search" style={{flex:1,minWidth:150}} placeholder={'שם, למשל '+(i?'ירון':'אורית')} value={c.name}
-                onChange={e=>setC(i,{name:e.target.value})}
-                onKeyDown={e=>{if(e.key==='Enter'){e.preventDefault();setClient(cs=>[...cs,{name:'',gender:''}]);}}}/>
-              <select value={c.gender} onChange={e=>setC(i,{gender:e.target.value})} className="search" style={{minWidth:90}}>
-                <option value="">מין</option><option value="f">אישה</option><option value="m">גבר</option></select>
-              {client.length>1&&<button className="btn btn-ghost btn-sm" onClick={()=>setClient(cs=>cs.filter((x,j)=>j!==i))}>✕</button>}
-            </div>))}
-          <div className="row"><button className="btn btn-ghost btn-sm" onClick={()=>setClient(cs=>[...cs,{name:'',gender:''}])}>+ דובר נוסף</button></div>
         </div>
         <div className="card">
           <h2><span className="step">4</span> שיוך הדוברים</h2>

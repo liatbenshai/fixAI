@@ -102,7 +102,7 @@ export default function Home(){
   if(session===undefined)return null;
   if(!session)return (<><header className="top"><h1>מתקן תמלול לומד</h1><p>המרכז הישראלי לתמלול והקלטה</p></header><Login/></>);
 
-  const T=[['works','עבודות'],...(work?[['work','מסך עבודה'],['fix','סקירה וייצוא']]:[['fix','תיקון תמליל']]),
+  const T=[['works','עבודות'],['work','מסך עבודה'],['fix',work?'סקירה וייצוא':'תיקון תמליל'],
     ['pair','למידה מזוג קבצים'],['memory','הזיכרון ('+rules.filter(r=>r.source!=='manual').length+')'],['settings','הגדרות']];
   return (
     <>
@@ -120,6 +120,11 @@ export default function Home(){
       {tab==='works'&&<WorksTab rules={rules} settings={settings} setSettings={setSettings} currentId={work&&work.id} onOpen={openWork}
         onMoved={(id,meta)=>setWork(w=>w&&w.id===id?{...w,meta}:w)}
         onCreated={(w,file)=>{setWork(w);setAudioFile(file);localStorage.setItem('timlul-work',w.id);setTab('work');}}/>}
+      {tab==='work'&&!work&&<div className="wrap one"><div className="card" style={{textAlign:'center',padding:'40px 20px'}}>
+        <h2 style={{justifyContent:'center'}}>אין עבודה פתוחה</h2>
+        <p className="hint">מסך העבודה מציג עבודה אחת. בוחרים עבודה ברשימה, או יוצרים חדשה.</p>
+        <div className="row" style={{justifyContent:'center'}}><button className="btn btn-primary" onClick={()=>setTab('works')}>לרשימת העבודות</button></div>
+      </div></div>}
       {tab==='work'&&work&&<WorkScreen key={work.id} work={work} rules={rules} settings={settings} setSettings={setSettings}
         refreshRules={refreshRules} audioFile={audioFile} onSave={saveWork} goReview={()=>setTab('fix')}/>}
       {work?(tab==='fix'&&<FixTab key={work.id} work={work} onSaveWork={saveWork} rules={rules} settings={settings} refreshRules={refreshRules}/>)
