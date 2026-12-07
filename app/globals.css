@@ -171,3 +171,4 @@
 .folder-form{margin:8px 0}
 select.mv{font-size:12px;padding:3px 4px;max-width:120px}
 .folder-head .lnk{background:none;border:none;color:inherit;cursor:pointer;font-family:inherit;padding:0}
+.fields select{width:100%;border:1px solid var(--line);border-radius:6px;padding:7px 10px;font-family:'Heebo';background:var(--panel);color:var(--ink)}

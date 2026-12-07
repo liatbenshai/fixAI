@@ -82,7 +82,7 @@ export default function Home(){
     if(id)getWork(id).then(setWork).catch(()=>localStorage.removeItem('timlul-work'));
   },[session]);
   // ערכת העיצוב שנבחרה בהגדרות
-  useEffect(()=>{const t=settings.theme;const h=document.documentElement;if(t&&t!=='classic')h.dataset.theme=t;else delete h.dataset.theme;},[settings.theme]);
+  useEffect(()=>{const t=settings.theme||'brand';const h=document.documentElement;if(t&&t!=='classic')h.dataset.theme=t;else delete h.dataset.theme;},[settings.theme]);
   const workRef=useRef(null);workRef.current=work;
   const saveWork=useCallback(async patch=>{
     const id=workRef.current&&workRef.current.id;

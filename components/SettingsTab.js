@@ -68,7 +68,7 @@ function AutoCorrectCard({settings,setSettings}){
 // ערכת עיצוב
 export const THEMES=[['classic','מקורי','כחול כהה עם פס כתום'],['calm','שקט','בהיר ולבן, כחול אחד'],['brand','כחול הלוגו','פס כחול אחד, הנגן באותו כחול'],['night','לילה','כהה ורך לעיניים']];
 function ThemeCard({settings,setSettings}){
-  const cur=settings.theme||'classic';
+  const cur=settings.theme||'brand';
   return (
     <div className="card">
       <h2>עיצוב</h2>
