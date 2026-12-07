@@ -6,6 +6,9 @@ import {CODES,colorOf} from '../lib/speakers.js';
 import {canPick,pickAudio,reopenHandle,loadHandle,saveHandle,mb} from '../lib/audio.js';
 import {autoCorrectAtCaret,isTrigger,useAutocorrect,upsertAutocorrect,wordAtCaret} from '../lib/autocorrect.js';
 import {typingBeforeKey,typingAfterWord,typingOf,tagsOf,insertTag,endsWithMark} from '../lib/typing.js';
+import {listTemplates,templateIdFor} from '../lib/templates.js';
+import {exportWord} from '../lib/export.js';
+import {orderOf,folderOf,baseName} from '../lib/folders.js';
 import {onPedal,onPedalStatus,autoConnectPedal,connectPedal,pedalSupported,DEFAULT_PLAYER} from '../lib/pedal.js';
 
 const MARK_SEL='mark.lrn-a,mark.lrn-f,mark.kw';
@@ -435,6 +438,23 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
     updateNav(Math.min(nav.cur,left-1));
   }
 
+  /* ---------- ייצוא ישר ממסך העבודה ---------- */
+  const [tpls,setTpls]=useState([]);
+  useEffect(()=>{listTemplates().then(setTpls).catch(()=>setTpls([]));},[]);
+  const [tplOwn,setTplOwn]=useState(()=>(work.meta&&work.meta.template)||'');
+  const tplInherited=templateIdFor(settings,{...work,meta:{...(work.meta||{}),template:undefined}});
+  function chooseTpl(v){setTplOwn(v);onSave({meta:{...(work.meta||{}),template:v||undefined}}).catch(()=>{});}
+  const m0=work.meta||{};
+  // שם קובץ הקול ואורך ההקלטה: מההקלטה הפתוחה, אחרת ממה שנשמר
+  const exInfo={fName:(m0.fNameEdited&&m0.fName)||baseName(file?file.name:m0.audioName)||m0.fName||work.name,
+    fLen:dur?fmtTime(dur,true):(m0.fLen||(m0.duration?fmtTime(m0.duration,true):'')),fDate:m0.fDate||'',
+    order:orderOf(settings,work,m0.fOrder||''),workName:work.name};
+  async function doExport(){
+    flush();
+    const warn=await exportWord({settings,paras:readParas(ed.current),templateId:tplOwn||tplInherited,info:exInfo});
+    setMsg(warn||'הקובץ ירד. כדי שהמערכת תלמד מהתיקונים, לחצי גם "סיום ולמידה".');
+  }
+
   /* ---------- סיום ולמידה ---------- */
   async function finish(){
     if(busy)return;setBusy(true);setMsg('');
@@ -548,6 +568,21 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
             {acMsg&&<p className="tip" style={{color:'var(--green)'}}>{acMsg}</p>}
             {ac.err&&<p className="err">{ac.err}</p>}
             <p className="tip">Ctrl+4 (או F8) בתוך התמליל לוקח את המילה שלפני הסמן, ואחרי Enter חוזרים לאותו מקום. עובד גם עם תחיליות.</p>
+          </div>
+
+          <div className="side-card">
+            <h3>ייצוא ל-Word</h3>
+            <select className="search" style={{width:'100%',minWidth:0}} value={tplOwn} onChange={e=>chooseTpl(e.target.value)}>
+              <option value="">{'דף: '+((tpls.find(t=>t.id===tplInherited)||{}).name||(!tplInherited||tplInherited==='plain'?'עיצוב פשוט':'ברירת המחדל'))}</option>
+              {tpls.map(t=><option key={t.id} value={t.id}>{t.name}</option>)}<option value="plain">עיצוב פשוט, בלי דף</option></select>
+            <div className="exinfo">
+              <div><span>שם הקובץ</span><b>{exInfo.fName||'—'}</b></div>
+              <div><span>אורך</span><b>{exInfo.fLen||'—'}</b></div>
+              <div><span>מספר הזמנה</span><b>{exInfo.order||'—'}</b></div>
+            </div>
+            <button className="btn btn-primary" style={{width:'100%'}} onClick={doExport}>הורדת קובץ Word</button>
+            {!file&&!m0.fLen&&<p className="tip">כדי שהאורך יתמלא לבד, צריך לפתוח את ההקלטה פעם אחת במסך הזה.</p>}
+            <p className="tip">לשינוי השם או התאריך: במסך הסקירה.</p>
           </div>
 
           <div className="side-card">

@@ -188,3 +188,7 @@ select.mv{font-size:12px;padding:3px 4px;max-width:120px}
 .howto{margin-top:14px;font-size:.88rem;color:var(--muted)}
 .howto summary{cursor:pointer;color:var(--primary);font-weight:500}
 .howto ul{margin:8px 20px 0 0;display:flex;flex-direction:column;gap:6px}
+.exinfo{display:flex;flex-direction:column;gap:2px;margin:8px 0;font-size:.85rem}
+.exinfo div{display:flex;justify-content:space-between;gap:8px}
+.exinfo span{color:var(--muted)}
+.exinfo b{font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:170px}

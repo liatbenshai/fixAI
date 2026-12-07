@@ -9,7 +9,9 @@ import {readTextFile,triggerDL,OPTIONS} from '../lib/files.js';
 import {linesToHtml,withCodes} from '../lib/doc.js';
 import {autoCorrectAtCaret,isTrigger,useAutocorrect} from '../lib/autocorrect.js';
 import {folderOf,orderOf,baseName} from '../lib/folders.js';
-import {listTemplates,templateB64,templateIdFor} from '../lib/templates.js';
+import {listTemplates,templateIdFor} from '../lib/templates.js';
+import {exportWord} from '../lib/export.js';
+import {fmtTime} from '../lib/doc.js';
 import {typingBeforeKey,typingAfterWord,typingOf} from '../lib/typing.js';
 
 // דובר בלי שם: מספור נפרד לכל מין, לפי סדר ההופעה
@@ -41,6 +43,7 @@ export default function FixTab({rules,settings,refreshRules,work=null,onSaveWork
   /* ---------- עבודה פתוחה: טעינה ושמירה אוטומטית ---------- */
   const saveT=useRef(null);
   const metaRef=useRef(meta);metaRef.current=meta;
+  const fnEdited=useRef(false);
   // דף הייצוא: של העבודה, אחרת של התיקייה, אחרת ברירת המחדל
   const [tpls,setTpls]=useState([]);
   useEffect(()=>{listTemplates().then(setTpls).catch(()=>setTpls([]));},[]);
@@ -52,7 +55,7 @@ export default function FixTab({rules,settings,refreshRules,work=null,onSaveWork
     if(!work||!onSaveWork||!pv.current)return;
     const m=metaRef.current;
     const html=pv.current.innerHTML.replace(/ cur"/g,'"').replace(/ class="cur"/g,'');
-    onSaveWork({html,meta:{...(work.meta||{}),fName:m.fName,fDate:m.fDate,fLen:m.fLen,fYear:m.fYear,fOrder:m.fOrder}}).catch(e=>setMsg('השמירה נכשלה: '+e.message));
+    onSaveWork({html,meta:{...(work.meta||{}),fName:m.fName,fNameEdited:fnEdited.current||(work.meta||{}).fNameEdited,fDate:m.fDate,fLen:m.fLen||(work.meta||{}).fLen,fYear:m.fYear,fOrder:m.fOrder}}).catch(e=>setMsg('השמירה נכשלה: '+e.message));
   };
   const schedWork=()=>{if(!work)return;clearTimeout(saveT.current);saveT.current=setTimeout(flushWork,1500);};
   useEffect(()=>{
@@ -60,7 +63,7 @@ export default function FixTab({rules,settings,refreshRules,work=null,onSaveWork
     const m=work.meta||{};
     setRaw(work.raw||'');
     setRows((m.mapping||[]).map(r=>({orig:r.orig,name:r.name||'',suggested:false,why:'',gender:r.gender||'',count:r.count||0,gWhy:''})));
-    setMeta({fName:m.fName||baseName(m.audioName)||work.name||'',fDate:m.fDate||'',fLen:m.fLen||'',fYear:m.fYear||'',fOrder:m.fOrder||''});
+    setMeta({fName:(m.fNameEdited&&m.fName)||baseName(m.audioName)||m.fName||work.name||'',fDate:m.fDate||'',fLen:m.fLen||(m.duration?fmtTime(m.duration,true):''),fYear:m.fYear||'',fOrder:m.fOrder||''});
     setReport(m.report||null);setForeign(m.foreign||[]);
     pv.current.innerHTML=work.html||'';
     run.current={baselineContent:work.baseline||'',rulesById:new Map(rules.map(r=>[r.id,r])),learnedFrom:work.learned_from||null};
@@ -234,22 +237,9 @@ export default function FixTab({rules,settings,refreshRules,work=null,onSaveWork
     learnNow(true);
   }
   async function downloadDocx(){
-    const paras=previewParas();
-    const speakers=[...new Set(paras.filter(p=>p.speaker).map(p=>p.speaker))];
-    const m=[];
-    if(meta.fName.trim())m.push(['שם הקובץ',meta.fName.trim()]);
-    if(speakers.length)m.push(['דוברים',speakers.join(', ')]);
-    if(meta.fDate.trim())m.push(['תאריך ההקלטה',meta.fDate.trim()]);
-    if(meta.fLen.trim())m.push(['אורך ההקלטה',meta.fLen.trim()]);
-    const opts={title:'תמליל הקלטת שיחה',meta:m,paras,order:orderOf(settings,work,(meta.fOrder||'').trim()).trim(),header:(settings.hdr||'').trim(),footer:(settings.ftr||'').trim(),logo:settings.logo};
-    opts.workName=work?work.name:'';
-    let data;
-    try{
-      const tid=tplId;
-      const b64=tid&&tid!=='plain'?await templateB64(tid):(!tid&&settings.template&&settings.template.b64)||null;
-      data=b64?await buildDocxFromTemplate(b64,opts):buildDocx(opts);
-    }catch(e){setMsg('לא הצלחתי להשתמש בדף הייצוא ('+e.message+'), ולכן הקובץ יצא בעיצוב הפשוט.');data=buildDocx(opts);}
-    triggerDL(new Blob([data],{type:'application/vnd.openxmlformats-officedocument.wordprocessingml.document'}),(meta.fName||'תמליל-מתוקן')+'.docx');
+    const warn=await exportWord({settings,paras:previewParas(),templateId:tplId,
+      info:{fName:meta.fName.trim(),fDate:meta.fDate.trim(),fLen:meta.fLen.trim(),order:orderOf(settings,work,(meta.fOrder||'').trim()).trim(),workName:work?work.name:''}});
+    if(warn)setMsg(warn);
     learnNow(true);
   }
 
@@ -313,7 +303,7 @@ export default function FixTab({rules,settings,refreshRules,work=null,onSaveWork
               const fo=k==='fOrder'&&folderOf(settings,work);
               if(fo&&fo.order)return <div key={k}><label>{l} (מהתיקייה "{fo.name}")</label><input type="text" value={fo.order} disabled/></div>;
               return <div key={k}><label>{l}</label><input type="text" value={meta[k]||''} placeholder={k==='fYear'?String(new Date().getFullYear()):''}
-                onChange={e=>setMeta(m=>({...m,[k]:e.target.value}))}/></div>;})}
+                onChange={e=>{if(k==='fName')fnEdited.current=true;setMeta(m=>({...m,[k]:e.target.value}));}}/></div>;})}
           </div>
         </div>
       </div>
