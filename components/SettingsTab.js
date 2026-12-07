@@ -2,7 +2,31 @@
 import {OPTIONS} from '../lib/files.js';
 import {runPipeline,stripAll,DEFAULT_PARAMS} from '../lib/engine.js';
 import {useEffect,useState} from 'react';
+import {DEFAULT_AUTOCORRECT} from '../lib/autocorrect.js';
 import {DEFAULT_PLAYER,ACTIONS,PEDAL_NAMES,connectPedal,autoConnectPedal,onPedal,onPedalStatus,pedalSupported} from '../lib/pedal.js';
+
+// החלפה אוטומטית בזמן הקלדה
+function AutoCorrectCard({settings,setSettings}){
+  const list=settings.autocorrect||DEFAULT_AUTOCORRECT;
+  const setList=l=>setSettings({autocorrect:l});
+  const on=settings.autocorrectOn!==false;
+  return (
+    <div className="card">
+      <h2>החלפה אוטומטית בזמן הקלדה</h2>
+      <p className="hint">כמו בוורד: כשמקלידים קיצור ואחריו רווח או סימן פיסוק, הוא מוחלף לבד. עובד גם עם תחילית, למשל לע'ד הופך ללעורך דין. Ctrl+Z מחזיר את ההחלפה.</p>
+      <label className="opt"><input type="checkbox" checked={on} onChange={e=>setSettings({autocorrectOn:e.target.checked})}/><span><b>החלפה אוטומטית פעילה</b></span></label>
+      <table><thead><tr><th>מקלידים</th><th>מוחלף ב־</th><th></th></tr></thead><tbody>
+        {list.map(([f,t],i)=>(
+          <tr key={i}>
+            <td><input type="text" value={f} onChange={e=>setList(list.map((x,j)=>j===i?[e.target.value,x[1]]:x))}/></td>
+            <td><input type="text" value={t} onChange={e=>setList(list.map((x,j)=>j===i?[x[0],e.target.value]:x))}/></td>
+            <td><button className="btn btn-danger btn-sm" onClick={()=>setList(list.filter((x,j)=>j!==i))}>✕</button></td>
+          </tr>))}
+      </tbody></table>
+      <div className="row"><button className="btn btn-ghost btn-sm" onClick={()=>setList([...list,['','']])}>+ החלפה נוספת</button></div>
+    </div>
+  );
+}
 
 // הגדרות הנגן והפדל
 function PlayerCard({settings,setSettings}){
@@ -79,6 +103,14 @@ export default function SettingsTab({settings,setSettings}){
     rd.onload=()=>{const img=new Image();img.onload=()=>setSettings({logo:{b64:rd.result.split(',')[1],ext:file.type==='image/png'?'png':'jpeg',w:img.naturalWidth,h:img.naturalHeight}});img.src=rd.result;};
     rd.readAsDataURL(file);
   }
+  const [tplErr,setTplErr]=useState('');
+  function loadTemplate(ev){
+    const file=ev.target.files[0];ev.target.value='';if(!file)return;setTplErr('');
+    if(file.size>3*1048576){setTplErr('הקובץ גדול מ-3MB. כדאי לשמור אותו מחדש עם תמונה קטנה יותר.');return;}
+    const rd=new FileReader();
+    rd.onload=()=>setSettings({template:{name:file.name,b64:rd.result.split(',')[1]}});
+    rd.readAsDataURL(file);
+  }
   const pct=k=><input type="number" className="numin" min={0} max={100} value={Math.round((settings[k]||0)*100)}
     onChange={e=>setSettings({[k]:Math.max(0,Math.min(100,+e.target.value))/100})}/>;
 
@@ -102,6 +134,7 @@ export default function SettingsTab({settings,setSettings}){
       </div>
       <div className="col">
         <PlayerCard settings={settings} setSettings={setSettings}/>
+        <AutoCorrectCard settings={settings} setSettings={setSettings}/>
         <div className="card">
           <h2>ניסוח הכללים</h2>
           <p className="hint">כאן משנים איך כל כלל כותב. ברירת המחדל היא כללי הבית, ושינוי חל על כל תמליל מהרגע הזה. לכבות כלל שלם עושים ברשימה שמימין.</p>
@@ -130,7 +163,17 @@ export default function SettingsTab({settings,setSettings}){
           <textarea id="kwList" value={settings.kw} onChange={e=>setSettings({kw:e.target.value})}/>
         </div>
         <div className="card">
-          <h2>תבנית קובץ ה־Word</h2>
+          <h2>דף הלוגו לייצוא</h2>
+          <p className="hint">מעלים את קובץ ה-Word של דף הלוגו (docx או dotx). הקובץ שיורד ייבנה עליו, עם הלוגו, הכותרות, השוליים, הגופנים ומספרי העמודים שלו. אם כתוב בדף {'{{תמליל}}'}, התמליל ייכנס בדיוק שם. אחרת הוא ייכנס בגוף הדף.</p>
+          <div className="row" style={{marginTop:0}}>
+            {settings.template?<span className="badge b-auto">בשימוש: {settings.template.name}</span>:<span className="badge b-off">אין דף לוגו, הייצוא לפי ההגדרות שלמטה</span>}
+            <label className="btn btn-primary btn-sm">{settings.template?'החלפת הקובץ':'העלאת דף לוגו'}<input type="file" accept=".docx,.dotx" hidden onChange={loadTemplate}/></label>
+            {settings.template&&<button className="btn btn-danger btn-sm" onClick={()=>setSettings({template:null})}>הסרה</button>}
+          </div>
+          {tplErr&&<p className="err">{tplErr}</p>}
+        </div>
+        <div className="card" style={settings.template?{opacity:.55}:null}>
+          <h2>תבנית קובץ ה־Word{settings.template?' (לא בשימוש כשיש דף לוגו)':''}</h2>
           <div className="full"><label className="lbl">כותרת עליונה</label><input type="text" value={settings.hdr} onChange={e=>setSettings({hdr:e.target.value})}/></div>
           <div className="full"><label className="lbl">כותרת תחתונה (מספור העמודים מתווסף לבד)</label><input type="text" value={settings.ftr} onChange={e=>setSettings({ftr:e.target.value})}/></div>
           <div className="row">

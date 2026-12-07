@@ -4,6 +4,7 @@ import {readParas,learnEdits,fmtTime,withCodes} from '../lib/doc.js';
 import {confidence,ctxLabel} from '../lib/learn.js';
 import {CODES,colorOf} from '../lib/speakers.js';
 import {canPick,pickAudio,reopenHandle,loadHandle,saveHandle,mb} from '../lib/audio.js';
+import {autoCorrectAtCaret,isTrigger,DEFAULT_AUTOCORRECT} from '../lib/autocorrect.js';
 import {onPedal,onPedalStatus,autoConnectPedal,connectPedal,pedalSupported,DEFAULT_PLAYER} from '../lib/pedal.js';
 
 const MARK_SEL='mark.lrn-a,mark.lrn-f,mark.kw';
@@ -255,6 +256,7 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
   }
   function onKeyDown(e){
     lastType.current=Date.now();
+    if(isTrigger(e)&&settings.autocorrectOn!==false)autoCorrectAtCaret(settings.autocorrect||DEFAULT_AUTOCORRECT);
     const sel=getSelection();if(!sel.rangeCount)return;
     const r=sel.getRangeAt(0);
     const p=paraOf(r.startContainer,ed.current);
