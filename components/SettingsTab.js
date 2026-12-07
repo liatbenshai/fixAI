@@ -37,7 +37,7 @@ function AutoCorrectCard({settings,setSettings}){
   return (
     <div className="card">
       <h2>החלפה אוטומטית בזמן הקלדה</h2>
-      <p className="hint">כמו בוורד: קיצור ואחריו רווח או סימן פיסוק מוחלף לבד. כל ערך עובד גם עם תחיליות (הע'ד, כע'ד, וכשע'ד), בלי להוסיף אותן. Ctrl+Z מחזיר. אפשר להוסיף ערכים גם מתוך מסך העבודה, עם F8.</p>
+      <p className="hint">כמו בוורד: קיצור ואחריו רווח או סימן פיסוק מוחלף לבד. כל ערך עובד גם עם תחיליות (הע'ד, כע'ד, וכשע'ד), בלי להוסיף אותן. Ctrl+Z מחזיר. אפשר להוסיף ערכים גם מתוך מסך העבודה, עם Ctrl+4.</p>
       <label className="opt"><input type="checkbox" checked={on} onChange={e=>setSettings({autocorrectOn:e.target.checked})}/><span><b>החלפה אוטומטית פעילה</b> <small style={{display:'inline'}}>{ac.list?`${list.length.toLocaleString('he-IL')} ערכים`:'טוענת...'}</small></span></label>
       {ac.err&&<p className="err">{ac.err}</p>}
       <div className="row">

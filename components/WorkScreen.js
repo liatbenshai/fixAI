@@ -139,6 +139,12 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
   },[work.id]);
   useEffect(()=>()=>{if(src)URL.revokeObjectURL(src);},[src]);
 
+  // שם קובץ הקול ואורך ההקלטה נשמרים בעבודה לבד, לייצוא
+  function audioMeta(d){
+    const m=work.meta||{};
+    if(!file||(m.audioName===file.name&&m.fLen))return;
+    onSave({meta:{...m,audioName:file.name,audioSize:file.size,duration:d,fLen:fmtTime(d,true)}}).catch(()=>{});
+  }
   function loadFile(f){
     setFile(f);setSrc(URL.createObjectURL(f));setErr('');
   }
@@ -264,7 +270,8 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
   }
   function onKeyDown(e){
     lastType.current=Date.now();
-    if(e.key==='F8'){e.preventDefault();startAcAdd();return;}
+    // Ctrl+4 (או F8): הוספת ערך להחלפה האוטומטית מהמילה שלפני הסמן
+    if(e.key==='F8'||(e.ctrlKey&&!e.altKey&&!e.shiftKey&&e.code==='Digit4')){e.preventDefault();startAcAdd();return;}
     // Alt+1..9: תגית לפי המספר שלה ברשימה
     if(e.altKey&&!e.ctrlKey&&/^Digit[1-9]$/.test(e.code)){const t=allTags[+e.code.slice(5)-1];if(t){e.preventDefault();insertTag(t);dirty();}return;}
     const tr=typingOf(settings);
@@ -338,7 +345,7 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
   const ac=useAutocorrect();
   const [acF,setAcF]=useState('');const [acT,setAcT]=useState('');const [acMsg,setAcMsg]=useState('');
   const acRange=useRef(null),acToRef=useRef(null);
-  // F8: הקיצור נלקח מהמילה שלפני הסמן או מהטקסט המסומן, והסמן עובר לשדה "מוחלף ב-"
+  // Ctrl+4 או F8: הקיצור נלקח מהמילה שלפני הסמן או מהטקסט המסומן, והסמן עובר לשדה "מוחלף ב-"
   function startAcAdd(){
     const sel=getSelection();
     acRange.current=sel.rangeCount?sel.getRangeAt(0).cloneRange():null;
@@ -470,7 +477,7 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
         {src&&<input className="seek" type="range" min={0} max={dur||0} step={0.1} value={cur} dir="ltr"
           onChange={e=>seekTo(+e.target.value)} style={{'--p':pct+'%'}}/>}
         <audio ref={au} src={src||undefined} preload="auto" onTimeUpdate={onTime} onPlay={()=>setPlaying(true)} onPause={()=>setPlaying(false)}
-          onLoadedMetadata={e=>{if(isFinite(e.target.duration))setDur(e.target.duration);e.target.playbackRate=+P.rate||1;timesCache.current=null;}}
+          onLoadedMetadata={e=>{if(isFinite(e.target.duration)){setDur(e.target.duration);audioMeta(e.target.duration);}e.target.playbackRate=+P.rate||1;timesCache.current=null;}}
           onError={()=>src&&setErr('הדפדפן לא מצליח לנגן את הקובץ הזה. אם זה WMA, צריך להמיר אותו ל-MP3 או M4A.')}/>
         {err&&<div className="pl-err">{err}</div>}
       </div>
@@ -540,7 +547,7 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
               {acF&&acT&&ac.map.has(acF.trim())&&<span className="ex">קיים: {ac.map.get(acF.trim())}. יעודכן.</span>}</div>
             {acMsg&&<p className="tip" style={{color:'var(--green)'}}>{acMsg}</p>}
             {ac.err&&<p className="err">{ac.err}</p>}
-            <p className="tip">F8 בתוך התמליל לוקח את המילה שלפני הסמן, ואחרי Enter חוזרים לאותו מקום. עובד גם עם תחיליות.</p>
+            <p className="tip">Ctrl+4 (או F8) בתוך התמליל לוקח את המילה שלפני הסמן, ואחרי Enter חוזרים לאותו מקום. עובד גם עם תחיליות.</p>
           </div>
 
           <div className="side-card">

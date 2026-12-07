@@ -162,3 +162,11 @@
 .tag:hover{filter:brightness(.95)}
 .tag small{opacity:.55;margin-left:4px}
 #editor p.nopunct{background:#fee2e2;transition:background .2s}
+
+/* תיקיות ברשימת העבודות */
+.folder-row td{background:#f1f5f9;border-top:2px solid #e2e8f0}
+.folder-head{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.folder-head .lnk{font-size:15px}
+.fh-btns{margin-inline-start:auto;display:flex;gap:6px}
+.folder-form{margin:8px 0}
+select.mv{font-size:12px;padding:3px 4px;max-width:120px}

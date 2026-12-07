@@ -1,20 +1,29 @@
 'use client';
 import {useEffect,useMemo,useState} from 'react';
-import {listWorks,createWork,deleteWork} from '../lib/db.js';
+import {listWorks,createWork,deleteWork,updateWork} from '../lib/db.js';
 import {readTextFile} from '../lib/files.js';
 import {parseLines} from '../lib/engine.js';
 import {assignKnown} from '../lib/speakers.js';
 import {processRaw,fmtTime,dateFromName,isoToHeb} from '../lib/doc.js';
+import {foldersOf,newFolderId,baseName} from '../lib/folders.js';
 import {canPick,pickAudio,audioDuration,saveHandle,mb} from '../lib/audio.js';
 
 /* ---------- עבודה חדשה: קליטה ועיבוד ראשוני ---------- */
-function NewWork({rules,settings,onCreated,onCancel}){
+function NewWork({rules,settings,setSettings,folderId,onCreated,onCancel}){
+  const folders=foldersOf(settings);
+  const [folder,setFolder]=useState(folderId||'');
+  const fo=folders.find(f=>f.id===folder)||null;
   const [raw,setRaw]=useState('');
   const [name,setName]=useState('');
   const [recDate,setRecDate]=useState('');
   const [order,setOrder]=useState('');
   const [audio,setAudio]=useState(null);   // {file, handle, duration}
-  const [client,setClient]=useState([{name:'',gender:''},{name:'',gender:''}]);
+  const [client,setClient]=useState(()=>{const f=folders.find(x=>x.id===folderId);return f&&f.client&&f.client.length?f.client.map(c=>({...c})):[{name:'',gender:''},{name:'',gender:''}];});
+  // בחירת תיקייה ממלאת את הדוברים של הלקוח ששמורים בה
+  function chooseFolder(id){
+    setFolder(id);const f=folders.find(x=>x.id===id);
+    if(f&&f.client&&f.client.length&&!client.some(c=>c.name.trim()))setClient(f.client.map(c=>({...c})));
+  }
   const [manual,setManual]=useState({});   // שינויים ידניים בשיוך: orig -> {name, gender}
   const [busy,setBusy]=useState(false);
   const [err,setErr]=useState('');
@@ -62,13 +71,16 @@ function NewWork({rules,settings,onCreated,onCancel}){
     try{
       const year=recDate?recDate.slice(0,4):'';
       const res=processRaw({raw,rows,settings,rules,year});
-      const meta={recDate,fDate:isoToHeb(recDate),fYear:year,fOrder:order.trim(),
+      const meta={recDate,fDate:isoToHeb(recDate),fYear:year,fOrder:fo?'':order.trim(),folder:folder||undefined,
+        fName:audio?baseName(audio.file.name):'',
         fLen:audio&&audio.duration?fmtTime(audio.duration,true):'',
         audioName:audio?audio.file.name:'',audioSize:audio?audio.file.size:0,duration:audio?audio.duration:null,
         client:names,mapping:rows.map(({orig,name,gender,count})=>({orig,name,gender,count})),
         report:res.report,foreign:res.foreign};
       const w=await createWork({name:name.trim()||'עבודה ללא שם',raw,baseline:res.baseline,html:res.html,speakers:res.speakers,meta});
       if(audio&&audio.handle)await saveHandle(w.id,audio.handle);
+      // הדוברים של הלקוח נשמרים בתיקייה לקבצים הבאים
+      if(fo&&names.length)setSettings({folders:folders.map(f=>f.id===fo.id?{...f,client:names}:f)});
       onCreated(w,audio?audio.file:null);
     }catch(e){
       setErr(/works/.test(e.message)?'טבלת העבודות עוד לא קיימת במסד. צריך להריץ את פקודת ה-SQL החדשה ב-Supabase (ההוראות ב-README).':e.message);
@@ -94,8 +106,11 @@ function NewWork({rules,settings,onCreated,onCancel}){
           </div>
           <p className="hint">ההקלטה נשארת במחשב שלך ומתנגנת בדפדפן. שם הקובץ ואורך ההקלטה נלקחים ממנה, וגם התאריך, אם הוא כתוב בשם הקובץ.</p>
           <div className="fields">
+            <div><label>תיקייה</label><select value={folder} onChange={e=>chooseFolder(e.target.value)}>
+              <option value="">בלי תיקייה</option>{folders.map(f=><option key={f.id} value={f.id}>{f.name}{f.order?' · '+f.order:''}</option>)}</select></div>
             <div><label>שם העבודה</label><input type="text" value={name} onChange={e=>setName(e.target.value)}/></div>
-            <div><label>מספר הזמנה</label><input type="text" value={order} onChange={e=>setOrder(e.target.value)}/></div>
+            {fo?<div><label>מספר הזמנה (מהתיקייה)</label><input type="text" value={fo.order||''} disabled/></div>
+              :<div><label>מספר הזמנה</label><input type="text" value={order} onChange={e=>setOrder(e.target.value)}/></div>}
             <div><label>תאריך ההקלטה (גם שנה לתאריכים שנאמרו בלי שנה)</label><input type="date" value={recDate} onChange={e=>setRecDate(e.target.value)}/></div>
           </div>
         </div>
@@ -147,44 +162,107 @@ function NewWork({rules,settings,onCreated,onCancel}){
   );
 }
 
-/* ---------- רשימת העבודות ---------- */
-export default function WorksTab({rules,settings,currentId,onOpen,onCreated}){
+/* ---------- רשימת העבודות, לפי תיקיות ---------- */
+function FolderForm({init,onSave,onCancel}){
+  const [name,setName]=useState(init?init.name:'');
+  const [order,setOrder]=useState(init?init.order||'':'');
+  return (
+    <div className="row folder-form">
+      <input className="search" style={{flex:2,minWidth:160}} placeholder="שם התיקייה, למשל שם הלקוח" value={name} autoFocus onChange={e=>setName(e.target.value)}/>
+      <input className="search" style={{flex:1,minWidth:110}} placeholder="מספר הזמנה" value={order} onChange={e=>setOrder(e.target.value)}
+        onKeyDown={e=>{if(e.key==='Enter'&&name.trim())onSave({name:name.trim(),order:order.trim()});}}/>
+      <button className="btn btn-primary btn-sm" disabled={!name.trim()} onClick={()=>onSave({name:name.trim(),order:order.trim()})}>שמירה</button>
+      <button className="btn btn-ghost btn-sm" onClick={onCancel}>ביטול</button>
+    </div>
+  );
+}
+
+export default function WorksTab({rules,settings,setSettings,currentId,onOpen,onCreated,onMoved}){
   const [works,setWorks]=useState(null);
   const [err,setErr]=useState('');
-  const [adding,setAdding]=useState(false);
+  const [adding,setAdding]=useState(null);   // null, או {folder}
+  const [editF,setEditF]=useState(null);     // 'new' או id של תיקייה
+  const [closed,setClosed]=useState({});
+  const folders=foldersOf(settings);
   const load=()=>listWorks().then(setWorks).catch(e=>{setWorks([]);setErr(e.message);});
   useEffect(()=>{load();},[]);
 
-  if(adding||(works&&!works.length&&!err))return <NewWork rules={rules} settings={settings}
-    onCancel={works&&works.length?()=>setAdding(false):null}
-    onCreated={(w,file)=>{setAdding(false);onCreated(w,file);}}/>;
+  if(adding||(works&&!works.length&&!err&&!folders.length))return <NewWork rules={rules} settings={settings} setSettings={setSettings}
+    folderId={adding&&adding.folder}
+    onCancel={works&&(works.length||folders.length)?()=>setAdding(null):null}
+    onCreated={(w,file)=>{setAdding(null);onCreated(w,file);}}/>;
 
   async function del(w){
     if(!confirm(`למחוק את "${w.name}"? הזיכרון של המערכת לא נפגע.`))return;
     try{await deleteWork(w.id);load();}catch(e){setErr(e.message);}
   }
+  function saveFolder(id,v){
+    if(id==='new')setSettings({folders:[...folders,{id:newFolderId(),...v}]});
+    else setSettings({folders:folders.map(f=>f.id===id?{...f,...v}:f)});
+    setEditF(null);
+  }
+  function delFolder(f){
+    const n=(works||[]).filter(w=>w.meta&&w.meta.folder===f.id).length;
+    if(!confirm(n?`למחוק את התיקייה "${f.name}"? ${n} הקבצים שבה לא יימחקו, הם יעברו ל"בלי תיקייה".`:`למחוק את התיקייה "${f.name}"?`))return;
+    setSettings({folders:folders.filter(x=>x.id!==f.id)});
+    (works||[]).filter(w=>w.meta&&w.meta.folder===f.id).forEach(w=>move(w,''));
+  }
+  async function move(w,fid){
+    const meta={...(w.meta||{})};if(fid)meta.folder=fid;else delete meta.folder;
+    setWorks(ws=>ws.map(x=>x.id===w.id?{...x,meta}:x));
+    try{await updateWork(w.id,{meta});if(onMoved)onMoved(w.id,meta);}catch(e){setErr(e.message);}
+  }
+
+  const groups=[...folders.map(f=>({f,list:(works||[]).filter(w=>w.meta&&w.meta.folder===f.id)})),
+    {f:null,list:(works||[]).filter(w=>!(w.meta&&w.meta.folder&&folders.some(f=>f.id===w.meta.folder)))}];
+  const row=w=>(
+    <tr key={w.id} style={w.id===currentId?{background:'#f5f8fb'}:null}>
+      <td><b style={{fontWeight:500}}>{w.name}</b>{w.meta&&w.meta.audioName&&<small className="cnt" style={{display:'block'}}>{w.meta.audioName}</small>}</td>
+      <td className="cnt">{(w.meta&&w.meta.fDate)||''}</td>
+      <td className="cnt">{(w.meta&&w.meta.fLen)||''}</td>
+      <td className="cnt">{new Date(w.updated_at).toLocaleString('he-IL',{dateStyle:'short',timeStyle:'short'})}</td>
+      <td>{w.status==='done'?<span className="badge b-auto">הסתיים</span>:<span className="badge b-flag">בעבודה</span>}</td>
+      <td style={{whiteSpace:'nowrap'}}>
+        <button className="btn btn-primary btn-sm" onClick={()=>onOpen(w.id,'work')}>מסך עבודה</button>{' '}
+        <button className="btn btn-ghost btn-sm" onClick={()=>onOpen(w.id,'fix')}>סקירה וייצוא</button>{' '}
+        {folders.length>0&&<select className="mv" value={(w.meta&&w.meta.folder)||''} onChange={e=>move(w,e.target.value)} title="העברה לתיקייה">
+          <option value="">בלי תיקייה</option>{folders.map(f=><option key={f.id} value={f.id}>{f.name}</option>)}</select>}{' '}
+        <button className="btn btn-danger btn-sm" onClick={()=>del(w)}>מחיקה</button>
+      </td>
+    </tr>);
   return (
     <div className="wrap one">
       <div className="card">
         <h2>העבודות שלך</h2>
-        <div className="row" style={{marginTop:0,marginBottom:12}}><button className="btn btn-primary" onClick={()=>setAdding(true)}>+ עבודה חדשה</button></div>
+        <div className="row" style={{marginTop:0,marginBottom:12}}>
+          <button className="btn btn-primary" onClick={()=>setAdding({folder:''})}>+ עבודה חדשה</button>
+          <button className="btn btn-ghost" onClick={()=>setEditF('new')}>+ תיקייה חדשה</button>
+        </div>
+        {editF==='new'&&<FolderForm onSave={v=>saveFolder('new',v)} onCancel={()=>setEditF(null)}/>}
+        <p className="hint">תיקייה מאגדת כמה קבצים של אותה עבודה. מספר ההזמנה והדוברים של הלקוח מוגדרים בה פעם אחת וחלים על כל הקבצים, גם בייצוא.</p>
         {err&&<p className="err">{/works/.test(err)?'טבלת העבודות עוד לא קיימת במסד. צריך להריץ את פקודת ה-SQL החדשה ב-Supabase.':err}</p>}
         {works===null?<p className="empty">טוענת...</p>:
-        <table><thead><tr><th>שם</th><th>תאריך ההקלטה</th><th>אורך</th><th>עודכן</th><th>מצב</th><th></th></tr></thead><tbody>
-          {works.map(w=>(
-            <tr key={w.id} style={w.id===currentId?{background:'#f5f8fb'}:null}>
-              <td><b style={{fontWeight:500}}>{w.name}</b></td>
-              <td className="cnt">{(w.meta&&w.meta.fDate)||''}</td>
-              <td className="cnt">{(w.meta&&w.meta.fLen)||''}</td>
-              <td className="cnt">{new Date(w.updated_at).toLocaleString('he-IL',{dateStyle:'short',timeStyle:'short'})}</td>
-              <td>{w.status==='done'?<span className="badge b-auto">הסתיים</span>:<span className="badge b-flag">בעבודה</span>}</td>
-              <td style={{whiteSpace:'nowrap'}}>
-                <button className="btn btn-primary btn-sm" onClick={()=>onOpen(w.id,'work')}>מסך עבודה</button>{' '}
-                <button className="btn btn-ghost btn-sm" onClick={()=>onOpen(w.id,'fix')}>סקירה וייצוא</button>{' '}
-                <button className="btn btn-danger btn-sm" onClick={()=>del(w)}>מחיקה</button>
-              </td>
-            </tr>))}
-        </tbody></table>}
+        <table><thead><tr><th>שם</th><th>תאריך ההקלטה</th><th>אורך</th><th>עודכן</th><th>מצב</th><th></th></tr></thead>
+          {groups.map(({f,list})=>{
+            if(!f&&!list.length)return null;
+            const key=f?f.id:'none';const isClosed=closed[key];
+            return <tbody key={key}>
+              {(f||folders.length>0)&&<tr className="folder-row"><td colSpan={6}>
+                {editF===(f&&f.id)?<FolderForm init={f} onSave={v=>saveFolder(f.id,v)} onCancel={()=>setEditF(null)}/>:
+                <div className="folder-head">
+                  <button className="lnk" onClick={()=>setClosed(c=>({...c,[key]:!c[key]}))}>{isClosed?'◂':'▾'} 📁 <b>{f?f.name:'בלי תיקייה'}</b></button>
+                  {f&&f.order&&<span className="cnt">הזמנה {f.order}</span>}
+                  <span className="cnt">{list.length} קבצים{(t=>t?' · סה"כ '+fmtTime(t,true):'')(list.reduce((a,w)=>a+((w.meta&&w.meta.duration)||0),0))}</span>
+                  {f&&<span className="fh-btns">
+                    <button className="btn btn-primary btn-sm" onClick={()=>setAdding({folder:f.id})}>+ קובץ לתיקייה</button>
+                    <button className="btn btn-ghost btn-sm" onClick={()=>setEditF(f.id)}>עריכה</button>
+                    <button className="btn btn-danger btn-sm" onClick={()=>delFolder(f)}>מחיקה</button></span>}
+                </div>}
+              </td></tr>}
+              {!isClosed&&list.map(row)}
+              {!isClosed&&f&&!list.length&&<tr><td colSpan={6} className="empty">אין עדיין קבצים בתיקייה.</td></tr>}
+            </tbody>;})}
+        </table>}
       </div>
     </div>
   );

@@ -115,7 +115,8 @@ export default function Home(){
         <span className="who">{session.user.email} <button className="btn-ghost btn" onClick={()=>sb().auth.signOut()}>יציאה</button></span>
       </nav>
       {loadErr&&<p className="err" style={{padding:'10px 24px'}}>שגיאה מול מסד הנתונים: {loadErr}</p>}
-      {tab==='works'&&<WorksTab rules={rules} settings={settings} currentId={work&&work.id} onOpen={openWork}
+      {tab==='works'&&<WorksTab rules={rules} settings={settings} setSettings={setSettings} currentId={work&&work.id} onOpen={openWork}
+        onMoved={(id,meta)=>setWork(w=>w&&w.id===id?{...w,meta}:w)}
         onCreated={(w,file)=>{setWork(w);setAudioFile(file);localStorage.setItem('timlul-work',w.id);setTab('work');}}/>}
       {tab==='work'&&work&&<WorkScreen key={work.id} work={work} rules={rules} settings={settings} setSettings={setSettings}
         refreshRules={refreshRules} audioFile={audioFile} onSave={saveWork} goReview={()=>setTab('fix')}/>}
