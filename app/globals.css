@@ -170,3 +170,4 @@
 .fh-btns{margin-inline-start:auto;display:flex;gap:6px}
 .folder-form{margin:8px 0}
 select.mv{font-size:12px;padding:3px 4px;max-width:120px}
+.folder-head .lnk{background:none;border:none;color:inherit;cursor:pointer;font-family:inherit;padding:0}

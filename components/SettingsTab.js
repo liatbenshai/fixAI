@@ -65,6 +65,22 @@ function AutoCorrectCard({settings,setSettings}){
   );
 }
 
+// ערכת עיצוב
+export const THEMES=[['classic','מקורי','כחול כהה עם פס כתום'],['calm','שקט','בהיר ולבן, כחול אחד'],['brand','כחול הלוגו','פס כחול אחד, הנגן באותו כחול'],['night','לילה','כהה ורך לעיניים']];
+function ThemeCard({settings,setSettings}){
+  const cur=settings.theme||'classic';
+  return (
+    <div className="card">
+      <h2>עיצוב</h2>
+      <div className="themes">
+        {THEMES.map(([k,l,d])=>(
+          <button key={k} className={'theme-opt'+(cur===k?' on':'')} onClick={()=>setSettings({theme:k})}>
+            <span className={'sw sw-'+k}/><b>{l}</b><small>{d}</small></button>))}
+      </div>
+    </div>
+  );
+}
+
 // כללי הקלדה כלליים ותגיות
 function TypingCard({settings,setSettings}){
   const T=typingOf(settings);
@@ -197,6 +213,7 @@ export default function SettingsTab({settings,setSettings}){
       </div>
       <div className="col">
         <PlayerCard settings={settings} setSettings={setSettings}/>
+        <ThemeCard settings={settings} setSettings={setSettings}/>
         <AutoCorrectCard settings={settings} setSettings={setSettings}/>
         <TypingCard settings={settings} setSettings={setSettings}/>
         <div className="card">

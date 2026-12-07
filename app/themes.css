@@ -1,0 +1,129 @@
+/* ערכות עיצוב. נבחרות בהגדרות ונשמרות ב-settings.theme.
+   בלי ערכה (classic) נשאר העיצוב המקורי. */
+
+/* ---------- משותף לכל הערכות החדשות: פס עליון אחד במקום כותרת גדולה ---------- */
+[data-theme] .top{display:none}
+[data-theme] .tabs{align-items:center;padding:0 20px;gap:2px;min-height:52px}
+[data-theme] .tabs::before{content:'מתקן תמלול לומד';font-weight:700;font-size:1.05rem;margin-left:22px;white-space:nowrap}
+[data-theme] .tabs button{font-size:.93rem;padding:14px 14px;border-bottom-width:2px}
+[data-theme] .ws{height:calc(100vh - 52px)}
+[data-theme] body,[data-theme] .card h2,[data-theme] .side-card h3,[data-theme] .stat b,[data-theme] #report h3{font-family:'Heebo',Arial,sans-serif}
+[data-theme] .card h2{font-size:1.05rem;font-weight:700;border-bottom:none;padding-bottom:0;margin-bottom:14px}
+[data-theme] .side-card h3{font-size:.92rem;font-weight:700;letter-spacing:.01em}
+[data-theme] .card{border-radius:14px;padding:20px 22px}
+[data-theme] .side-card{border-radius:12px}
+[data-theme] .btn{border-radius:10px}
+[data-theme] .btn-run{background:var(--primary)}
+[data-theme] .tag,[data-theme] .tag.blk{background:var(--chip);color:var(--ink);border-color:var(--line)}
+[data-theme] .tag.blk{border-style:dashed}
+[data-theme] .pl-btns .pbtn small{color:inherit;opacity:.6}
+
+/* ---------- 1. שקט: בהיר, לבן ונקי, כחול אחד ---------- */
+[data-theme=calm]{
+  --bg:#f4f6f9; --panel:#fff; --ink:#1f2937; --muted:#6b7280; --line:#e5e8ee;
+  --primary:#2b5fb4; --primary-dark:#1e3a6e; --chip:#f3f6fb;
+  --green:#2f7d5b; --green-bg:#ecf7f1; --amber:#b26a1c; --amber-bg:#fdf5e8;
+}
+[data-theme=calm] .tabs{background:#fff;border-bottom:1px solid var(--line)}
+[data-theme=calm] .tabs::before{color:var(--primary-dark)}
+[data-theme=calm] .tabs button{color:var(--muted)}
+[data-theme=calm] .tabs button.on{color:var(--primary);border-bottom-color:var(--primary)}
+[data-theme=calm] .tabs .who{color:var(--muted)}
+[data-theme=calm] .tabs .curwork{background:var(--chip);color:var(--primary-dark)}
+[data-theme=calm] .card{border-color:transparent;box-shadow:0 1px 2px rgba(16,24,40,.05),0 2px 8px rgba(16,24,40,.04)}
+[data-theme=calm] .btn-ghost{background:#fff;color:var(--primary-dark);border:1px solid var(--line)}
+[data-theme=calm] .folder-row td{background:#f7f9fc;border-top:1px solid var(--line)}
+[data-theme=calm] .player{background:#fff;color:var(--ink);border-bottom:1px solid var(--line)}
+[data-theme=calm] .pl-meta{color:var(--muted)}
+[data-theme=calm] .pl-meta .ok{color:var(--green)}
+[data-theme=calm] .pl-meta .lnk{color:var(--primary)}
+[data-theme=calm] .pbtn,[data-theme=calm] .rate{background:#fff;border:1px solid var(--line);color:var(--primary-dark)}
+[data-theme=calm] .pbtn:hover{background:var(--chip)}
+[data-theme=calm] .pbtn.play{background:var(--primary);color:#fff;box-shadow:0 4px 14px rgba(43,95,180,.3)}
+[data-theme=calm] .seek{background:linear-gradient(90deg,var(--primary) var(--p),#e5e8ee var(--p))}
+[data-theme=calm] .seek::-webkit-slider-thumb{background:var(--primary)}
+[data-theme=calm] .ws-page{background:var(--bg)}
+[data-theme=calm] #editor{border-radius:6px;box-shadow:0 1px 3px rgba(16,24,40,.08)}
+[data-theme=calm] #editor p.now{background:#f0f5fd;box-shadow:inset -3px 0 0 var(--primary)}
+[data-theme=calm] .ws-side{background:var(--bg);border-right:1px solid var(--line)}
+[data-theme=calm] .side-card{border-color:transparent;box-shadow:0 1px 2px rgba(16,24,40,.05)}
+
+/* ---------- 2. כחול הלוגו: פס כחול כהה אחד, הנגן באותו כחול ---------- */
+[data-theme=brand]{
+  --bg:#eef2f7; --panel:#fff; --ink:#18263a; --muted:#5d6b7e; --line:#d9e1eb;
+  --primary:#1f5fa8; --primary-dark:#123865; --navy:#0f2c50; --accent:#5aa9f0; --chip:#eaf2fb;
+}
+[data-theme=brand] .tabs{background:var(--navy)}
+[data-theme=brand] .tabs::before{color:#fff}
+[data-theme=brand] .tabs button{color:#b9cbe0}
+[data-theme=brand] .tabs button.on{color:#fff;border-bottom-color:var(--accent)}
+[data-theme=brand] .tabs .curwork{background:rgba(255,255,255,.1)}
+[data-theme=brand] .card{border-color:var(--line);border-top:3px solid var(--primary)}
+[data-theme=brand] .card h2{color:var(--primary-dark)}
+[data-theme=brand] .step{background:var(--accent);color:var(--navy)}
+[data-theme=brand] .btn-ghost{background:var(--chip);border-color:#cddcee}
+[data-theme=brand] .folder-row td{background:var(--chip);border-top:1px solid #cddcee}
+[data-theme=brand] .player{background:linear-gradient(180deg,#143866,var(--navy));color:#eaf2fb}
+[data-theme=brand] .pl-meta{color:#a9c1dd}
+[data-theme=brand] .pl-meta .ok{color:#7fd6a8}
+[data-theme=brand] .pbtn,[data-theme=brand] .rate{background:#0b2342;border-color:#2c4f7c;color:#eaf2fb}
+[data-theme=brand] .pbtn:hover{background:#163a66}
+[data-theme=brand] .pbtn.play{background:var(--accent);color:var(--navy);box-shadow:0 0 18px rgba(90,169,240,.45)}
+[data-theme=brand] .seek{background:linear-gradient(90deg,var(--accent) var(--p),#09203d var(--p))}
+[data-theme=brand] .ws-page{background:#e4eaf2}
+[data-theme=brand] #editor p.now{background:#edf5fe;box-shadow:inset -3px 0 0 var(--accent)}
+[data-theme=brand] .ws-side{background:#f3f6fa}
+[data-theme=brand] .side-card{border-top:3px solid var(--primary)}
+
+/* ---------- 3. לילה: כהה ורך לעיניים בעבודה ארוכה ---------- */
+[data-theme=night]{
+  --bg:#141a23; --panel:#1c2430; --ink:#dfe6ee; --muted:#93a1b2; --line:#2c3746;
+  --primary:#6aa8ec; --primary-dark:#a9cdf5; --chip:#232d3b;
+  --green:#6fcf9f; --green-bg:#1c3229; --amber:#e4b26a; --amber-bg:#3a2e1b; --red:#f08a7e; --red-bg:#3a2020;
+  color-scheme:dark;
+}
+[data-theme=night] body{background:var(--bg)}
+[data-theme=night] .tabs{background:#10151d;border-bottom:1px solid var(--line)}
+[data-theme=night] .tabs::before{color:var(--ink)}
+[data-theme=night] .tabs button{color:var(--muted)}
+[data-theme=night] .tabs button.on{color:var(--ink);border-bottom-color:var(--primary)}
+[data-theme=night] .tabs .curwork{background:var(--chip);color:var(--ink)}
+[data-theme=night] .btn-primary,[data-theme=night] .btn-run{background:#3d79c2;color:#fff}
+[data-theme=night] .btn-ghost{background:var(--chip);color:var(--ink);border-color:var(--line)}
+[data-theme=night] .btn-danger{background:#33201f;color:var(--red);border-color:#4d2b28}
+[data-theme=night] .btn-ok{background:var(--green-bg);border-color:#2b4a3c}
+[data-theme=night] textarea,[data-theme=night] input,[data-theme=night] select,[data-theme=night] .search{background:#161d27;color:var(--ink);border-color:var(--line)}
+[data-theme=night] td{border-bottom-color:var(--line)}
+[data-theme=night] .folder-row td{background:#18202b;border-top:1px solid var(--line)}
+[data-theme=night] .player{background:#10151d;color:var(--ink);border-bottom:1px solid var(--line)}
+[data-theme=night] .pl-meta{color:var(--muted)}
+[data-theme=night] .pbtn,[data-theme=night] .rate{background:var(--chip);border-color:var(--line);color:var(--ink)}
+[data-theme=night] .pbtn.play{background:var(--primary);color:#0e1520;box-shadow:none}
+[data-theme=night] .seek{background:linear-gradient(90deg,var(--primary) var(--p),#273242 var(--p))}
+[data-theme=night] .ws-page{background:var(--bg)}
+[data-theme=night] #editor{background:#1a212c;color:#d6dee8;box-shadow:none;border:1px solid var(--line)}
+[data-theme=night] #editor p::before{color:#5f6d7e}
+[data-theme=night] #editor p.now{background:#1f2b3b;box-shadow:inset -3px 0 0 var(--primary)}
+[data-theme=night] #editor mark.lrn-f{background:#2a2238}
+[data-theme=night] #editor mark.kw{background:#3a2020}
+[data-theme=night] .ws-side{background:#161c25;border-right-color:var(--line)}
+[data-theme=night] .side-card{background:var(--panel);border-color:var(--line)}
+[data-theme=night] .code{background:var(--chip);border-color:var(--line);color:inherit}
+[data-theme=night] .sptable input[type=text]:hover,[data-theme=night] .sptable input[type=text]:focus{background:#161d27}
+[data-theme=night] .learnmsg{border-color:#2b4a3c}
+[data-theme=night] .stat,[data-theme=night] .sample,[data-theme=night] .navbar{background:var(--chip);border-color:var(--line)}
+[data-theme=night] #preview{background:#1a212c;color:var(--ink)}
+
+/* בחירת ערכה בהגדרות */
+.themes{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+@media(max-width:700px){.themes{grid-template-columns:1fr 1fr}}
+.theme-opt{border:2px solid var(--line);background:var(--panel);color:var(--ink);border-radius:12px;padding:10px;cursor:pointer;font-family:inherit;text-align:right;display:flex;flex-direction:column;gap:2px}
+.theme-opt.on{border-color:var(--primary)}
+.theme-opt small{color:var(--muted);font-size:.78rem}
+.sw{display:block;height:34px;border-radius:7px;margin-bottom:6px}
+.sw-classic{background:linear-gradient(180deg,#183c5b 0 55%,#c26e1a 55% 62%,#edf0f3 62%)}
+.sw-calm{background:linear-gradient(180deg,#fff 0 40%,#2b5fb4 40% 46%,#f4f6f9 46%);border:1px solid #e5e8ee}
+.sw-brand{background:linear-gradient(180deg,#0f2c50 0 55%,#5aa9f0 55% 62%,#eef2f7 62%)}
+.sw-night{background:linear-gradient(180deg,#10151d 0 55%,#6aa8ec 55% 62%,#1c2430 62%)}
+[data-theme] .tabs .curwork button,[data-theme] .tabs .who button{padding:3px 9px;border:none;background:transparent;color:inherit;font-size:.82rem;min-height:0}
+[data-theme] .tabs .curwork{padding:3px 4px 3px 12px;font-size:.85rem}

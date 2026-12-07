@@ -248,7 +248,7 @@ export default function WorksTab({rules,settings,setSettings,currentId,onOpen,on
             const key=f?f.id:'none';const isClosed=closed[key];
             return <tbody key={key}>
               {(f||folders.length>0)&&<tr className="folder-row"><td colSpan={6}>
-                {editF===(f&&f.id)?<FolderForm init={f} onSave={v=>saveFolder(f.id,v)} onCancel={()=>setEditF(null)}/>:
+                {f&&editF===f.id?<FolderForm init={f} onSave={v=>saveFolder(f.id,v)} onCancel={()=>setEditF(null)}/>:
                 <div className="folder-head">
                   <button className="lnk" onClick={()=>setClosed(c=>({...c,[key]:!c[key]}))}>{isClosed?'◂':'▾'} 📁 <b>{f?f.name:'בלי תיקייה'}</b></button>
                   {f&&f.order&&<span className="cnt">הזמנה {f.order}</span>}

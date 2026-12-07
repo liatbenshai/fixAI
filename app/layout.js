@@ -1,4 +1,5 @@
 import './globals.css';
+import './themes.css';
 export const metadata={title:'מתקן תמלול לומד — המרכז הישראלי לתמלול והקלטה'};
 export default function RootLayout({children}){
   return (
