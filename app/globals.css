@@ -161,3 +161,4 @@
 .tag.blk{border-color:#bbf7d0;background:#f0fdf4;color:#14532d}
 .tag:hover{filter:brightness(.95)}
 .tag small{opacity:.55;margin-left:4px}
+#editor p.nopunct{background:#fee2e2;transition:background .2s}

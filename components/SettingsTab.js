@@ -4,7 +4,7 @@ import {runPipeline,stripAll,DEFAULT_PARAMS} from '../lib/engine.js';
 import {useEffect,useState} from 'react';
 import {useAutocorrect,upsertAutocorrect,deleteAutocorrect,readAcFile} from '../lib/autocorrect.js';
 import {triggerDL} from '../lib/files.js';
-import {TYPING_RULES,typingOf,tagsOf} from '../lib/typing.js';
+import {TYPING_RULES,typingOf,tagsOf,DEFAULT_TIME_EXCEPTIONS} from '../lib/typing.js';
 import {DEFAULT_PLAYER,ACTIONS,PEDAL_NAMES,connectPedal,autoConnectPedal,onPedal,onPedalStatus,pedalSupported} from '../lib/pedal.js';
 
 // החלפה אוטומטית בזמן הקלדה
@@ -76,6 +76,9 @@ function TypingCard({settings,setSettings}){
       <p className="hint">תיקונים קטנים שקורים לבד בזמן ההקלדה, במסך העבודה ובסקירה. Ctrl+Z מבטל כל תיקון.</p>
       {TYPING_RULES.map(([k,label])=>(
         <label key={k} className="opt"><input type="checkbox" checked={T[k]} onChange={e=>setSettings({typing:{...T,[k]:e.target.checked}})}/><span>{label}</span></label>))}
+      {T.times&&<label style={{display:'block',marginTop:6}}><small>ביטויים שלא יהפכו לשעה (אלא אם מוסיפים י, ע או פ בסוף). שורה לכל ביטוי</small>
+        <textarea rows={3} style={{width:'100%'}} defaultValue={(T.timeExceptions||DEFAULT_TIME_EXCEPTIONS).join('\n')}
+          onBlur={e=>setSettings({typing:{...T,timeExceptions:e.target.value.split('\n').map(x=>x.trim()).filter(Boolean)}})}/></label>}
       <h3 style={{marginTop:14}}>תגיות</h3>
       <p className="hint">מופיעות בצד מסך העבודה ונכנסות לתמליל בסוגריים. שורה לכל תגית. Alt+1 עד Alt+9 מכניסים את תשע הראשונות.</p>
       <div className="row" style={{alignItems:'flex-start'}}>

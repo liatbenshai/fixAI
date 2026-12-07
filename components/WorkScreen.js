@@ -42,8 +42,13 @@ function caretToStart(p){
   const b=spOf(p);
   const n=b?b.nextSibling:p.firstChild;
   const r=document.createRange();
-  if(n&&n.nodeType===3)r.setStart(n,0);
-  else r.setStart(p,b?1:0);
+  if(n&&n.nodeType===3&&(n.data.length||n.nextSibling))r.setStart(n,0);
+  else{
+    // פסקה בלי טקסט: הסמן נכנס לפני <br>, אחרת הדפדפן מקפיץ אותו לפסקה הקודמת
+    let br=[...p.childNodes].find(x=>x.nodeName==='BR');
+    if(!br){br=document.createElement('br');p.appendChild(br);}
+    r.setStart(p,[...p.childNodes].indexOf(br));
+  }
   r.collapse(true);
   const s=getSelection();s.removeAllRanges();s.addRange(r);
 }
@@ -246,6 +251,8 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
     const stray=np.querySelector('b.sp');if(stray)stray.remove();
     if(t!=null)np.dataset.t=String(t);
     p.after(np);tidyLead(np);
+    // פסקה ריקה צריכה <br> כדי שהסמן ייכנס אליה
+    if(!np.textContent)np.appendChild(document.createElement('br'));
     return np;
   }
   function applyCode(sp,p,container,offset){
@@ -282,8 +289,20 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
     if(e.key==='Enter'&&!e.shiftKey&&p){
       e.preventDefault();
       if(!r.collapsed)r.deleteContents();
-      const np=splitAt(p,r.startContainer,r.startOffset);
-      caretToStart(np);dirty();
+      // כמו ב-YB: לא יורדים שורה אם הפסקה לא נגמרת בסימן פיסוק
+      if(tr.blockNoPunct){
+        const bt=textBefore(p,r.startContainer,r.startOffset);
+        if(bt.trim()&&!endsWithMark(bt)){
+          if(tr.autoPeriod){
+            const n=r.startContainer,o=r.startOffset;
+            let k=o;if(n.nodeType===3)while(k>0&&/[\s\u00a0]/.test(n.data[k-1]))k--;
+            if(n.nodeType===3){n.insertData(k,'.');const c=document.createRange();c.setStart(n,o+1);c.collapse(true);sel.removeAllRanges();sel.addRange(c);}
+          }else{setMsg('אי אפשר לרדת שורה: הפסקה לא נגמרת בסימן פיסוק.');p.classList.add('nopunct');setTimeout(()=>p.classList.remove('nopunct'),900);return;}
+        }
+      }
+      const r2=sel.getRangeAt(0);
+      const np=splitAt(p,r2.startContainer,r2.startOffset);
+      caretToStart(np);dirty();setMsg(m=>m.startsWith('אי אפשר לרדת')?'':m);
       return;
     }
     if(e.key==='Backspace'&&p&&r.collapsed&&!textBefore(p,r.startContainer,r.startOffset).replace(/[\s ]/g,'')){
