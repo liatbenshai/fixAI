@@ -296,7 +296,7 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
       applyCode(sp,p,n,o-1);
       return;
     }
-    if(e.key==='Enter'&&!e.shiftKey&&p){
+    if(e.key==='Enter'&&p){
       e.preventDefault();
       if(!r.collapsed)r.deleteContents();
       // כמו ב-YB: לא יורדים שורה אם הפסקה לא נגמרת בסימן פיסוק
@@ -312,6 +312,14 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
       }
       const r2=sel.getRangeAt(0);
       const np=splitAt(p,r2.startContainer,r2.startOffset);
+      // דיאלוג: Enter עובר לדובר שדיבר לפני הנוכחי (ליאת, לודה, ליאת...). Shift+Enter ממשיך את אותו דובר
+      if(!e.shiftKey&&tr.dialog!==false){
+        const nameOf=x=>{const b=spOf(x);return b?b.textContent.replace(/:\s*$/,''):null;};
+        let q=p,cur=null;while(q&&!(cur=nameOf(q)))q=q.previousElementSibling;
+        let other=null;if(q)for(let x=q.previousElementSibling;x;x=x.previousElementSibling){const n=nameOf(x);if(n&&n!==cur){other=n;break;}}
+        const sp=other&&spRef.current.find(x=>x.name===other);
+        if(sp){setSpeakerOn(np,sp);if(!np.textContent.replace(sp.name+':','').trim()&&!np.querySelector('br'))np.appendChild(document.createElement('br'));recount();}
+      }
       caretToStart(np);dirty();setMsg(m=>m.startsWith('אי אפשר לרדת')?'':m);
       return;
     }
