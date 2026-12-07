@@ -119,6 +119,7 @@ export default function Home(){
       {loadErr&&<p className="err" style={{padding:'10px 24px'}}>שגיאה מול מסד הנתונים: {loadErr}</p>}
       {tab==='works'&&<WorksTab rules={rules} settings={settings} setSettings={setSettings} currentId={work&&work.id} onOpen={openWork}
         onMoved={(id,meta)=>setWork(w=>w&&w.id===id?{...w,meta}:w)}
+        onRenamed={(id,name)=>setWork(w=>w&&w.id===id?{...w,name}:w)}
         onCreated={(w,file)=>{setWork(w);setAudioFile(file);localStorage.setItem('timlul-work',w.id);setTab('work');}}/>}
       {tab==='work'&&!work&&<div className="wrap one"><div className="card" style={{textAlign:'center',padding:'40px 20px'}}>
         <h2 style={{justifyContent:'center'}}>אין עבודה פתוחה</h2>

@@ -191,7 +191,7 @@ function FolderForm({init,onSave,onCancel}){
   );
 }
 
-export default function WorksTab({rules,settings,setSettings,currentId,onOpen,onCreated,onMoved}){
+export default function WorksTab({rules,settings,setSettings,currentId,onOpen,onCreated,onMoved,onRenamed}){
   const [works,setWorks]=useState(null);
   const [err,setErr]=useState('');
   const [adding,setAdding]=useState(null);   // null, או {folder}
@@ -221,6 +221,11 @@ export default function WorksTab({rules,settings,setSettings,currentId,onOpen,on
     setSettings({folders:folders.filter(x=>x.id!==f.id)});
     (works||[]).filter(w=>w.meta&&w.meta.folder===f.id).forEach(w=>move(w,''));
   }
+  async function rename(w){
+    const n=prompt('שם חדש לעבודה:',w.name);if(!n||!n.trim()||n.trim()===w.name)return;
+    setWorks(ws=>ws.map(x=>x.id===w.id?{...x,name:n.trim()}:x));
+    try{await updateWork(w.id,{name:n.trim()});if(onRenamed)onRenamed(w.id,n.trim());}catch(e){setErr(e.message);}
+  }
   async function move(w,fid){
     const meta={...(w.meta||{})};if(fid)meta.folder=fid;else delete meta.folder;
     setWorks(ws=>ws.map(x=>x.id===w.id?{...x,meta}:x));
@@ -241,6 +246,7 @@ export default function WorksTab({rules,settings,setSettings,currentId,onOpen,on
         <button className="btn btn-ghost btn-sm" onClick={()=>onOpen(w.id,'fix')}>סקירה וייצוא</button>{' '}
         {folders.length>0&&<select className="mv" value={(w.meta&&w.meta.folder)||''} onChange={e=>move(w,e.target.value)} title="העברה לתיקייה">
           <option value="">בלי תיקייה</option>{folders.map(f=><option key={f.id} value={f.id}>{f.name}</option>)}</select>}{' '}
+        <button className="btn btn-ghost btn-sm" onClick={()=>rename(w)}>שינוי שם</button>{' '}
         <button className="btn btn-danger btn-sm" onClick={()=>del(w)}>מחיקה</button>
       </td>
     </tr>);

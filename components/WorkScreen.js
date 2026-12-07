@@ -271,6 +271,10 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
     setSpeakerOn(target,sp);caretToStart(target);
     recount();dirty();
   }
+  const lastTab=useRef(0);
+  function splitCont(p,container,offset){
+    const np=splitAt(p,container,offset);caretToStart(np);recount();dirty();
+  }
   function onKeyDown(e){
     lastType.current=Date.now();
     // Ctrl+4 (או F8): הוספת ערך להחלפה האוטומטית מהמילה שלפני הסמן
@@ -286,12 +290,15 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
     if(e.key==='Tab'){
       e.preventDefault();
       if(!p||!r.collapsed)return;
+      // Tab פעמיים: פסקה חדשה של אותו דובר (המשך)
+      const now=Date.now();
+      if(now-lastTab.current<700){lastTab.current=0;splitCont(p,r.startContainer,r.startOffset);return;}
       const n=r.startContainer,o=r.startOffset;
-      if(n.nodeType!==3||o<1)return;
-      const ch=n.data[o-1],prev=o>=2?n.data[o-2]:'';
       // הדובר לפי האות שלו (אפשר לשנות אותה בלוח הדוברים)
-      const sp=spRef.current.find(x=>x.code===ch);
-      if(!sp||(prev&&!/[\s\u00a0]/.test(prev)))return;
+      const ch=n.nodeType===3&&o>=1?n.data[o-1]:'',prev=n.nodeType===3&&o>=2?n.data[o-2]:'';
+      const sp=ch&&spRef.current.find(x=>x.code===ch);
+      if(!sp||(prev&&!/[\s\u00a0]/.test(prev))){lastTab.current=now;return;}
+      lastTab.current=0;
       n.deleteData(o-1,1);
       applyCode(sp,p,n,o-1);
       return;
@@ -312,7 +319,7 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
       }
       const r2=sel.getRangeAt(0);
       const np=splitAt(p,r2.startContainer,r2.startOffset);
-      // דיאלוג: Enter עובר לדובר שדיבר לפני הנוכחי (ליאת, לודה, ליאת...). Shift+Enter ממשיך את אותו דובר
+      // דיאלוג: Enter עובר לדובר שדיבר לפני הנוכחי (ליאת, לודה, ליאת...). Tab פעמיים או Shift+Enter ממשיכים את אותו דובר
       if(!e.shiftKey&&tr.dialog!==false){
         const nameOf=x=>{const b=spOf(x);return b?b.textContent.replace(/:\s*$/,''):null;};
         let q=p,cur=null;while(q&&!(cur=nameOf(q)))q=q.previousElementSibling;
@@ -521,7 +528,9 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
   return (
     <div className="ws">
       <div className="player">
-        <div className="pl-title">{work.name}</div>
+        <div className="pl-title"><input className="title-in" key={work.name} defaultValue={work.name} title="לחיצה לשינוי שם העבודה"
+          onBlur={e=>{const v=e.target.value.trim();if(v&&v!==work.name)onSave({name:v}).catch(()=>{});else e.target.value=work.name;}}
+          onKeyDown={e=>{if(e.key==='Enter')e.target.blur();if(e.key==='Escape'){e.target.value=work.name;e.target.blur();}}}/></div>
         <div className="pl-meta">
           {file?<>{file.name} · {mb(file.size)} · {fmtTime(cur,dur>=3600)} / {fmtTime(dur,dur>=3600)}</>:'אין הקלטה פתוחה'}
           {' · '}{pedal.connected?<span className="ok">פדל מחובר</span>:pedalSupported()?
