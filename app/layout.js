@@ -1,6 +1,8 @@
 import './globals.css';
 import './themes.css';
-export const metadata={title:'מתקן תמלול לומד — המרכז הישראלי לתמלול והקלטה'};
+export const metadata={title:'מתקן תמלול לומד — המרכז הישראלי לתמלול והקלטה',
+  appleWebApp:{capable:true,title:'תמלול'},icons:{icon:'/icons/icon-192.png',apple:'/icons/apple-180.png'}};
+export const viewport={themeColor:'#0f2c50'};
 export default function RootLayout({children}){
   return (
     <html lang="he" dir="rtl">

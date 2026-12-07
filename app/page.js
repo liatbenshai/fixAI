@@ -1,6 +1,7 @@
 'use client';
+import InstallButton from '../components/InstallButton.js';
 import {useEffect,useState,useCallback,useRef} from 'react';
-import {sb,loadRules,loadSettings,saveSettings,getWork,updateWork} from '../lib/db.js';
+import {sb,loadRules,loadSettings,saveSettings,getWork,updateWork,workStamp} from '../lib/db.js';
 import {DEFAULT_KW} from '../lib/engine.js';
 import {DEFAULT_LEARN} from '../lib/learn.js';
 import FixTab from '../components/FixTab.js';
@@ -63,7 +64,7 @@ export default function Home(){
     setSettingsState(prev=>{
       const next={...prev,...patch};
       clearTimeout(saveTimer.current);
-      saveTimer.current=setTimeout(()=>saveSettings(next).catch(e=>setLoadErr(e.message)),800);
+      saveTimer.current=setTimeout(()=>{saveTimer.current=null;saveSettings(next).catch(e=>setLoadErr(e.message));},800);
       return next;
     });
   },[]);
@@ -92,6 +93,33 @@ export default function Home(){
     setWork(w=>w&&w.id===id?{...w,updated_at}:w);
   },[]);
 
+  // עבודה מכמה מחשבים: כשחוזרים לחלון, מושכים את מה שהשתנה במחשב אחר (הגדרות, כללים, והעבודה הפתוחה)
+  const [rev,setRev]=useState(0);
+  const lastSync=useRef(0);
+  useEffect(()=>{
+    if(!session)return;
+    const sync=async()=>{
+      if(document.visibilityState!=='visible'||Date.now()-lastSync.current<4000)return;
+      lastSync.current=Date.now();
+      if(!saveTimer.current)loadSettings().then(d=>{if(d&&!saveTimer.current)setSettingsState({...DEFAULT_SETTINGS,...d});}).catch(()=>{});
+      refreshRules();
+      const w=workRef.current;if(!w)return;
+      try{
+        // שמירה שעוד בדרך מהמחשב הזה: לא נוגעים
+        await new Promise(r=>setTimeout(r,600));
+        const st=await workStamp(w.id);
+        const cur=workRef.current;
+        // השוואה של שוויון ולא של "מאוחר יותר", כי השעון בשני מחשבים לא תמיד זהה
+        if(st&&cur&&cur.id===w.id&&cur.updated_at&&Date.parse(st)!==Date.parse(cur.updated_at)){
+          const fresh=await getWork(w.id);
+          setWork(x=>x&&x.id===fresh.id?fresh:x);setRev(n=>n+1);
+        }
+      }catch(e){}
+    };
+    document.addEventListener('visibilitychange',sync);window.addEventListener('focus',sync);
+    return()=>{document.removeEventListener('visibilitychange',sync);window.removeEventListener('focus',sync);};
+  },[session,refreshRules]);
+
   // רשימת ההחלפות עברה מההגדרות לטבלה משלה: מעבירים פעם אחת מה שנשמר קודם
   useEffect(()=>{
     if(!session||!settings.autocorrect||!settings.autocorrect.length)return;
@@ -114,7 +142,7 @@ export default function Home(){
         {T.map(([k,l])=><button key={k} className={tab===k?'on':''} onClick={()=>setTab(k)}>{l}</button>)}
         {work&&<span className="curwork">{work.name} <button className="btn-ghost btn" title="סגירת העבודה"
           onClick={()=>{setWork(null);localStorage.removeItem('timlul-work');if(tab==='work')setTab('works');}}>✕</button></span>}
-        <span className="who">{session.user.email} <button className="btn-ghost btn" onClick={()=>sb().auth.signOut()}>יציאה</button></span>
+        <span className="who"><InstallButton/>{session.user.email} <button className="btn-ghost btn" onClick={()=>sb().auth.signOut()}>יציאה</button></span>
       </nav>
       {loadErr&&<p className="err" style={{padding:'10px 24px'}}>שגיאה מול מסד הנתונים: {loadErr}</p>}
       {tab==='works'&&<WorksTab rules={rules} settings={settings} setSettings={setSettings} currentId={work&&work.id} onOpen={openWork}
@@ -126,9 +154,9 @@ export default function Home(){
         <p className="hint">מסך העבודה מציג עבודה אחת. בוחרים עבודה ברשימה, או יוצרים חדשה.</p>
         <div className="row" style={{justifyContent:'center'}}><button className="btn btn-primary" onClick={()=>setTab('works')}>לרשימת העבודות</button></div>
       </div></div>}
-      {tab==='work'&&work&&<WorkScreen key={work.id} work={work} rules={rules} settings={settings} setSettings={setSettings}
+      {tab==='work'&&work&&<WorkScreen key={work.id+':'+rev} work={work} rules={rules} settings={settings} setSettings={setSettings}
         refreshRules={refreshRules} audioFile={audioFile} onSave={saveWork} goReview={()=>setTab('fix')}/>}
-      {work?(tab==='fix'&&<FixTab key={work.id} work={work} onSaveWork={saveWork} rules={rules} settings={settings} refreshRules={refreshRules}/>)
+      {work?(tab==='fix'&&<FixTab key={work.id+':'+rev} work={work} onSaveWork={saveWork} rules={rules} settings={settings} refreshRules={refreshRules}/>)
         :<div style={{display:tab==='fix'?'block':'none'}}><FixTab key="free" rules={rules} settings={settings} refreshRules={refreshRules}/></div>}
       {tab==='pair'&&<PairTab rules={rules} settings={settings} refreshRules={refreshRules}/>}
       {tab==='memory'&&<MemoryTab rules={rules} settings={settings} refreshRules={refreshRules}/>}

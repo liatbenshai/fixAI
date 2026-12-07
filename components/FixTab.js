@@ -314,7 +314,7 @@ export default function FixTab({rules,settings,refreshRules,work=null,onSaveWork
           </div>
           {tplFields.length>0&&<><h3 style={{margin:'14px 0 2px',fontSize:15}}>שדות של דף הייצוא</h3>
             <p className="hint">המערכת מצאה את השדות האלה בדף. מה שממלאים כאן נשמר לעבודה הזו.{fFolder?' שדה ריק נלקח מהתיקייה.':''}</p>
-            <FieldsForm fields={tplFields} own={work?(work.meta||{}).vars:looseVars} inherited={(fFolder&&fFolder.vars)||{}} from={fFolder?'התיקייה':''} onCommit={saveVars}/></>}
+            <FieldsForm fields={tplFields} own={work?(work.meta||{}).vars:looseVars} inherited={(fFolder&&fFolder.vars)||{}} from={fFolder?'התיקייה':''} dateDefault={meta.fDate} onCommit={saveVars}/></>}
         </div>
       </div>
 

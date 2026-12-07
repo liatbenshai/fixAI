@@ -3,7 +3,7 @@
    own: הערכים של העבודה (או של התיקייה). inherited: הערכים של התיקייה, שמוצגים כברירת מחדל. */
 import {useEffect,useState} from 'react';
 import {templateFields,isDateField,baseOfHeb,outValue} from '../lib/fields.js';
-import {parseDate,isoDate} from '../lib/hebdate.js';
+import {parseDate,isoDate,hebDate,gregDate} from '../lib/hebdate.js';
 
 export function useTemplateFields(settings,id,stamp){
   const [f,setF]=useState([]);
@@ -13,7 +13,8 @@ export function useTemplateFields(settings,id,stamp){
   return f;
 }
 
-export default function FieldsForm({fields,own,inherited={},onCommit,compact=false,from=''}){
+// dateDefault: תאריך ההקלטה שנשמר בעבודה (מהשם של הקובץ או מהסקירה), כשלא בחרו תאריך כאן
+export default function FieldsForm({fields,own,inherited={},onCommit,compact=false,from='',dateDefault=''}){
   const [loc,setLoc]=useState(own||{});
   useEffect(()=>{setLoc(own||{});},[JSON.stringify(own||{})]);
   if(!fields.length)return null;
@@ -22,7 +23,13 @@ export default function FieldsForm({fields,own,inherited={},onCommit,compact=fal
   const commit=(k,v)=>{const n={...loc,[k]:v};if(v===''||v==null)delete n[k];setLoc(n);onCommit(n);};
   return (
     <div className={'fieldsform'+(compact?' compact':'')}>
-      {fields.map(({name})=>{
+      {fields.map(({name,main})=>{
+        if(main){
+          const v=all[name]||dateDefault;const d=parseDate(v);
+          return <div key={name} className="ff-row ff-main"><label>{name}</label>
+            <input type="date" value={parseDate(loc[name])?isoDate(parseDate(loc[name])):(d?isoDate(d):'')} onChange={e=>commit(name,e.target.value)}/>
+            <div className="ff-auto">{d?<>עברי: <b>{hebDate(d)}</b> · לועזי: <b>{gregDate(d)}</b></>:'בלי תאריך ייכנס התאריך של היום'}</div></div>;
+        }
         // "X עברי" כש-X כבר בטופס: מחושב לבד
         const base=baseOfHeb(name);
         if(isDateField(name)&&base!==name&&names.includes(base)&&!loc[name])

@@ -140,8 +140,10 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
     });
     const off=onPedalStatus(setPedal);
     const flushOnHide=()=>{if(saveT.current)flush();};
-    window.addEventListener('pagehide',flushOnHide);
-    return ()=>{off();window.removeEventListener('pagehide',flushOnHide);if(saveT.current)flush();};
+    // מעבר לחלון אחר או למחשב אחר: שומרים מיד, כדי שהמחשב השני יקבל את הגרסה האחרונה
+    const onVis=()=>{if(document.visibilityState==='hidden')flushOnHide();};
+    window.addEventListener('pagehide',flushOnHide);document.addEventListener('visibilitychange',onVis);window.addEventListener('blur',flushOnHide);
+    return ()=>{off();window.removeEventListener('pagehide',flushOnHide);document.removeEventListener('visibilitychange',onVis);window.removeEventListener('blur',flushOnHide);if(saveT.current)flush();};
     // eslint-disable-next-line
   },[work.id]);
   useEffect(()=>()=>{if(src)URL.revokeObjectURL(src);},[src]);
@@ -232,7 +234,8 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
         p.classList.add('now');
         if(Pref.current.autoScroll&&Date.now()-lastType.current>4000){
           const r=p.getBoundingClientRect(),box=ed.current.getBoundingClientRect();
-          if(r.top<box.top||r.bottom>box.bottom)p.scrollIntoView({block:'center',behavior:'smooth'});
+          if(focusPct())toLine(r.top,true);
+          else if(r.top<box.top||r.bottom>box.bottom)p.scrollIntoView({block:'center',behavior:'smooth'});
         }
       }
       nowP.current=p;
@@ -378,7 +381,37 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
     const r=sel.getRangeAt(0);const p=paraOf(r.startContainer,ed.current);
     if(p)seekTo(timeAt(p,r.startContainer,r.startOffset));
   }
-  function onInput(){lastType.current=Date.now();
+  /* ---------- קו כתיבה: השורה שמקלידים בה נשארת בגובה קבוע במסך ---------- */
+  const pageRef=useRef(null);
+  const focusPct=()=>{const v=Pref.current.focusLine;return v==null?40:+v||0;};
+  // גוללת כך שנקודה (y במסך) תעמוד על הקו
+  function toLine(y,smooth){
+    const pg=pageRef.current;if(!pg)return;
+    const box=pg.getBoundingClientRect();
+    const d=y-(box.top+box.height*focusPct()/100);
+    if(Math.abs(d)<8)return;
+    pg.scrollBy({top:d,behavior:smooth?'smooth':'auto'});
+  }
+  function caretY(){
+    const sel=getSelection();if(!sel.rangeCount||!ed.current.contains(sel.anchorNode))return null;
+    const r=sel.getRangeAt(0).cloneRange();r.collapse(true);
+    let rc=[...r.getClientRects()].pop();
+    if(!rc||!rc.height){const p=paraOf(r.startContainer,ed.current);if(!p)return null;rc=p.getBoundingClientRect();return rc.top;}
+    return rc.top;
+  }
+  const followCaret=()=>{if(!focusPct())return;requestAnimationFrame(()=>{const y=caretY();if(y!=null)toLine(y,false);});};
+  const [lineDrag,setLineDrag]=useState(null);
+  function dragLine(e){
+    e.preventDefault();
+    const pg=pageRef.current;const box=pg.getBoundingClientRect();
+    const mv=ev=>setLineDrag(Math.max(5,Math.min(85,Math.round((ev.clientY-box.top)/box.height*100))));
+    const up=ev=>{removeEventListener('pointermove',mv);removeEventListener('pointerup',up);
+      const v=Math.max(5,Math.min(85,Math.round((ev.clientY-box.top)/box.height*100)));setLineDrag(null);
+      setSettings({player:{...(settings.player||{}),focusLine:v}});};
+    addEventListener('pointermove',mv);addEventListener('pointerup',up);
+  }
+
+  function onInput(){lastType.current=Date.now();followCaret();
     if(!ed.current.querySelector('p')&&ed.current.textContent){const p=document.createElement('p');while(ed.current.firstChild)p.appendChild(ed.current.firstChild);ed.current.appendChild(p);}
     dirty();}
 
@@ -584,9 +617,14 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
       </div>
 
       <div className="ws-body">
-        <div className="ws-page">
-          <div ref={ed} id="editor" contentEditable suppressContentEditableWarning spellCheck={false}
-            onKeyDown={onKeyDown} onInput={onInput} onMouseDown={onMouseDown} onClick={onClick}/>
+        <div className="ws-pagewrap">
+          <div className={'ws-page'+(focusPct()?' has-line':'')} ref={pageRef}>
+            <div ref={ed} id="editor" contentEditable suppressContentEditableWarning spellCheck={false}
+              onKeyDown={onKeyDown} onKeyUp={e=>{if(e.key==='Enter'||e.key==='Tab'||e.key==='Backspace')followCaret();}}
+              onInput={onInput} onMouseDown={onMouseDown} onClick={onClick}/>
+          </div>
+          {(focusPct()>0||lineDrag!=null)&&<div className={'focusline'+(lineDrag!=null?' drag':'')} style={{top:(lineDrag??focusPct())+'%'}}>
+            <span className="fl-handle" onPointerDown={dragLine} title="קו הכתיבה: גררי למעלה או למטה">▸</span></div>}
         </div>
 
         <aside className="ws-side">
@@ -670,7 +708,7 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
               <div><span>אורך</span><b>{exInfo.fLen||'—'}</b></div>
               <div><span>מספר הזמנה</span><b>{exInfo.order||'—'}</b></div>
             </div>
-            {tplFields.length>0&&<FieldsForm compact fields={tplFields} own={m0.vars} inherited={(wFolder&&wFolder.vars)||{}} from={wFolder?'התיקייה':''}
+            {tplFields.length>0&&<FieldsForm compact fields={tplFields} own={m0.vars} inherited={(wFolder&&wFolder.vars)||{}} from={wFolder?'התיקייה':''} dateDefault={m0.fDate||''}
               onCommit={v=>onSave({meta:{...(work.meta||{}),vars:v}}).catch(()=>{})}/>}
             <button className="btn btn-primary" style={{width:'100%'}} onClick={doExport}>הורדת קובץ Word</button>
             {!file&&!m0.fLen&&<p className="tip">כדי שהאורך יתמלא לבד, צריך לפתוח את ההקלטה פעם אחת במסך הזה.</p>}

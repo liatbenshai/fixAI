@@ -211,3 +211,14 @@ select.mv{font-size:12px;padding:3px 4px;max-width:120px}
 .fieldsform.compact .ff-auto{grid-column:1}
 .tplfields{font-size:12px;color:var(--muted,#667);margin-top:3px}
 #editor p.tagline{color:var(--muted);font-style:italic}
+.install-btn{margin-inline-end:8px;font-size:13px;padding:4px 10px;color:inherit;border-color:currentColor}
+
+/* קו הכתיבה */
+.ws-pagewrap{position:relative;min-height:0;display:flex}
+.ws-pagewrap>.ws-page{flex:1}
+.ws-page.has-line #editor{padding-bottom:70vh}
+.focusline{position:absolute;right:0;left:14px;height:0;border-top:1px dashed rgba(31,95,168,.28);pointer-events:none;z-index:2}
+.focusline.drag{border-top:2px solid var(--primary)}
+.fl-handle{position:absolute;right:2px;top:-11px;width:18px;height:22px;line-height:22px;text-align:center;font-size:14px;color:var(--primary);
+  background:var(--panel);border:1px solid var(--line);border-radius:5px;cursor:ns-resize;pointer-events:auto;user-select:none}
+.fieldsform .ff-main .ff-auto b{font-weight:600;color:var(--ink)}
