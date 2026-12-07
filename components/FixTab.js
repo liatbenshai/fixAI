@@ -7,7 +7,7 @@ import {buildDocx} from '../lib/docx.js';
 import {buildDocxFromTemplate} from '../lib/template.js';
 import {readTextFile,triggerDL,OPTIONS} from '../lib/files.js';
 import {linesToHtml,withCodes} from '../lib/doc.js';
-import {autoCorrectAtCaret,isTrigger,DEFAULT_AUTOCORRECT} from '../lib/autocorrect.js';
+import {autoCorrectAtCaret,isTrigger,useAutocorrect} from '../lib/autocorrect.js';
 
 // דובר בלי שם: מספור נפרד לכל מין, לפי סדר ההופעה
 function autoLabels(rows){
@@ -33,6 +33,7 @@ export default function FixTab({rules,settings,refreshRules,work=null,onSaveWork
   const on=id=>opts[id]!==false;
 
   const labeled=autoLabels(rows);
+  const ac=useAutocorrect();
 
   /* ---------- עבודה פתוחה: טעינה ושמירה אוטומטית ---------- */
   const saveT=useRef(null);
@@ -360,7 +361,7 @@ export default function FixTab({rules,settings,refreshRules,work=null,onSaveWork
                 :<button className="btn btn-primary btn-sm" onClick={()=>unwrapCurrent(nav.info.r.right)}>להחליף ב"{nav.info.r.right}"</button>}
             </div>}
           </div>}
-          <div id="preview" ref={pv} onKeyDown={e=>{if(isTrigger(e)&&settings.autocorrectOn!==false)autoCorrectAtCaret(settings.autocorrect||DEFAULT_AUTOCORRECT);}} contentEditable suppressContentEditableWarning spellCheck={false} style={{display:shown?'block':'none'}}/>
+          <div id="preview" ref={pv} onKeyDown={e=>{if(isTrigger(e)&&settings.autocorrectOn!==false)autoCorrectAtCaret(ac.map);}} contentEditable suppressContentEditableWarning spellCheck={false} style={{display:shown?'block':'none'}}/>
           {shown&&<div className="toolbar" style={{display:'flex'}}>
             <button className="btn btn-primary" onClick={copyOut}>העתקה</button>
             <button className="btn btn-ghost" onClick={downloadTxt}>הורדה כ־TXT</button>

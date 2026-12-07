@@ -4,7 +4,7 @@ import {readParas,learnEdits,fmtTime,withCodes} from '../lib/doc.js';
 import {confidence,ctxLabel} from '../lib/learn.js';
 import {CODES,colorOf} from '../lib/speakers.js';
 import {canPick,pickAudio,reopenHandle,loadHandle,saveHandle,mb} from '../lib/audio.js';
-import {autoCorrectAtCaret,isTrigger,DEFAULT_AUTOCORRECT} from '../lib/autocorrect.js';
+import {autoCorrectAtCaret,isTrigger,useAutocorrect,upsertAutocorrect,wordAtCaret} from '../lib/autocorrect.js';
 import {onPedal,onPedalStatus,autoConnectPedal,connectPedal,pedalSupported,DEFAULT_PLAYER} from '../lib/pedal.js';
 
 const MARK_SEL='mark.lrn-a,mark.lrn-f,mark.kw';
@@ -256,7 +256,8 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
   }
   function onKeyDown(e){
     lastType.current=Date.now();
-    if(isTrigger(e)&&settings.autocorrectOn!==false)autoCorrectAtCaret(settings.autocorrect||DEFAULT_AUTOCORRECT);
+    if(e.key==='F8'){e.preventDefault();startAcAdd();return;}
+    if(isTrigger(e)&&settings.autocorrectOn!==false)autoCorrectAtCaret(ac.map);
     const sel=getSelection();if(!sel.rangeCount)return;
     const r=sel.getRangeAt(0);
     const p=paraOf(r.startContainer,ed.current);
@@ -308,6 +309,29 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
   function onInput(){lastType.current=Date.now();
     if(!ed.current.querySelector('p')&&ed.current.textContent){const p=document.createElement('p');while(ed.current.firstChild)p.appendChild(ed.current.firstChild);ed.current.appendChild(p);}
     dirty();}
+
+  /* ---------- החלפה אוטומטית: הוספה בלי לצאת מהמסך ---------- */
+  const ac=useAutocorrect();
+  const [acF,setAcF]=useState('');const [acT,setAcT]=useState('');const [acMsg,setAcMsg]=useState('');
+  const acRange=useRef(null),acToRef=useRef(null);
+  // F8: הקיצור נלקח מהמילה שלפני הסמן או מהטקסט המסומן, והסמן עובר לשדה "מוחלף ב-"
+  function startAcAdd(){
+    const sel=getSelection();
+    acRange.current=sel.rangeCount?sel.getRangeAt(0).cloneRange():null;
+    setAcF(wordAtCaret());setAcT('');setAcMsg('');
+    setTimeout(()=>acToRef.current&&acToRef.current.focus(),0);
+  }
+  function backToText(){
+    ed.current.focus();
+    if(acRange.current){const s=getSelection();s.removeAllRanges();s.addRange(acRange.current);}
+  }
+  async function addAc(){
+    const f=acF.trim(),t=acT.trim();if(!f||!t)return;
+    try{
+      await upsertAutocorrect([{src:f,dst:t}]);
+      setAcMsg(`נוסף: ${f} ← ${t}`);setAcF('');setAcT('');backToText();
+    }catch(e){setAcMsg(e.message);}
+  }
 
   /* ---------- דוברים ---------- */
   function renameSpeaker(i,name){
@@ -447,6 +471,19 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
                 <button className="btn btn-ok btn-sm" onClick={()=>resolveMark()}>✓ תקין</button>
               </div>
             </div>}
+          </div>
+
+          <div className="side-card">
+            <h3>החלפה אוטומטית <small className="cnt">({ac.list?ac.list.length.toLocaleString('he-IL'):'...'})</small></h3>
+            <input className="search" style={{width:'100%',marginBottom:6}} placeholder="מקלידים, למשל ע'ד" value={acF} onChange={e=>setAcF(e.target.value)}
+              onKeyDown={e=>{if(e.key==='Enter'){e.preventDefault();acToRef.current.focus();}if(e.key==='Escape')backToText();}}/>
+            <input ref={acToRef} className="search" style={{width:'100%'}} placeholder="מוחלף ב-, למשל עורך דין" value={acT} onChange={e=>setAcT(e.target.value)}
+              onKeyDown={e=>{if(e.key==='Enter'){e.preventDefault();addAc();}if(e.key==='Escape')backToText();}}/>
+            <div className="row" style={{marginTop:6}}><button className="btn btn-primary btn-sm" onClick={addAc}>הוספה</button>
+              {acF&&acT&&ac.map.has(acF.trim())&&<span className="ex">קיים: {ac.map.get(acF.trim())}. יעודכן.</span>}</div>
+            {acMsg&&<p className="tip" style={{color:'var(--green)'}}>{acMsg}</p>}
+            {ac.err&&<p className="err">{ac.err}</p>}
+            <p className="tip">F8 בתוך התמליל לוקח את המילה שלפני הסמן, ואחרי Enter חוזרים לאותו מקום. עובד גם עם תחיליות.</p>
           </div>
 
           <div className="side-card">

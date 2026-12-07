@@ -9,6 +9,7 @@ import MemoryTab from '../components/MemoryTab.js';
 import SettingsTab from '../components/SettingsTab.js';
 import WorksTab from '../components/WorksTab.js';
 import WorkScreen from '../components/WorkScreen.js';
+import {loadAutocorrect,upsertAutocorrect} from '../lib/autocorrect.js';
 
 const DEFAULT_SETTINGS={opts:{},hdr:'המרכז הישראלי לתמלול והקלטה',ftr:'מ.י. לתמלול והקלטה בע"מ | ח.פ. 516323953',
   kw:DEFAULT_KW,logo:null,...DEFAULT_LEARN};
@@ -88,6 +89,13 @@ export default function Home(){
     const updated_at=await updateWork(id,patch);
     setWork(w=>w&&w.id===id?{...w,updated_at}:w);
   },[]);
+
+  // רשימת ההחלפות עברה מההגדרות לטבלה משלה: מעבירים פעם אחת מה שנשמר קודם
+  useEffect(()=>{
+    if(!session||!settings.autocorrect||!settings.autocorrect.length)return;
+    loadAutocorrect().then(()=>upsertAutocorrect(settings.autocorrect.map(([src,dst])=>({src,dst}))))
+      .then(()=>setSettings({autocorrect:null})).catch(()=>{});
+  },[session,settings.autocorrect,setSettings]);
 
   if(session===undefined)return null;
   if(!session)return (<><header className="top"><h1>מתקן תמלול לומד</h1><p>המרכז הישראלי לתמלול והקלטה</p></header><Login/></>);

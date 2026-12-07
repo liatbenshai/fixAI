@@ -80,3 +80,17 @@ drop policy if exists "own works" on public.works;
 create policy "own works" on public.works for all
   using (user_id = auth.uid()) with check (user_id = auth.uid());
 create index if not exists works_user_idx on public.works(user_id, updated_at desc);
+
+-- החלפה אוטומטית בזמן הקלדה (כמו AutoCorrect בוורד). אפשר להריץ שוב בלי נזק.
+create table if not exists public.autocorrect (
+  id          uuid primary key default gen_random_uuid(),
+  user_id     uuid not null default auth.uid() references auth.users(id) on delete cascade,
+  src         text not null,   -- מה מקלידים, למשל ע'ד
+  dst         text not null,   -- במה מוחלף, למשל עורך דין
+  created_at  timestamptz not null default now(),
+  unique (user_id, src)
+);
+alter table public.autocorrect enable row level security;
+drop policy if exists "own autocorrect" on public.autocorrect;
+create policy "own autocorrect" on public.autocorrect for all
+  using (user_id = auth.uid()) with check (user_id = auth.uid());
