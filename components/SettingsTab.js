@@ -45,7 +45,7 @@ function AutoCorrectCard({settings,setSettings}){
         <button className="btn btn-primary btn-sm" onClick={add}>הוספה</button>
       </div>
       <div className="row">
-        <label className="btn btn-ghost btn-sm">{busy?'מייבאת...':'ייבוא מקובץ (TXT, Word, Excel)'}<input type="file" accept=".txt,.tsv,.csv,.docx,.xlsx" hidden disabled={busy} onChange={imp}/></label>
+        <label className="btn btn-ghost btn-sm">{busy?'מייבאת...':'ייבוא מקובץ (Word, Excel, JSON, TXT)'}<input type="file" accept=".txt,.tsv,.csv,.docx,.xlsx,.json" hidden disabled={busy} onChange={imp}/></label>
         {list.length>0&&<button className="btn btn-ghost btn-sm" onClick={exp}>גיבוי לקובץ</button>}
       </div>
       <p className="hint" style={{marginTop:6}}>בקובץ: כל שורה היא קיצור, Tab והמילה המלאה. בוורד או באקסל: טבלה, עמודה ראשונה הקיצור ושנייה המילה המלאה. ערך שכבר קיים מתעדכן.</p>
