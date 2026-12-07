@@ -83,6 +83,7 @@ function caretAtOffset(p,k){
 }
 function setSpeakerOn(p,sp){
   const old=spOf(p);if(old)old.remove();
+  p.classList.remove('tagline');
   if(sp){
     const b=document.createElement('b');
     b.className='sp';b.contentEditable='false';b.style.color=sp.color||'';b.textContent=sp.name+':';
@@ -299,7 +300,7 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
     // Ctrl+4 (או F8): הוספת ערך להחלפה האוטומטית מהמילה שלפני הסמן
     if(e.key==='F8'||(e.ctrlKey&&!e.altKey&&!e.shiftKey&&e.code==='Digit4')){e.preventDefault();startAcAdd();return;}
     // Alt+1..9: תגית לפי המספר שלה ברשימה
-    if(e.altKey&&!e.ctrlKey&&/^Digit[1-9]$/.test(e.code)){const t=allTags[+e.code.slice(5)-1];if(t){e.preventDefault();insertTag(t);dirty();}return;}
+    if(e.altKey&&!e.ctrlKey&&/^Digit[1-9]$/.test(e.code)){const t=allTags[+e.code.slice(5)-1];if(t){e.preventDefault();insertTag(t,tags.block.includes(t));recount();dirty();}return;}
     const tr=typingOf(settings);
     if(typingBeforeKey(e,tr))return;
     if(isTrigger(e)){if(settings.autocorrectOn!==false)autoCorrectAtCaret(ac.map);typingAfterWord(e,tr);}
@@ -470,7 +471,7 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
   function tagClick(t){
     const sel=getSelection();
     if(!sel.rangeCount||!ed.current.contains(sel.getRangeAt(0).startContainer)){setMsg('קודם מקמי את הסמן בתמליל.');return;}
-    insertTag(t);dirty();
+    insertTag(t,tags.block.includes(t));recount();dirty();
   }
   const [np,setNp]=useState(null);
   function nextUnpunct(){

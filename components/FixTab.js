@@ -202,7 +202,7 @@ export default function FixTab({rules,settings,refreshRules,work=null,onSaveWork
       if(b){
         const name=b.textContent.replace(/:$/,'');
         out.push({speaker:name,text:p.textContent.slice(b.textContent.length).replace(/^[\s ]+/,'')});
-      }else out.push({speaker:null,text:p.textContent});
+      }else out.push({speaker:null,text:p.textContent,tag:p.classList.contains('tagline')});
     });
     return out;
   }
