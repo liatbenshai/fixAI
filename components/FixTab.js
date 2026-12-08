@@ -16,6 +16,7 @@ import {varsFor} from '../lib/fields.js';
 import {fullNamesFor} from '../lib/names.js';
 import {followCaretWindow} from '../lib/typewriter.js';
 import {fmtTime} from '../lib/doc.js';
+import {convertText} from '../lib/numbers.js';
 import {typingBeforeKey,typingAfterWord,numbersOnLeave,typingOf} from '../lib/typing.js';
 
 // דובר בלי שם: מספור נפרד לכל מין, לפי סדר ההופעה
@@ -125,7 +126,9 @@ export default function FixTab({rules,settings,refreshRules,work=null,onSaveWork
     lab.forEach(r=>{speakerMap[r.orig]=r.label;genderMap[r.label]=r.gender;});
     const learned=rules.filter(r=>r.source!=='manual');
     const th={autoConf:settings.autoConf,autoMin:settings.autoMin,flagConf:settings.flagConf};
-    const res=runPipeline(raw,{
+    const tr=typingOf(settings);
+    const raw2=tr.numberWords||tr.dates?convertText(raw,{threshold:tr.numberWords?11:Infinity,dates:!!tr.dates}):raw;
+    const res=runPipeline(raw2,{
       opts,params:settings.params,year:meta.fYear,kwText:settings.kw,speakerMap,genderMap,
       alwaysRules:rules.filter(r=>r.source==='manual'&&r.mode!=='off').map(r=>({find:r.wrong,replace:r.right,word:r.word})),
       learnFn:on('optLearn')?makeLearnFn(learned,th):null
