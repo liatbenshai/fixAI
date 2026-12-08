@@ -681,6 +681,7 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
     }
     relabel({[old]:name},speakers.map((s,k)=>k===i?{...s,name}:s));
   }
+  const [swA,setSwA]=useState('');const [swB,setSwB]=useState('');
   function swapSpeaker(i,j){
     const a=speakers[i],b=speakers[j];
     relabel({[a.name]:b.name,[b.name]:a.name},speakers,`החלפה בין ${a.name} ל${b.name}`);
@@ -949,6 +950,13 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
                   <input type="text" key={'full'+s.name+(s.full||'')} defaultValue={s.full||''} placeholder={'שם מלא ותפקיד, למשל עו"ד יוסי כהן, יו"ר'}
                     onBlur={e=>setFull(i,e.target.value)} onKeyDown={e=>{if(e.key==='Enter'){e.preventDefault();e.target.blur();}}}/></td></tr>]))}
             </tbody></table>
+            {speakers.length>=2&&<div className="sp-swap">
+              <span>⇄ החלפה בין</span>
+              <select value={swA} onChange={e=>setSwA(e.target.value)}><option value="">דובר</option>{speakers.map((o,j)=><option key={j} value={j}>{o.name}</option>)}</select>
+              <span>ל-</span>
+              <select value={swB} onChange={e=>setSwB(e.target.value)}><option value="">דובר</option>{speakers.map((o,j)=><option key={j} value={j}>{o.name}</option>)}</select>
+              <button className="btn btn-primary btn-sm" disabled={swA===''||swB===''||swA===swB} onClick={()=>{swapSpeaker(+swA,+swB);setSwA('');setSwB('');}}>החלפה</button>
+            </div>}
             {canUndoSp&&<div className="sp-undo"><button className="btn btn-primary btn-sm" onClick={undoSp}>↶ ביטול: {canUndoSp}</button></div>}
             <button className="btn btn-ghost btn-sm" onClick={addSpeaker}>+ דובר</button>{' '}
             <button className="btn btn-ghost btn-sm" onClick={()=>checkGender(speakers)} title="מסמן מקומות כמו &quot;אני יודע&quot; אצל דוברת">בדיקת זכר/נקבה</button>
