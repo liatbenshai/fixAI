@@ -17,6 +17,10 @@ function NewWork({rules,settings,setSettings,folderId,onCreated,onCancel}){
   const fo=folders.find(f=>f.id===folder)||null;
   const [nwTpls,setNwTpls]=useState([]);
   useEffect(()=>{listTemplates().then(setNwTpls).catch(()=>{});},[]);
+  // השדות של דף הייצוא שממלאים לכל ישיבה (חסרים, מספר ישיבה...). מה שקבוע ללקוח נשאר בתיקייה
+  const tplId=(fo&&fo.template)||settings.defaultTemplate||null;
+  const nwFields=useTemplateFields(settings,tplId).filter(f=>!f.main);
+  const [wVars,setWVars]=useState({});
   const [raw,setRaw]=useState('');
   const [name,setName]=useState('');
   const [recDate,setRecDate]=useState('');
@@ -86,7 +90,7 @@ function NewWork({rules,settings,setSettings,folderId,onCreated,onCancel}){
         fLen:audio&&audio.duration?fmtTime(audio.duration,true):'',
         audioName:audio?audio.file.name:'',audioSize:audio?audio.file.size:0,duration:audio?audio.duration:null,
         client:names,mapping:rows.map(({orig,name,gender,count})=>({orig,name,gender,count})),
-        report:res.report,foreign:res.foreign};
+        report:res.report,foreign:res.foreign,vars:Object.keys(wVars).length?wVars:undefined};
       const w=await createWork({name:name.trim()||'עבודה ללא שם',raw,baseline:res.baseline,html:res.html,speakers:res.speakers,meta});
       if(audio&&audio.handle)await saveHandle(w.id,audio.handle);
       // הדוברים של הלקוח נשמרים בתיקייה לקבצים הבאים
@@ -141,6 +145,9 @@ function NewWork({rules,settings,setSettings,folderId,onCreated,onCancel}){
               :<div><label>מספר הזמנה</label><input type="text" value={order} onChange={e=>setOrder(e.target.value)}/></div>}
             <div><label>תאריך ההקלטה (גם שנה לתאריכים שנאמרו בלי שנה)</label><input type="date" value={recDate} onChange={e=>setRecDate(e.target.value)}/></div>
           </div>
+          {nwFields.length>0&&<div style={{marginTop:10}}>
+            <p className="hint" style={{margin:'0 0 4px'}}>פרטים לדף הייצוא של העבודה הזו{fo?' (ריק = מה שמוגדר בתיקייה)':''}. אפשר לשנות גם אחר כך במסך העבודה. הנוכחים נלקחים מרשימת הדוברים.</p>
+            <FieldsForm fields={nwFields} own={wVars} inherited={(fo&&fo.vars)||{}} from={fo?'התיקייה':''} onCommit={setWVars}/></div>}
         </div>
         <div className="card">
           <h2><span className="step">4</span> שיוך הדוברים</h2>
