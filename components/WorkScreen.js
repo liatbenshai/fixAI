@@ -300,7 +300,9 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
         p.classList.add('now');
         if(Pref.current.autoScroll&&Date.now()-lastType.current>4000){
           const r=p.getBoundingClientRect(),box=ed.current.getBoundingClientRect();
-          if(focusPct())toLine(r.top,true);
+          // אם הסמן בתוך הפסקה שמושמעת, השורה של הסמן היא שעומדת על הקו (ולא ראש הפסקה)
+          const sel=getSelection();const inP=sel.rangeCount&&p.contains(sel.anchorNode);
+          if(focusPct()){const y=inP?caretY():null;toLine(y!=null?y:r.top,true);}
           else if(r.top<box.top||r.bottom>box.bottom)p.scrollIntoView({block:'center',behavior:'smooth'});
         }
       }
@@ -520,8 +522,17 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
     const sel=getSelection();if(!sel.rangeCount||!ed.current.contains(sel.anchorNode))return null;
     const r=sel.getRangeAt(0).cloneRange();r.collapse(true);
     let rc=[...r.getClientRects()].pop();
-    if(!rc||!rc.height){const p=paraOf(r.startContainer,ed.current);if(!p)return null;rc=p.getBoundingClientRect();return rc.top;}
-    return rc.top;
+    if(rc&&rc.height)return rc.top;
+    // סמן אחרי רווח בסוף שורה לא תמיד מחזיר מיקום: מודדים את התו שלפניו או שאחריו
+    const n=r.startContainer,o=r.startOffset;
+    if(n.nodeType===3){
+      const q=document.createRange();
+      if(o>0){q.setStart(n,o-1);q.setEnd(n,o);rc=[...q.getClientRects()].pop();if(rc&&rc.height)return rc.top;}
+      if(o<n.length){q.setStart(n,o);q.setEnd(n,o+1);rc=q.getClientRects()[0];if(rc&&rc.height)return rc.top;}
+    }
+    // פסקה ריקה או אלמנט: לפי האלמנט שלפני הסמן
+    if(n.nodeType===1){const c=n.childNodes[Math.max(0,o-1)];if(c&&c.getBoundingClientRect){rc=c.getBoundingClientRect();if(rc.height)return rc.top;}}
+    const p=paraOf(r.startContainer,ed.current);return p?p.getBoundingClientRect().top:null;
   }
   const followCaret=()=>{if(!focusPct())return;requestAnimationFrame(()=>{const y=caretY();if(y!=null)toLine(y,false);});};
   const [lineDrag,setLineDrag]=useState(null);
@@ -858,7 +869,7 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
         <div className="ws-pagewrap">
           <div className={'ws-page'+(focusPct()?' has-line':'')} ref={pageRef}>
             <div ref={ed} id="editor" contentEditable suppressContentEditableWarning spellCheck={false}
-              onKeyDown={onKeyDown} onKeyUp={e=>{if(e.key==='Enter'||e.key==='Tab'||e.key==='Backspace')followCaret();}}
+              onKeyDown={onKeyDown} onKeyUp={e=>{if(/^(Enter|Tab|Backspace|Arrow(Up|Down)|Page(Up|Down))$/.test(e.key)||(e.ctrlKey&&/^(Home|End)$/.test(e.key)))followCaret();}}
               onInput={onInput} onMouseDown={onMouseDown} onClick={onClick}/>
           </div>
           {(focusPct()>0||lineDrag!=null)&&<div className={'focusline'+(lineDrag!=null?' drag':'')} style={{top:(lineDrag??focusPct())+'%'}}>

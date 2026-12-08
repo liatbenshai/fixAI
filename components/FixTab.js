@@ -14,6 +14,7 @@ import {exportWord} from '../lib/export.js';
 import FieldsForm,{useTemplateFields} from './FieldsForm.js';
 import {varsFor} from '../lib/fields.js';
 import {fullNamesFor} from '../lib/names.js';
+import {followCaretWindow} from '../lib/typewriter.js';
 import {fmtTime} from '../lib/doc.js';
 import {typingBeforeKey,typingAfterWord,typingOf} from '../lib/typing.js';
 
@@ -53,6 +54,7 @@ export default function FixTab({rules,settings,refreshRules,work=null,onSaveWork
   const [tplOwn,setTplOwn]=useState(()=>(work&&work.meta&&work.meta.template)||'');
   const tplId=tplOwn||templateIdFor(settings,work?{...work,meta:{...(work.meta||{}),template:undefined}}:null);
   const workR=useRef(work);workR.current=work;
+  const fLine=(settings.player&&settings.player.focusLine!=null)?+settings.player.focusLine||0:40;
   const tplFields=useTemplateFields(settings,tplId);
   const [looseVars,setLooseVars]=useState({});   // בלי עבודה פתוחה
   const fFolder=work?folderOf(settings,work):null;
@@ -381,7 +383,8 @@ export default function FixTab({rules,settings,refreshRules,work=null,onSaveWork
                 :<button className="btn btn-primary btn-sm" onClick={()=>unwrapCurrent(nav.info.r.right)}>להחליף ב"{nav.info.r.right}"</button>}
             </div>}
           </div>}
-          <div id="preview" ref={pv} onKeyDown={e=>{const tr=typingOf(settings);if(typingBeforeKey(e,tr))return;if(isTrigger(e)){if(settings.autocorrectOn!==false)autoCorrectAtCaret(ac.map);typingAfterWord(e,tr);}}} contentEditable suppressContentEditableWarning spellCheck={false} style={{display:shown?'block':'none'}}/>
+          <div id="preview" ref={pv} onInput={()=>followCaretWindow(pv.current,fLine)}
+            onKeyUp={e=>{if(/^(Enter|Backspace|Arrow(Up|Down)|Page(Up|Down))$/.test(e.key))followCaretWindow(pv.current,fLine);}} onKeyDown={e=>{const tr=typingOf(settings);if(typingBeforeKey(e,tr))return;if(isTrigger(e)){if(settings.autocorrectOn!==false)autoCorrectAtCaret(ac.map);typingAfterWord(e,tr);}}} contentEditable suppressContentEditableWarning spellCheck={false} style={{display:shown?'block':'none'}}/>
           {shown&&<div className="toolbar" style={{display:'flex'}}>
             <button className="btn btn-primary" onClick={copyOut}>העתקה</button>
             <button className="btn btn-ghost" onClick={downloadTxt}>הורדה כ־TXT</button>
