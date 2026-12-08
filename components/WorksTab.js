@@ -15,6 +15,8 @@ function NewWork({rules,settings,setSettings,folderId,onCreated,onCancel}){
   const folders=foldersOf(settings);
   const [folder,setFolder]=useState(folderId||'');
   const fo=folders.find(f=>f.id===folder)||null;
+  const [nwTpls,setNwTpls]=useState([]);
+  useEffect(()=>{listTemplates().then(setNwTpls).catch(()=>{});},[]);
   const [raw,setRaw]=useState('');
   const [name,setName]=useState('');
   const [recDate,setRecDate]=useState('');
@@ -132,7 +134,8 @@ function NewWork({rules,settings,setSettings,folderId,onCreated,onCancel}){
           <div className="fields">
             <div><label>תיקייה</label><select value={folder} onChange={e=>{if(e.target.value==='__new')newFolder();else chooseFolder(e.target.value);}}>
               <option value="">בלי תיקייה</option>{folders.map(f=><option key={f.id} value={f.id}>{f.name}{f.order?' · '+f.order:''}</option>)}
-              <option value="__new">+ תיקייה חדשה...</option></select></div>
+              <option value="__new">+ תיקייה חדשה...</option></select>
+              {fo&&<small className="hint" style={{display:'block',margin:'4px 0 0'}}>{folderSummary(fo,nwTpls,settings)}</small>}</div>
             <div><label>שם העבודה</label><input type="text" value={name} onChange={e=>setName(e.target.value)}/></div>
             {fo?<div><label>מספר הזמנה (מהתיקייה)</label><input type="text" value={fo.order||''} disabled/></div>
               :<div><label>מספר הזמנה</label><input type="text" value={order} onChange={e=>setOrder(e.target.value)}/></div>}
@@ -171,6 +174,14 @@ function NewWork({rules,settings,setSettings,folderId,onCreated,onCancel}){
   );
 }
 
+/* מה התיקייה קובעת: דף ייצוא, סוג תמלול, שדות */
+function folderSummary(f,tpls,settings){
+  if(!f)return '';
+  const t=f.template?(f.template==='plain'?'דף פשוט':((tpls.find(x=>x.id===f.template)||{}).name||'דף שנבחר')):'ברירת המחדל';
+  const n=Object.values(f.vars||{}).filter(v=>v&&String(v).trim()).length;
+  return 'דף ייצוא: '+t+' · '+(f.kind==='meeting'?'ישיבות':'שיחה רגילה')+(n?' · '+n+' שדות מולאו':'');
+}
+
 /* ---------- רשימת העבודות, לפי תיקיות ---------- */
 function FolderForm({init,onSave,onCancel,settings}){
   const [name,setName]=useState(init?init.name:'');
@@ -206,6 +217,8 @@ export default function WorksTab({rules,settings,setSettings,currentId,onOpen,on
   const [adding,setAdding]=useState(null);   // null, או {folder}
   const [editF,setEditF]=useState(null);     // 'new' או id של תיקייה
   const [closed,setClosed]=useState({});
+  const [tplList,setTplList]=useState([]);
+  useEffect(()=>{listTemplates().then(setTplList).catch(()=>{});},[editF]);
   const folders=foldersOf(settings);
   const load=()=>listWorks().then(setWorks).catch(e=>{setWorks([]);setErr(e.message);});
   useEffect(()=>{load();},[]);
@@ -281,6 +294,7 @@ export default function WorksTab({rules,settings,setSettings,currentId,onOpen,on
                 <div className="folder-head">
                   <button className="lnk" onClick={()=>setClosed(c=>({...c,[key]:!c[key]}))}>{isClosed?'◂':'▾'} 📁 <b>{f?f.name:'בלי תיקייה'}</b></button>
                   {f&&f.order&&<span className="cnt">הזמנה {f.order}</span>}
+                  {f&&<span className="cnt">{folderSummary(f,tplList,settings)}</span>}
                   <span className="cnt">{list.length} קבצים{(t=>t?' · סה"כ '+fmtTime(t,true):'')(list.reduce((a,w)=>a+((w.meta&&w.meta.duration)||0),0))}</span>
                   {f&&<span className="fh-btns">
                     <button className="btn btn-primary btn-sm" onClick={()=>setAdding({folder:f.id})}>+ קובץ לתיקייה</button>
