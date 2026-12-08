@@ -361,11 +361,19 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
     recount();dirty();
   }
   const lastTab=useRef(0);
+  // אחרי מעבר לפסקה (חצים, לחיצה), אות ו-Tab מחליפים את הדובר של הפסקה הזו, בלי לפצל אותה, גם אם הסמן לא בתחילתה
+  const navSnap=useRef(null);
+  const snapNav=()=>setTimeout(()=>{
+    const sel=getSelection();if(!sel.rangeCount||!ed.current)return;
+    const p=paraOf(sel.getRangeAt(0).startContainer,ed.current);
+    navSnap.current=p?{p,text:p.textContent}:null;
+  },0);
   function splitCont(p,container,offset){
     const np=splitAt(p,container,offset);caretToStart(np);recount();dirty();
   }
   function onKeyDown(e){
     lastType.current=Date.now();
+    if(/^(Arrow(Up|Down)|Page(Up|Down))$/.test(e.key))snapNav();
     // Ctrl+4 (או F8): הוספת ערך להחלפה האוטומטית מהמילה שלפני הסמן
     if(e.key==='F8'||(e.ctrlKey&&!e.altKey&&!e.shiftKey&&e.code==='Digit4')){e.preventDefault();startAcAdd();return;}
     // Alt+1..9: תגית לפי המספר שלה ברשימה
@@ -383,12 +391,38 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
       const now=Date.now();
       if(now-lastTab.current<700){lastTab.current=0;splitCont(p,r.startContainer,r.startOffset);return;}
       const n=r.startContainer,o=r.startOffset;
+      // שם ואז Tab, בפסקה שיש בה רק את השם: הדובר הזה לפסקה. שם חדש נוסף לרשימת הדוברים עם אות פנויה
+      {
+        const body=textBefore(p,n,o).replace(/\u00a0/g,' ').trim();
+        if(body.length>=2&&!textAfter(p,n,o).trim()&&body.length<=30&&body.split(/\s+/).length<=4&&!/[.,?!:;()]/.test(body)&&!spRef.current.some(x=>x.code===body)){
+          lastTab.current=0;navSnap.current=null;
+          let sp=spRef.current.find(x=>x.name===body);let added=false;
+          if(!sp){
+            const list=spRef.current;
+            sp={name:body,gender:'',code:CODES.find(c=>!list.some(x=>x.code===c))||'',color:colorOf(list.length)};
+            spRef.current=[...list,sp];setSpeakers(spRef.current);added=true;
+          }
+          const b=spOf(p);[...p.childNodes].forEach(c=>{if(c!==b)c.remove();});
+          p.classList.remove('tagline','h1','h2');
+          setSpeakerOn(p,sp);p.appendChild(document.createElement('br'));caretToStart(p);recount();dirty();
+          if(added)setMsg(`נוסף דובר חדש: "${sp.name}"${sp.code?`, האות שלו ${sp.code}`:''}.`);
+          return;
+        }
+      }
       // הדובר לפי האות שלו (אפשר לשנות אותה בלוח הדוברים)
       const ch=n.nodeType===3&&o>=1?n.data[o-1]:'',prev=n.nodeType===3&&o>=2?n.data[o-2]:'';
       const sp=ch&&spRef.current.find(x=>x.code===ch);
-      if(!sp||(prev&&!/[\s\u00a0]/.test(prev))){lastTab.current=now;return;}
+      const ns0=navSnap.current;
+      const navCase=!!(sp&&ns0&&ns0.p===p&&p.textContent.length===ns0.text.length+1&&spOf(p));
+      if(!sp||(!navCase&&prev&&!/[\s\u00a0]/.test(prev))){lastTab.current=now;return;}
       lastTab.current=0;
+      const ns=navSnap.current;navSnap.current=null;
       n.deleteData(o-1,1);
+      if(navCase&&p.textContent===ns.text){
+        const k=caretOffsetIn(p)-spOf(p).textContent.length;
+        setSpeakerOn(p,sp);caretAtOffset(p,spOf(p).textContent.length+Math.max(0,k));recount();dirty();
+        setMsg('הדובר של הפסקה הוחלף ל"'+sp.name+'".');return;
+      }
       applyCode(sp,p,n,o-1);
       return;
     }
@@ -454,9 +488,14 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
     const p=paraOf(e.target,ed.current);if(!p)return;
     const box=p.getBoundingClientRect();
     // לחיצה על מספר השורה מקפיצה את ההקלטה לתחילת הפסקה
-    if(e.clientX>box.right-44){e.preventDefault();seekTo(timeAt(p));if(a()&&a().paused)play();}
+    if(e.clientX>box.right-44){e.preventDefault();seekTo(timeAt(p));if(a()&&a().paused)play();return;}
+    // לחיצה על שם הדובר (או בעמודה שלו): הסמן עובר לתחילת הפסקה, כדי להקליד אות ו-Tab
+    if(e.target.closest&&e.target.closest('b.sp')||(spOf(p)&&e.clientX>box.right-150)){
+      e.preventDefault();ed.current.focus({preventScroll:true});caretToStart(p);navSnap.current={p,text:p.textContent};return;
+    }
   }
   function onClick(e){
+    {const sel=getSelection();const p=sel.rangeCount&&sel.isCollapsed?paraOf(sel.getRangeAt(0).startContainer,ed.current):null;navSnap.current=p?{p,text:p.textContent}:null;}
     if(e.target.classList&&e.target.classList.contains('tm')){seekTo(Math.max(0,(+e.target.dataset.s||0)-1));return;}
     // Ctrl/Alt ולחיצה תמיד מקפיצים. לחיצה רגילה, לפי ההגדרה: גם כשההקלטה עצורה, או תמיד
     const cs=P.clickSeek||'ctrl';
