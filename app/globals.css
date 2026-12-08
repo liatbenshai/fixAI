@@ -256,3 +256,5 @@ span.tm:hover{background:#ffe48a}
 .side-resize:hover,.side-resize:active{background:rgba(31,95,168,.25)}
 .update-banner{background:#fff3c4;border-bottom:1px solid #e6c65a;padding:6px 24px;display:flex;gap:10px;align-items:center;justify-content:center;font-size:14px}
 #preview{padding-bottom:45vh}
+/* קובץ ארוך: הדפדפן לא מצייר פסקאות שמחוץ למסך, וההקלדה נשארת מהירה */
+#editor p,#preview p{content-visibility:auto;contain-intrinsic-size:auto 64px}

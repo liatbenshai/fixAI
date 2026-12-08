@@ -196,11 +196,13 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
     const sel=getSelection();
     if(ed.current&&sel.rangeCount&&ed.current.contains(sel.anchorNode)){
       const p=paraOf(sel.anchorNode,ed.current);
-      if(p){pos.p=[...ed.current.querySelectorAll('p')].indexOf(p);pos.o=caretOffsetIn(p);}
+      // מספר הפסקה מחושב רק כששומרים (בקובץ ארוך זה סורק את כל המסמך)
+      if(p){pos.el=p;pos.o=caretOffsetIn(p);}
     }
     here.current=pos;
   }
-  function currentPos(){track();return {...here.current,at:Date.now()};}
+  const posOut=h=>{const {el,...o}=h||{};if(el&&ed.current){const i=[...ed.current.querySelectorAll('p')].indexOf(el);if(i>=0)o.p=i;}return o;};
+  function currentPos(){track();return {...posOut(here.current),at:Date.now()};}
   function lastPosOf(){
     let loc=null;try{loc=JSON.parse(localStorage.getItem(lpKey));}catch(e){}
     const cloud=work.meta&&work.meta.lastPos;
@@ -217,7 +219,7 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
     const onSel=()=>{if(ed.current&&getSelection().rangeCount&&ed.current.contains(getSelection().anchorNode))track();};
     document.addEventListener('selectionchange',onSel);
     // שמירה במחשב הזה כל כמה שניות, למקרה שהחלון נסגר פתאום
-    const iv=setInterval(()=>{if(here.current)try{localStorage.setItem(lpKey,JSON.stringify({...here.current,at:Date.now()}));}catch(e){}},5000);
+    const iv=setInterval(()=>{if(here.current)try{localStorage.setItem(lpKey,JSON.stringify({...posOut(here.current),at:Date.now()}));}catch(e){}},5000);
     return()=>{document.removeEventListener('selectionchange',onSel);clearInterval(iv);};
     // eslint-disable-next-line
   },[work.id]);
@@ -409,7 +411,8 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
       // שם ואז Tab, בפסקה שיש בה רק את השם: הדובר הזה לפסקה. שם חדש נוסף לרשימת הדוברים עם אות פנויה
       {
         const body=textBefore(p,n,o).replace(/\u00a0/g,' ').trim();
-        if(body.length>=2&&!textAfter(p,n,o).trim()&&body.length<=30&&body.split(/\s+/).length<=4&&!/[.,?!:;()]/.test(body)&&!spRef.current.some(x=>x.code===body)){
+        if(body.length>=2&&!textAfter(p,n,o).trim()&&body.length<=30&&body.split(/\s+/).length<=4&&!/[.,?!:;()]/.test(body)&&!spRef.current.some(x=>x.code===body)&&!spRef.current.some(x=>x.code&&x.code===body.split(/\s+/).pop())
+          &&!(navSnap.current&&navSnap.current.p===p&&p.textContent.length===navSnap.current.text.length+1&&spRef.current.some(x=>x.code===body.slice(-1)))){
           lastTab.current=0;navSnap.current=null;
           let sp=spRef.current.find(x=>x.name===body);let added=false;
           if(!sp){
@@ -434,8 +437,8 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
       const ns=navSnap.current;navSnap.current=null;
       n.deleteData(o-1,1);
       if(navCase&&p.textContent===ns.text){
-        const k=caretOffsetIn(p)-spOf(p).textContent.length;
-        setSpeakerOn(p,sp);caretAtOffset(p,spOf(p).textContent.length+Math.max(0,k));recount();dirty();
+        // אחרי החלפת הדובר הסמן עומד בתחילת הטקסט של הפסקה, ליד השם (כך ליאת עובדת)
+        setSpeakerOn(p,sp);caretToStart(p);recount();dirty();
         setMsg('הדובר של הפסקה הוחלף ל"'+sp.name+'".');return;
       }
       applyCode(sp,p,n,o-1);
@@ -614,7 +617,14 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
   }
   function delMark(m){m.el.remove();listMarks();dirty();}
 
-  function onInput(){lastType.current=Date.now();if(insertTimeMark())dirty();else if(ed.current.querySelectorAll('span.tm').length!==tmCount.current)listMarks();followCaret();
+  // עצירה בהקלדה: מספר במילים שנשאר בסוף ("שלושים") מומר אחרי שתי שניות וחצי. אם ממשיכים "ושתיים", זה מתחבר ל-32
+  const idleNum=useRef(null);
+  function armIdleNum(){
+    clearTimeout(idleNum.current);
+    idleNum.current=setTimeout(()=>{const s=getSelection();if(ed.current&&s.rangeCount&&s.isCollapsed&&ed.current.contains(s.anchorNode))numbersOnLeave({type:'idle'},typingOf(settings));},2500);
+  }
+  useEffect(()=>()=>clearTimeout(idleNum.current),[]);
+  function onInput(){lastType.current=Date.now();armIdleNum();if(insertTimeMark())dirty();else if(ed.current.querySelectorAll('span.tm').length!==tmCount.current)listMarks();followCaret();
     if(!ed.current.querySelector('p')&&ed.current.textContent){const p=document.createElement('p');while(ed.current.firstChild)p.appendChild(ed.current.firstChild);ed.current.appendChild(p);}
     dirty();}
 

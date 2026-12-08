@@ -386,8 +386,8 @@ export default function FixTab({rules,settings,refreshRules,work=null,onSaveWork
                 :<button className="btn btn-primary btn-sm" onClick={()=>unwrapCurrent(nav.info.r.right)}>להחליף ב"{nav.info.r.right}"</button>}
             </div>}
           </div>}
-          <div id="preview" ref={pv} onInput={()=>followCaretWindow(pv.current,fLine)}
-            onKeyUp={e=>{if(/^(Enter|Backspace|Arrow(Up|Down)|Page(Up|Down))$/.test(e.key))followCaretWindow(pv.current,fLine);}} onMouseDown={e=>numbersOnLeave(e,typingOf(settings))} onKeyDown={e=>{const tr=typingOf(settings);if(!e.ctrlKey&&!e.altKey&&!e.metaKey&&!e.shiftKey)numbersOnLeave(e,tr);if(typingBeforeKey(e,tr))return;if(isTrigger(e)){if(settings.autocorrectOn!==false)autoCorrectAtCaret(ac.map);typingAfterWord(e,tr);}}} contentEditable suppressContentEditableWarning spellCheck={false} style={{display:shown?'block':'none'}}/>
+          <div id="preview" ref={pv}
+            onKeyUp={e=>{if(/^(Enter|Backspace|Arrow(Up|Down)|Page(Up|Down))$/.test(e.key))followCaretWindow(pv.current,fLine);}} onMouseDown={e=>numbersOnLeave(e,typingOf(settings))} onInput={()=>{followCaretWindow(pv.current,fLine);clearTimeout(window.__idleNum);window.__idleNum=setTimeout(()=>{const s=getSelection();if(pv.current&&s.rangeCount&&s.isCollapsed&&pv.current.contains(s.anchorNode))numbersOnLeave({type:'idle'},typingOf(settings));},2500);}} onKeyDown={e=>{const tr=typingOf(settings);if(!e.ctrlKey&&!e.altKey&&!e.metaKey&&!e.shiftKey)numbersOnLeave(e,tr);if(typingBeforeKey(e,tr))return;if(isTrigger(e)){if(settings.autocorrectOn!==false)autoCorrectAtCaret(ac.map);typingAfterWord(e,tr);}}} contentEditable suppressContentEditableWarning spellCheck={false} style={{display:shown?'block':'none'}}/>
           {shown&&<div className="toolbar" style={{display:'flex'}}>
             <button className="btn btn-primary" onClick={copyOut}>העתקה</button>
             <button className="btn btn-ghost" onClick={downloadTxt}>הורדה כ־TXT</button>
