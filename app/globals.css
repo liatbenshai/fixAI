@@ -253,3 +253,4 @@ span.tm:hover{background:#ffe48a}
 .side-resize{position:absolute;top:0;bottom:0;width:8px;cursor:ew-resize;z-index:5}
 @media(max-width:900px){.ws-body{grid-template-columns:1fr}.side-resize{display:none}}
 .side-resize:hover,.side-resize:active{background:rgba(31,95,168,.25)}
+.update-banner{background:#fff3c4;border-bottom:1px solid #e6c65a;padding:6px 24px;display:flex;gap:10px;align-items:center;justify-content:center;font-size:14px}

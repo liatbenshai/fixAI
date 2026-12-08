@@ -229,7 +229,7 @@ export default function FixTab({rules,settings,refreshRules,work=null,onSaveWork
         summary:{...s,changed:L.stats.changed,incremental}});
       run.current.learnedFrom=finalContent;
       if(work&&onSaveWork){clearTimeout(saveT.current);saveT.current=null;
-        await onSaveWork({learned_from:finalContent,status:'done',html:pv.current.innerHTML.replace(/ cur"/g,'"').replace(/ class="cur"/g,'')});}
+        await onSaveWork({learned_from:finalContent,status:'done',meta:{...((workR.current&&workR.current.meta)||{}),lastLearn:{at:new Date().toISOString(),msg:`נשמר בזיכרון: ${s.added} טעויות חדשות נלמדו, ${s.confirmed} תיקונים חיזקו טעויות מוכרות.`}},html:pv.current.innerHTML.replace(/ cur"/g,'"').replace(/ class="cur"/g,'')});}
       await refreshRules();
       setMsg(`נשמר בזיכרון: ${s.added} טעויות חדשות נלמדו, ${s.confirmed} תיקונים חיזקו טעויות מוכרות.`);
     }catch(e){setMsg('הלמידה לא נשמרה: '+e.message);}

@@ -769,8 +769,9 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
       const res=await learnEdits({rules,settings,baseline:work.baseline,learnedFrom:work.learned_from,
         paras:readParas(ed.current),name:work.name,raw:work.raw});
       clearTimeout(saveT.current);saveT.current=null;
-      await onSave({html:cleanHtml(ed.current.innerHTML),speakers,learned_from:res.learnedFrom,...(fromExport?{}:{status:'done'})});
-      if(fromExport){if(!res.none)await refreshRules();setMsg(m=>m+(res.none?'':' '+res.msg));setBusy(false);return;}
+      const lastLearn={at:new Date().toISOString(),msg:res.msg};
+      await onSave({html:cleanHtml(ed.current.innerHTML),speakers,learned_from:res.learnedFrom,meta:{...(workR.current.meta||{}),lastLearn},...(fromExport?{}:{status:'done'})});
+      if(fromExport){if(!res.none)await refreshRules();setMsg(m=>m+' '+res.msg);setBusy(false);return;}
       setSaved('נשמר בענן '+new Date().toLocaleTimeString('he-IL',{hour:'2-digit',minute:'2-digit'}));
       if(!res.none)await refreshRules();
       setMsg(res.msg);
@@ -936,6 +937,7 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
 
           <div className="side-card">
             <button className="btn btn-run" onClick={()=>finish(false)} disabled={busy}>{busy?'לומדת...':'סיום ולמידה'}</button>
+            {m0.lastLearn&&<p className="tip" style={{marginTop:4}}>למידה אחרונה: {new Date(m0.lastLearn.at).toLocaleString('he-IL',{day:'numeric',month:'numeric',hour:'2-digit',minute:'2-digit'})}. {m0.lastLearn.msg}</p>}
             {msg&&<div className="learnmsg">{msg}</div>}
             <div className="row"><button className="btn btn-ghost btn-sm" onClick={()=>{flush();goReview();}}>לסקירה ולייצוא ←</button></div>
             <p className="tip">שמירה אוטומטית תוך שתי שניות. לחיצה על מספר שורה, או Ctrl ולחיצה על מילה, מקפיצה את ההקלטה לשם.</p>
