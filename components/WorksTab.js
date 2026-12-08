@@ -180,7 +180,8 @@ function FolderForm({init,onSave,onCancel,settings}){
   useEffect(()=>{listTemplates().then(setTpls).catch(()=>{});},[]);
   const [vars,setVars]=useState(init&&init.vars||{});
   const fields=useTemplateFields(settings,tpl||settings.defaultTemplate||null);
-  const save=()=>onSave({name:name.trim(),order:order.trim(),template:tpl||undefined,vars});
+  const [kind,setKind]=useState(init&&init.kind||'');
+  const save=()=>onSave({name:name.trim(),order:order.trim(),template:tpl||undefined,vars,kind:kind||undefined});
   return (
     <div className="row folder-form">
       <input className="search" style={{flex:2,minWidth:160}} placeholder="שם התיקייה, למשל שם הלקוח" value={name} autoFocus onChange={e=>setName(e.target.value)}/>
@@ -188,6 +189,8 @@ function FolderForm({init,onSave,onCancel,settings}){
         onKeyDown={e=>{if(e.key==='Enter'&&name.trim())save();}}/>
       {tpls.length>0&&<select className="search" style={{minWidth:130}} value={tpl} onChange={e=>setTpl(e.target.value)} title="דף הייצוא לתיקייה">
         <option value="">דף ייצוא: ברירת המחדל</option>{tpls.map(t=><option key={t.id} value={t.id}>{t.name}</option>)}</select>}
+      <select className="search" style={{minWidth:120}} value={kind} onChange={e=>setKind(e.target.value)} title="סוג התמלול לעבודות בתיקייה">
+        <option value="">שיחה רגילה</option><option value="meeting">ישיבות</option></select>
       <button className="btn btn-primary btn-sm" disabled={!name.trim()} onClick={save}>שמירה</button>
       <button className="btn btn-ghost btn-sm" onClick={onCancel}>ביטול</button>
       {fields.length>0&&<div style={{flexBasis:'100%'}}>

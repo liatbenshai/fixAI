@@ -241,3 +241,7 @@ span.tm:hover{background:#ffe48a}
 #editor p.h1{font-weight:700;font-size:1.18rem;color:var(--primary-dark,#183c5b);margin-top:14px}
 #editor p.h2{font-weight:700;border:1.5px solid var(--ink,#1c2733);border-radius:3px;padding-top:2px;padding-bottom:2px;margin-left:0}
 #editor p.h1::after,#editor p.h2::after{content:none}
+.kindrow{display:flex;align-items:center;gap:6px;margin:0 0 6px;font-size:13px;color:var(--muted)}
+.kindrow select{flex:1;padding:4px 6px;border:1px solid var(--line);border-radius:6px;font:inherit;background:var(--panel);color:var(--ink)}
+.sptable tr.fullrow td{padding-top:0}
+.sptable tr.fullrow input{width:100%;font-size:12px}

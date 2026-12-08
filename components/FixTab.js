@@ -13,6 +13,7 @@ import {listTemplates,templateIdFor} from '../lib/templates.js';
 import {exportWord} from '../lib/export.js';
 import FieldsForm,{useTemplateFields} from './FieldsForm.js';
 import {varsFor} from '../lib/fields.js';
+import {fullNamesFor} from '../lib/names.js';
 import {fmtTime} from '../lib/doc.js';
 import {typingBeforeKey,typingAfterWord,typingOf} from '../lib/typing.js';
 
@@ -246,7 +247,7 @@ export default function FixTab({rules,settings,refreshRules,work=null,onSaveWork
   }
   async function downloadDocx(){
     const warn=await exportWord({settings,paras:previewParas(),templateId:tplId,
-      info:{fName:meta.fName.trim(),fDate:meta.fDate.trim(),fLen:meta.fLen.trim(),order:orderOf(settings,work,(meta.fOrder||'').trim()).trim(),workName:work?work.name:'',vars:work?varsFor(settings,workR.current):looseVars}});
+      info:{fName:meta.fName.trim(),fDate:meta.fDate.trim(),fLen:meta.fLen.trim(),order:orderOf(settings,work,(meta.fOrder||'').trim()).trim(),workName:work?work.name:'',vars:work?varsFor(settings,workR.current):looseVars,fullNames:work?fullNamesFor(settings,workR.current,workR.current.speakers):null}});
     if(warn)setMsg(warn);
     learnNow(true);
   }

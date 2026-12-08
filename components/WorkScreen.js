@@ -11,6 +11,7 @@ import {listTemplates,templateIdFor} from '../lib/templates.js';
 import {exportWord} from '../lib/export.js';
 import FieldsForm,{useTemplateFields} from './FieldsForm.js';
 import {varsFor} from '../lib/fields.js';
+import {shortOf,kindOf,fullNamesFor} from '../lib/names.js';
 import {orderOf,folderOf,baseName} from '../lib/folders.js';
 import {onPedal,onPedalStatus,autoConnectPedal,connectPedal,pedalSupported,DEFAULT_PLAYER} from '../lib/pedal.js';
 
@@ -605,6 +606,17 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
     else if(kind==='del')removeSpeaker(i);
     else if(kind==='code')changeCode(i);
   }
+  // ישיבה: שם מלא ותפקיד לרשימת המשתתפים, ובתמליל הקיצור (עו"ד י. כהן)
+  function setFull(i,v){
+    v=v.trim();const s0=speakers[i];if((s0.full||'')===v)return;
+    const short=shortOf(v);
+    const clash=short&&speakers.some((x,k)=>k!==i&&x.name===short);
+    const list=speakers.map((x,k)=>k===i?{...x,full:v,name:short&&!clash?short:x.name}:x);
+    if(short&&!clash&&short!==s0.name)relabel({[s0.name]:short},list);else{setSpeakers(list);dirty();}
+    if(clash)setMsg(`"${short}" כבר קיים בין הדוברים, אז השם בתמליל לא שונה.`);
+  }
+  const kind=kindOf(settings,work);
+  function setKind(v){onSave({meta:{...(work.meta||{}),kind:v}}).catch(()=>{});}
   function setGender(i,g){setSpeakers(sp=>sp.map((s,j)=>j===i?{...s,gender:g}:s));dirty();}
   function addSpeaker(){
     const i=speakers.length;
@@ -678,7 +690,7 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
   // שם קובץ הקול ואורך ההקלטה: מההקלטה הפתוחה, אחרת ממה שנשמר
   const exInfo={fName:(m0.fNameEdited&&m0.fName)||baseName(file?file.name:m0.audioName)||m0.fName||work.name,
     fLen:dur?fmtTime(dur,true):(m0.fLen||(m0.duration?fmtTime(m0.duration,true):'')),fDate:m0.fDate||'',
-    order:orderOf(settings,work,m0.fOrder||''),workName:work.name,vars:varsFor(settings,work)};
+    order:orderOf(settings,work,m0.fOrder||''),workName:work.name,vars:varsFor(settings,work),fullNames:fullNamesFor(settings,work,speakers)};
   const tplFields=useTemplateFields(settings,tplOwn||tplInherited);
   const wFolder=folderOf(settings,work);
   async function doExport(){
@@ -751,8 +763,11 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
         <aside className="ws-side">
           <div className="side-card">
             <h3>דוברים</h3>
+            <div className="kindrow"><span>סוג התמלול:</span>
+              <select value={kind} onChange={e=>setKind(e.target.value)}><option value="conv">שיחה רגילה</option><option value="meeting">ישיבה</option></select></div>
+            {kind==='meeting'&&<p className="tip" style={{margin:'0 0 6px'}}>בישיבה: לכל דובר כותבים שם מלא ותפקיד. ברשימת המשתתפים יופיע המלא, ובתמליל הקיצור (עו"ד י. כהן).</p>}
             <table className="sptable"><thead><tr><th>קוד</th><th>שם</th><th></th></tr></thead><tbody>
-              {speakers.map((s,i)=>(
+              {speakers.map((s,i)=>([
                 <tr key={i}>
                   <td><button className="code" style={{color:s.color}} onClick={()=>codeClick(s)} title={'הקלדת '+s.code+' ואז Tab, או לחיצה כאן'}>{s.code}</button></td>
                   <td><input type="text" key={s.name} defaultValue={s.name} style={{color:s.color}} list="clientNames" title="שינוי השם משנה אותו בכל הפסקאות"
@@ -766,7 +781,10 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
                       {speakers.map((o,j)=>j!==i&&<option key={'m'+j} value={'merge:'+j}>איחוד לתוך {o.name}</option>)}
                       {!counts[s.name]&&<option value="del">מחיקת הדובר</option>}
                     </select></td>
-                </tr>))}
+                </tr>,
+                kind==='meeting'&&<tr key={'f'+i} className="fullrow"><td/><td colSpan={2}>
+                  <input type="text" key={'full'+s.name+(s.full||'')} defaultValue={s.full||''} placeholder={'שם מלא ותפקיד, למשל עו"ד יוסי כהן, יו"ר'}
+                    onBlur={e=>setFull(i,e.target.value)} onKeyDown={e=>{if(e.key==='Enter'){e.preventDefault();e.target.blur();}}}/></td></tr>]))}
             </tbody></table>
             <button className="btn btn-ghost btn-sm" onClick={addSpeaker}>+ דובר</button>
             <datalist id="clientNames">{((work.meta&&work.meta.client)||[]).map(c=><option key={c.name} value={c.name}/>)}</datalist>
