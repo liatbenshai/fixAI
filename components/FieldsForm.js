@@ -43,9 +43,11 @@ export default function FieldsForm({fields,own,inherited={},onCommit,compact=fal
             <div className="ff-auto">{all[name]?'יוצא: '+outValue(name,all):ph?ph:''}</div></div>;
         }
         return <div key={name} className="ff-row"><label>{name}</label>
-          <input type="text" value={loc[name]||''} placeholder={ph} onChange={e=>setLoc({...loc,[name]:e.target.value})}
+          <textarea rows={Math.max(1,String(loc[name]||'').split('\n').length)} className="ff-text" value={loc[name]||''} placeholder={ph}
+            title="Enter מוסיף שורה (למשל רשימת נוכחים, שורה לכל אחד). Ctrl+Enter שומר."
+            onChange={e=>setLoc({...loc,[name]:e.target.value})}
             onBlur={e=>{if((own||{})[name]!==e.target.value)commit(name,e.target.value.trim());}}
-            onKeyDown={e=>{if(e.key==='Enter')e.target.blur();}}/></div>;
+            onKeyDown={e=>{if(e.key==='Enter'&&(e.ctrlKey||e.metaKey))e.target.blur();}}/></div>;
       })}
     </div>
   );
