@@ -245,3 +245,5 @@ span.tm:hover{background:#ffe48a}
 .kindrow select{flex:1;padding:4px 6px;border:1px solid var(--line);border-radius:6px;font:inherit;background:var(--panel);color:var(--ink)}
 .sptable tr.fullrow td{padding-top:0}
 .sptable tr.fullrow input{width:100%;font-size:12px}
+/* הסרגל העליון נשאר גלוי בגלילה */
+.tabs{position:sticky;top:0;z-index:60}

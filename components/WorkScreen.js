@@ -699,17 +699,21 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
   async function doExport(){
     flush();
     const warn=await exportWord({settings,paras:readParas(ed.current),templateId:tplOwn||tplInherited,info:exInfo});
-    setMsg(warn||'הקובץ ירד. כדי שהמערכת תלמד מהתיקונים, לחצי גם "סיום ולמידה".');
+    setMsg(warn||'הקובץ ירד.');
+    // ייצוא = העבודה גמורה, אז המערכת לומדת מהתיקונים כבר עכשיו
+    finish(true);
   }
 
   /* ---------- סיום ולמידה ---------- */
-  async function finish(){
-    if(busy)return;setBusy(true);setMsg('');
+  // fromExport: למידה אוטומטית אחרי ייצוא (העבודה גמורה), בלי לסמן אותה כסגורה
+  async function finish(fromExport){
+    if(busy)return;setBusy(true);if(!fromExport)setMsg('');
     try{
       const res=await learnEdits({rules,settings,baseline:work.baseline,learnedFrom:work.learned_from,
         paras:readParas(ed.current),name:work.name,raw:work.raw});
       clearTimeout(saveT.current);saveT.current=null;
-      await onSave({html:cleanHtml(ed.current.innerHTML),speakers,learned_from:res.learnedFrom,status:'done'});
+      await onSave({html:cleanHtml(ed.current.innerHTML),speakers,learned_from:res.learnedFrom,...(fromExport?{}:{status:'done'})});
+      if(fromExport){if(!res.none)await refreshRules();setMsg(m=>m+(res.none?'':' '+res.msg));setBusy(false);return;}
       setSaved('נשמר בענן '+new Date().toLocaleTimeString('he-IL',{hour:'2-digit',minute:'2-digit'}));
       if(!res.none)await refreshRules();
       setMsg(res.msg);
@@ -867,7 +871,7 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
           </div>
 
           <div className="side-card">
-            <button className="btn btn-run" onClick={finish} disabled={busy}>{busy?'לומדת...':'סיום ולמידה'}</button>
+            <button className="btn btn-run" onClick={()=>finish(false)} disabled={busy}>{busy?'לומדת...':'סיום ולמידה'}</button>
             {msg&&<div className="learnmsg">{msg}</div>}
             <div className="row"><button className="btn btn-ghost btn-sm" onClick={()=>{flush();goReview();}}>לסקירה ולייצוא ←</button></div>
             <p className="tip">שמירה אוטומטית תוך שתי שניות. לחיצה על מספר שורה, או Ctrl ולחיצה על מילה, מקפיצה את ההקלטה לשם.</p>
