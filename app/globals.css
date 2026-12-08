@@ -248,3 +248,8 @@ span.tm:hover{background:#ffe48a}
 /* הסרגל העליון נשאר גלוי בגלילה */
 .tabs{position:sticky;top:0;z-index:60}
 .markinfo .mi-where{font-size:13px;margin-bottom:3px}
+#editor mark.gen{background:#fdeaea;color:inherit;border-bottom:2px dotted #c0392b}
+.ws-body{position:relative;grid-template-columns:1fr var(--sidew,300px)}
+.side-resize{position:absolute;top:0;bottom:0;width:8px;cursor:ew-resize;z-index:5}
+@media(max-width:900px){.ws-body{grid-template-columns:1fr}.side-resize{display:none}}
+.side-resize:hover,.side-resize:active{background:rgba(31,95,168,.25)}

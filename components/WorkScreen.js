@@ -12,11 +12,12 @@ import {exportWord} from '../lib/export.js';
 import FieldsForm,{useTemplateFields} from './FieldsForm.js';
 import {varsFor} from '../lib/fields.js';
 import {updateRule} from '../lib/db.js';
+import {genderHits} from '../lib/gender.js';
 import {shortOf,kindOf,fullNamesFor} from '../lib/names.js';
 import {orderOf,folderOf,baseName} from '../lib/folders.js';
 import {onPedal,onPedalStatus,autoConnectPedal,connectPedal,pedalSupported,DEFAULT_PLAYER} from '../lib/pedal.js';
 
-const MARK_SEL='mark.lrn-a,mark.lrn-f,mark.kw';
+const MARK_SEL='mark.lrn-a,mark.lrn-f,mark.kw,mark.gen';
 const cleanHtml=h=>h.replace(/ class="now"/g,'').replace(/ cur"/g,'"').replace(/ class="cur"/g,'');
 
 /* ---------- עזרים לעריכה ---------- */
@@ -485,6 +486,18 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
   }
   const followCaret=()=>{if(!focusPct())return;requestAnimationFrame(()=>{const y=caretY();if(y!=null)toLine(y,false);});};
   const [lineDrag,setLineDrag]=useState(null);
+  // רוחב הפאנל הצדדי: גוררים את הקצה שלו
+  const [sideDrag,setSideDrag]=useState(null);
+  const sideW=sideDrag??(+P.sideW||300);
+  function dragSide(e){
+    e.preventDefault();
+    const left=e.currentTarget.parentNode.getBoundingClientRect().left;
+    const w=x=>Math.max(240,Math.min(700,Math.round(x-left)));
+    const mv=ev=>setSideDrag(w(ev.clientX));
+    const up=ev=>{removeEventListener('pointermove',mv);removeEventListener('pointerup',up);setSideDrag(null);
+      setSettings({player:{...(settings.player||{}),sideW:w(ev.clientX)}});};
+    addEventListener('pointermove',mv);addEventListener('pointerup',up);
+  }
   function dragLine(e){
     e.preventDefault();
     const pg=pageRef.current;const box=pg.getBoundingClientRect();
@@ -621,7 +634,36 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
   }
   const kind=kindOf(settings,work);
   function setKind(v){onSave({meta:{...(work.meta||{}),kind:v}}).catch(()=>{});}
-  function setGender(i,g){setSpeakers(sp=>sp.map((s,j)=>j===i?{...s,gender:g}:s));dirty();}
+  // בדיקת זכר/נקבה: מסמנת בתמליל "אני יודע" אצל דוברת וכו'. names: רק הדוברים האלה (ברירת מחדל: כולם)
+  function checkGender(list,names,quiet){
+    const gOf=Object.fromEntries(list.filter(x=>x.gender).map(x=>[x.name,x.gender]));
+    // קודם מורידים סימונים ישנים של הדוברים שנבדקים
+    let n=0;
+    ed.current.querySelectorAll('p').forEach(p=>{
+      const b=spOf(p);if(!b)return;const name=b.textContent.replace(/:\s*$/,'');
+      if(names&&!names.includes(name))return;
+      p.querySelectorAll('mark.gen').forEach(m=>m.replaceWith(document.createTextNode(m.textContent)));p.normalize();
+      const g=gOf[name];if(!g)return;
+      const w=document.createTreeWalker(p,NodeFilter.SHOW_TEXT);const nodes=[];let t;
+      while((t=w.nextNode()))if(!t.parentNode.closest('b.sp,mark,span.tm'))nodes.push(t);
+      nodes.forEach(node=>{
+        const hits=genderHits(node.data,g);
+        for(let k=hits.length-1;k>=0;k--){const h=hits[k];
+          const r=document.createRange();r.setStart(node,h.start);r.setEnd(node,h.end);
+          const mk=document.createElement('mark');mk.className='gen';mk.dataset.g=g;mk.dataset.fix=h.fix;
+          r.surroundContents(mk);n++;}
+      });
+    });
+    if(n)dirty();
+    updateNav(-1);
+    if(!quiet)setMsg(n?`נמצאו ${n} מקומות שבהם הלשון לא מתאימה למין של הדובר. הם בכרטיס "לבדיקה".`:'לא נמצאו מקומות שבהם הלשון לא מתאימה למין של הדובר.');
+    return n;
+  }
+  function setGender(i,g){
+    const list=speakers.map((s,j)=>j===i?{...s,gender:g}:s);
+    setSpeakers(list);dirty();
+    checkGender(list,[speakers[i].name],false);
+  }
   function addSpeaker(){
     const i=speakers.length;
     setSpeakers(sp=>[...sp,{name:'דובר '+(i+1),gender:'',code:CODES.find(c=>!sp.some(x=>x.code===c))||'',color:colorOf(i)}]);dirty();
@@ -667,6 +709,7 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
     let info=null;const m=ms[i];
     if(m&&m.dataset.id){const r=rulesById.current.get(m.dataset.id);if(r){const c=m.dataset.ctx;info={auto:m.classList.contains('lrn-a'),r,ctx:c||'',cs:c&&r.contexts?r.contexts[c]:null};}}
     else if(m&&m.classList.contains('kw'))info={kw:true};
+    else if(m&&m.classList.contains('gen'))info={gen:m.dataset.g,fix:m.dataset.fix};
     if(info&&m){
       const p=paraOf(m,ed.current);
       info.word=m.textContent;info.line=p?[...ed.current.querySelectorAll('p')].indexOf(p)+1:0;
@@ -770,7 +813,8 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
         {err&&<div className="pl-err">{err}</div>}
       </div>
 
-      <div className="ws-body">
+      <div className="ws-body" style={{'--sidew':sideW+'px'}}>
+        <div className="side-resize" style={{left:sideW-4}} onPointerDown={dragSide} title="גררי כדי להרחיב או לצמצם את הפאנל"/>
         <div className="ws-pagewrap">
           <div className={'ws-page'+(focusPct()?' has-line':'')} ref={pageRef}>
             <div ref={ed} id="editor" contentEditable suppressContentEditableWarning spellCheck={false}
@@ -793,7 +837,7 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
                   <td><button className="code" style={{color:s.color}} onClick={()=>codeClick(s)} title={'הקלדת '+s.code+' ואז Tab, או לחיצה כאן'}>{s.code}</button></td>
                   <td><input type="text" key={s.name} defaultValue={s.name} style={{color:s.color}} list="clientNames" title="שינוי השם משנה אותו בכל הפסקאות"
                       onBlur={e=>renameSpeaker(i,e.target.value)} onKeyDown={e=>{if(e.key==='Enter'){e.preventDefault();e.target.blur();}if(e.key==='Escape'){e.target.value=s.name;e.target.blur();}}}/>
-                    <select value={s.gender||''} onChange={e=>setGender(i,e.target.value)}><option value="">מין</option><option value="m">דובר</option><option value="f">דוברת</option></select></td>
+                    <select value={s.gender||''} onChange={e=>setGender(i,e.target.value)}><option value="">זכר/נקבה?</option><option value="m">זכר</option><option value="f">נקבה</option></select></td>
                   <td className="cnt">({counts[s.name]||0})
                     <select className="spact" value="" onChange={e=>spAction(i,e.target.value)} title="החלפה או איחוד עם דובר אחר">
                       <option value="">⋯</option>
@@ -807,7 +851,8 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
                   <input type="text" key={'full'+s.name+(s.full||'')} defaultValue={s.full||''} placeholder={'שם מלא ותפקיד, למשל עו"ד יוסי כהן, יו"ר'}
                     onBlur={e=>setFull(i,e.target.value)} onKeyDown={e=>{if(e.key==='Enter'){e.preventDefault();e.target.blur();}}}/></td></tr>]))}
             </tbody></table>
-            <button className="btn btn-ghost btn-sm" onClick={addSpeaker}>+ דובר</button>
+            <button className="btn btn-ghost btn-sm" onClick={addSpeaker}>+ דובר</button>{' '}
+            <button className="btn btn-ghost btn-sm" onClick={()=>checkGender(speakers)} title="מסמן מקומות כמו &quot;אני יודע&quot; אצל דוברת">בדיקת זכר/נקבה</button>
             <datalist id="clientNames">{((work.meta&&work.meta.client)||[]).map(c=><option key={c.name} value={c.name}/>)}</datalist>
             <p className="tip">לחיצה על שם משנה אותו בכל התמליל. ב-⋯ אפשר להחליף בין שני דוברים או לאחד דובר לתוך אחר. להחלפת דובר בפסקה אחת: מקלידים את הקוד ואז Tab. בתחילת פסקה זה מחליף את הדובר שלה, ובאמצע פסקה זה פותח פסקה חדשה לדובר הזה.</p>
           </div>
@@ -837,10 +882,12 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
                 :<span>חשוד: אולי <b>{nav.info.r.right}</b>?</span>)}
               {nav.info&&nav.info.r&&<span className="ex">{nav.info.ctx?ctxLabel(nav.info.ctx):`ביטחון ${Math.round(confidence(nav.info.r)*100)}%`}</span>}
               {nav.info&&nav.info.kw&&<span>מילה רגישה, כדאי לשמוע שוב</span>}
+              {nav.info&&nav.info.gen&&<span>{nav.info.gen==='f'?'דוברת':'דובר'}, אבל כתוב "{nav.info.word}". אולי <b>{nav.info.fix}</b>?</span>}
               <div className="row" style={{marginTop:4}}>
                 {nav.info&&nav.info.r&&(nav.info.auto
                   ?<button className="btn btn-danger btn-sm" onClick={()=>resolveMark(nav.info.r.wrong)}>להחזיר</button>
                   :<button className="btn btn-primary btn-sm" onClick={()=>resolveMark(nav.info.r.right)}>להחליף</button>)}
+                {nav.info&&nav.info.gen&&<button className="btn btn-primary btn-sm" onClick={()=>resolveMark(nav.info.fix)}>להחליף</button>}
                 <button className="btn btn-ok btn-sm" onClick={()=>resolveMark()}>✓ תקין</button>
               </div>
               {nav.info&&nav.info.r&&!nav.info.auto&&nav.info.same>1&&<button className="btn btn-ghost btn-sm" style={{marginTop:4}} onClick={()=>ruleOff(nav.info.r)}>
