@@ -375,7 +375,16 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
   }
   function onKeyDown(e){
     lastType.current=Date.now();
-    if(/^(Arrow(Up|Down)|Page(Up|Down))$/.test(e.key))snapNav();
+    if(/^Arrow(Up|Down)$/.test(e.key)&&!e.shiftKey&&!e.ctrlKey&&!e.altKey&&!e.metaKey){
+      // מעבר בחץ לפסקה אחרת: הסמן נוחת בתחילת הפסקה (ליד הדובר), לא בסוף השורה. בתוך פסקה ארוכה החצים זזים כרגיל
+      const sel0=getSelection();const from=sel0.rangeCount?paraOf(sel0.getRangeAt(0).startContainer,ed.current):null;
+      setTimeout(()=>{
+        const sel=getSelection();if(!sel.rangeCount||!ed.current)return;
+        const p=paraOf(sel.getRangeAt(0).startContainer,ed.current);
+        if(p&&p!==from){caretToStart(p);followCaret();}
+        navSnap.current=p?{p,text:p.textContent}:null;
+      },0);
+    }else if(/^(Arrow(Up|Down)|Page(Up|Down))$/.test(e.key))snapNav();
     // Ctrl+4 (או F8): הוספת ערך להחלפה האוטומטית מהמילה שלפני הסמן
     if(e.key==='F8'||(e.ctrlKey&&!e.altKey&&!e.shiftKey&&e.code==='Digit4')){e.preventDefault();startAcAdd();return;}
     // Alt+1..9: תגית לפי המספר שלה ברשימה
