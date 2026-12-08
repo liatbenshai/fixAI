@@ -216,7 +216,7 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
       onSave({meta:{...(workR.current.meta||{}),lastPos:pos}}).catch(()=>{});}
   }
   useEffect(()=>{
-    const onSel=()=>{if(ed.current&&getSelection().rangeCount&&ed.current.contains(getSelection().anchorNode))track();};
+    const onSel=()=>{const g=getSelection();if(ed.current&&g.rangeCount&&ed.current.contains(g.anchorNode)){track();selRange.current=g.isCollapsed?null:g.getRangeAt(0).cloneRange();}};
     document.addEventListener('selectionchange',onSel);
     // שמירה במחשב הזה כל כמה שניות, למקרה שהחלון נסגר פתאום
     const iv=setInterval(()=>{if(here.current)try{localStorage.setItem(lpKey,JSON.stringify({...posOut(here.current),at:Date.now()}));}catch(e){}},5000);
@@ -653,7 +653,16 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
 
   /* ---------- דוברים ---------- */
   // שינוי שמות בכל הפסקאות לפי מיפוי {שם ישן: שם חדש}, עם הצבע של הדובר החדש
-  function relabel(map,list){
+  // לפני כל שינוי של דוברים בכל התמליל נשמר עותק, כדי שאפשר יהיה לבטל
+  const spUndo=useRef(null);const [canUndoSp,setCanUndoSp]=useState('');
+  function snapSp(what){spUndo.current={html:ed.current.innerHTML,speakers:spRef.current.map(x=>({...x}))};setCanUndoSp(what);}
+  function undoSp(){
+    const u=spUndo.current;if(!u)return;
+    ed.current.innerHTML=u.html;spRef.current=u.speakers;setSpeakers(u.speakers);
+    spUndo.current=null;setCanUndoSp('');recount();dirty();setMsg('הפעולה על הדוברים בוטלה.');
+  }
+  function relabel(map,list,what){
+    snapSp(what||'שינוי דוברים');
     const byName=Object.fromEntries(list.map(s=>[s.name,s]));
     ed.current.querySelectorAll('b.sp').forEach(b=>{
       const n=b.textContent.replace(/:\s*$/,'');
@@ -667,19 +676,19 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
     if(!name||name===old)return;
     const j=speakers.findIndex((s,k)=>k!==i&&s.name===name);
     if(j>=0){
-      if(!confirm(`"${name}" כבר קיים. לאחד את כל הפסקאות של "${old}" לתוך "${name}"?`)){setSpeakers(sp=>[...sp]);return;}
+      if(!confirm(`"${name}" כבר קיים. לאחד את כל הפסקאות של "${old}" לתוך "${name}"?\n\nאחרי איחוד יישאר רק "${name}". אם רצית להחליף ביניהם, בטלי כאן ובחרי ב-⋯ "החלפה עם ${name}".`)){setSpeakers(sp=>[...sp]);return;}
       mergeSpeaker(i,j);return;
     }
     relabel({[old]:name},speakers.map((s,k)=>k===i?{...s,name}:s));
   }
   function swapSpeaker(i,j){
     const a=speakers[i],b=speakers[j];
-    relabel({[a.name]:b.name,[b.name]:a.name},speakers);
+    relabel({[a.name]:b.name,[b.name]:a.name},speakers,`החלפה בין ${a.name} ל${b.name}`);
     setMsg(`הוחלפו: כל מה שהיה "${a.name}" הוא עכשיו "${b.name}", ולהפך.`);
   }
   function mergeSpeaker(i,j){
     const a=speakers[i],b=speakers[j];
-    relabel({[a.name]:b.name},speakers.filter((s,k)=>k!==i));
+    relabel({[a.name]:b.name},speakers.filter((s,k)=>k!==i),`איחוד ${a.name} לתוך ${b.name}`);
     setMsg(`כל הפסקאות של "${a.name}" עברו ל"${b.name}".`);
   }
   function removeSpeaker(i){relabel({},speakers.filter((s,k)=>k!==i));}
@@ -691,8 +700,20 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
     setSpeakers(sp=>sp.map((x,k)=>k===i?{...x,code:v}:k===j?{...x,code:speakers[i].code}:x));dirty();
     setMsg(j>=0?`האות ${v} הייתה של "${speakers[j].name}", ועכשיו שלו ${speakers[i].code}.`:`"${speakers[i].name}": מקלידים ${v} ואז Tab.`);
   }
+  // הדובר הזה לכל הפסקאות שמסומנות בתמליל (גם אם הסימון מתחיל או נגמר באמצע פסקה)
+  const selRange=useRef(null);
+  function assignSelected(i){
+    const r=selRange.current;const sp=speakers[i];
+    if(!r||!ed.current.contains(r.commonAncestorContainer)){setMsg('קודם מסמנים בתמליל את הפסקאות (גוררים עם העכבר), ואז בוחרים כאן.');return;}
+    const ps=[...ed.current.querySelectorAll('p')].filter(p=>r.intersectsNode(p)&&!p.classList.contains('h1')&&!p.classList.contains('h2')&&!p.classList.contains('tagline'));
+    if(!ps.length)return;
+    snapSp(`${ps.length} פסקאות ל${sp.name}`);
+    ps.forEach(p=>setSpeakerOn(p,sp));
+    recount();dirty();setMsg(`${ps.length} פסקאות עברו ל"${sp.name}".`);
+  }
   function spAction(i,v){
     if(!v)return;const [kind,j]=v.split(':');
+    if(kind==='sel'){assignSelected(i);return;}
     if(kind==='swap')swapSpeaker(i,+j);
     else if(kind==='merge')mergeSpeaker(i,+j);
     else if(kind==='del')removeSpeaker(i);
@@ -918,6 +939,7 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
                     <select className="spact" value="" onChange={e=>spAction(i,e.target.value)} title="החלפה או איחוד עם דובר אחר">
                       <option value="">⋯</option>
                       <option value="code">שינוי האות ({s.code||'אין'})</option>
+                      <option value="sel">{s.name} לפסקאות המסומנות בתמליל</option>
                       {speakers.map((o,j)=>j!==i&&<option key={'s'+j} value={'swap:'+j}>החלפה עם {o.name}</option>)}
                       {speakers.map((o,j)=>j!==i&&<option key={'m'+j} value={'merge:'+j}>איחוד לתוך {o.name}</option>)}
                       {!counts[s.name]&&<option value="del">מחיקת הדובר</option>}
@@ -927,10 +949,11 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
                   <input type="text" key={'full'+s.name+(s.full||'')} defaultValue={s.full||''} placeholder={'שם מלא ותפקיד, למשל עו"ד יוסי כהן, יו"ר'}
                     onBlur={e=>setFull(i,e.target.value)} onKeyDown={e=>{if(e.key==='Enter'){e.preventDefault();e.target.blur();}}}/></td></tr>]))}
             </tbody></table>
+            {canUndoSp&&<div className="sp-undo"><button className="btn btn-primary btn-sm" onClick={undoSp}>↶ ביטול: {canUndoSp}</button></div>}
             <button className="btn btn-ghost btn-sm" onClick={addSpeaker}>+ דובר</button>{' '}
             <button className="btn btn-ghost btn-sm" onClick={()=>checkGender(speakers)} title="מסמן מקומות כמו &quot;אני יודע&quot; אצל דוברת">בדיקת זכר/נקבה</button>
             <datalist id="clientNames">{((work.meta&&work.meta.client)||[]).map(c=><option key={c.name} value={c.name}/>)}</datalist>
-            <p className="tip">לחיצה על שם משנה אותו בכל התמליל. ב-⋯ אפשר להחליף בין שני דוברים או לאחד דובר לתוך אחר. להחלפת דובר בפסקה אחת: מקלידים את הקוד ואז Tab. בתחילת פסקה זה מחליף את הדובר שלה, ובאמצע פסקה זה פותח פסקה חדשה לדובר הזה.</p>
+            <p className="tip">לחיצה על שם משנה אותו בכל התמליל. ב-⋯ אפשר להחליף בין שני דוברים, לאחד דובר לתוך אחר, או לתת דובר לכל הפסקאות שסימנת בעכבר. להחלפת דובר בפסקה אחת: מקלידים את הקוד ואז Tab. בתחילת פסקה זה מחליף את הדובר שלה, ובאמצע פסקה זה פותח פסקה חדשה לדובר הזה.</p>
           </div>
 
           <div className="side-card">
