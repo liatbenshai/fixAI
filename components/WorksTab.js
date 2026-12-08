@@ -9,8 +9,20 @@ import {foldersOf,newFolderId,baseName} from '../lib/folders.js';
 import {listTemplates} from '../lib/templates.js';
 import FieldsForm,{useTemplateFields} from './FieldsForm.js';
 import {canPick,pickAudio,audioDuration,saveHandle,mb} from '../lib/audio.js';
+import {parseFull,shortOf} from '../lib/names.js';
 
 /* ---------- עבודה חדשה: קליטה ועיבוד ראשוני ---------- */
+// בישיבה: "מר ירון סלמן- חבר מועצה" -> {name:'ירון סלמן', full:'מר ירון סלמן, חבר מועצה', gender:'m'}
+const F_TITLE=/^(גב['׳]|גברת|הגב['׳])$/,M_TITLE=/^(מר|הרב|אדון)$/;
+function personOf(line){
+  let t=String(line||'').replace(/[\u200e\u200f]/g,'').replace(/^[\s\-–•·*\d.)]+/,'').trim();
+  if(!t)return null;
+  t=t.replace(/\s*\t+\s*/g,' ').replace(/\s+[-–—]\s*|\s*[-–—]\s+/,', ').replace(/\s+/g,' ').trim();
+  const f=parseFull(t);if(!f)return null;
+  const title=(f.title||'').split(' ')[0]||'';
+  const g=F_TITLE.test(title)?'f':M_TITLE.test(title)?'m':(/(ית|ת)$/.test((f.role||'').split(/[\s,]/)[0]||'')&&f.role?'f':'');
+  return {name:[f.first,f.last].filter(Boolean).join(' '),full:t,gender:g};
+}
 function NewWork({rules,settings,setSettings,folderId,onCreated,onCancel}){
   const folders=foldersOf(settings);
   const [folder,setFolder]=useState(folderId||'');
@@ -74,6 +86,19 @@ function NewWork({rules,settings,setSettings,folderId,onCreated,onCancel}){
   const names=client.filter(c=>c.name.trim());
 
   const setC=(i,patch)=>setClient(cs=>cs.map((c,j)=>j===i?{...c,...patch}:c));
+  // ישיבה: שם מלא ותפקיד לכל משתתף. השם לזיהוי נגזר ממנו, והמין מהתואר (מר, גב')
+  const meeting=!!(fo&&fo.kind==='meeting');
+  const setFullC=(i,v)=>setClient(cs=>cs.map((c,j)=>{
+    if(j!==i)return c;const p=personOf(v);
+    const auto=!c.name.trim()||c.autoName;
+    return {...c,full:v,...(p&&auto?{name:p.name,autoName:true}:{}),...(p&&p.gender&&!c.gender?{gender:p.gender}:{})};
+  }));
+  const [paste,setPaste]=useState(null);
+  function addPasted(){
+    const list=String(paste||'').split(/\n/).map(personOf).filter(Boolean);
+    if(list.length)setClient(cs=>[...cs.filter(c=>c.name.trim()||(c.full||'').trim()),...list.filter(p=>!cs.some(c=>c.name.trim()===p.name)).map(p=>meeting?{...p,autoName:true}:{name:p.name,gender:p.gender})]);
+    setPaste(null);
+  }
   const pickName=(orig,val)=>{
     const c=names.find(x=>x.name.trim()===val);
     setManual(m=>({...m,[orig]:{name:val,gender:c?c.gender:(rows.find(r=>r.orig===orig)||{}).gender||''}}));
@@ -84,7 +109,12 @@ function NewWork({rules,settings,setSettings,folderId,onCreated,onCancel}){
     setBusy(true);setErr('');
     try{
       const year=recDate?recDate.slice(0,4):'';
-      const res=processRaw({raw,rows,settings,rules,year});
+      // ישיבה: בתמליל השם המקוצר (עו"ד י. כהן), וברשימת המשתתפים השם המלא
+      const fullBy=Object.fromEntries(names.filter(c=>meeting&&(c.full||'').trim()).map(c=>[c.name.trim(),c.full.trim()]));
+      const rowsT=rows.map(r=>fullBy[r.name]?{...r,name:shortOf(fullBy[r.name])||r.name}:r);
+      const res=processRaw({raw,rows:rowsT,settings,rules,year});
+      const fullByShort=Object.fromEntries(Object.values(fullBy).map(f=>[shortOf(f),f]));
+      res.speakers=res.speakers.map(sp=>fullByShort[sp.name]?{...sp,full:fullByShort[sp.name]}:sp);
       const meta={recDate,fDate:isoToHeb(recDate),fYear:year,fOrder:fo?'':order.trim(),folder:folder||undefined,
         fName:audio?baseName(audio.file.name):'',
         fLen:audio&&audio.duration?fmtTime(audio.duration,true):'',
@@ -114,16 +144,24 @@ function NewWork({rules,settings,setSettings,folderId,onCreated,onCancel}){
         <div className="card">
           <h2><span className="step">2</span> הדוברים, כפי שקיבלת מהלקוח</h2>
           <p className="hint">כשהמערכת יודעת את השמות, היא רק צריכה לשייך: לפי הצגה עצמית, פנייה בשם, תואר ולשון זכר או נקבה. כדאי למלא לפני העיבוד. אפשר גם להשאיר ריק.</p>
+          {meeting&&<p className="hint" style={{marginTop:0}}>ישיבה: כותבים שם מלא ותפקיד (מר ירון סלמן, חבר מועצה). בתמליל יופיע "מר י. סלמן", וברשימת הנוכחים השם המלא. נשמר בתיקייה לישיבה הבאה.</p>}
           {client.map((c,i)=>(
             <div key={i} className="row" style={{marginTop:6}}>
+              {meeting&&<input type="text" className="search" style={{flex:2,minWidth:200}} placeholder={'שם מלא ותפקיד, למשל עו"ד יוסי כהן, יו"ר'} value={c.full||''}
+                onChange={e=>setFullC(i,e.target.value)}/>}
               <input type="text" className="search" style={{flex:1,minWidth:150}} placeholder={'שם, למשל '+(i?'ירון':'אורית')} value={c.name}
-                onChange={e=>setC(i,{name:e.target.value})}
+                onChange={e=>setC(i,{name:e.target.value,autoName:false})}
                 onKeyDown={e=>{if(e.key==='Enter'){e.preventDefault();setClient(cs=>[...cs,{name:'',gender:''}]);}}}/>
               <select value={c.gender} onChange={e=>setC(i,{gender:e.target.value})} className="search" style={{minWidth:90}}>
                 <option value="">מין</option><option value="f">אישה</option><option value="m">גבר</option></select>
               {client.length>1&&<button className="btn btn-ghost btn-sm" onClick={()=>setClient(cs=>cs.filter((x,j)=>j!==i))}>✕</button>}
             </div>))}
-          <div className="row"><button className="btn btn-ghost btn-sm" onClick={()=>setClient(cs=>[...cs,{name:'',gender:''}])}>+ דובר נוסף</button></div>
+          <div className="row"><button className="btn btn-ghost btn-sm" onClick={()=>setClient(cs=>[...cs,{name:'',gender:''}])}>+ דובר נוסף</button>
+            <button className="btn btn-ghost btn-sm" onClick={()=>setPaste(paste==null?'':null)} title="מדביקים רשימת נוכחים מפרוטוקול קודם, שורה לכל אחד">הדבקת רשימה</button></div>
+          {paste!=null&&<div style={{marginTop:6}}>
+            <textarea rows={6} style={{width:'100%'}} value={paste} onChange={e=>setPaste(e.target.value)} autoFocus
+              placeholder={'שורה לכל משתתף, למשל:\nמר אלי דוקורסקי- ראש העיר\nעו"ד מימון פאר- חבר מועצה'}/>
+            <div className="row"><button className="btn btn-primary btn-sm" onClick={addPasted}>הוספה לרשימה</button></div></div>}
         </div>
       </div>
       <div className="col">

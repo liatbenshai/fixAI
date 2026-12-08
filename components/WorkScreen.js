@@ -1,5 +1,5 @@
 'use client';
-import {useEffect,useRef,useState,useCallback} from 'react';
+import {useEffect,useRef,useState,useCallback,useMemo} from 'react';
 import {readParas,learnEdits,fmtTime,withCodes,headingOf} from '../lib/doc.js';
 import {confidence,ctxLabel} from '../lib/learn.js';
 import {parseLines,tsSeconds} from '../lib/engine.js';
@@ -711,6 +711,9 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
   function renameSpeaker(i,name){
     name=name.trim();const old=speakers[i].name;
     if(!name||name===old)return;
+    // ישיבה: שם מרשימת המשתתפים של הלקוח מביא איתו את השם המלא והתפקיד
+    const ros=kind==='meeting'&&roster.find(c=>c.full&&(c.name.trim()===name||c.full.trim()===name));
+    if(ros&&!speakers.some((s,k)=>k!==i&&(s.name===shortOf(ros.full)))){setFull(i,ros.full);return;}
     const j=speakers.findIndex((s,k)=>k!==i&&s.name===name);
     if(j>=0){
       if(!confirm(`"${name}" כבר קיים. לאחד את כל הפסקאות של "${old}" לתוך "${name}"?\n\nאחרי איחוד יישאר רק "${name}". אם רצית להחליף ביניהם, בטלי כאן ובחרי ב-⋯ "החלפה עם ${name}".`)){setSpeakers(sp=>[...sp]);return;}
@@ -767,6 +770,10 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
     if(clash)setMsg(`"${short}" כבר קיים בין הדוברים, אז השם בתמליל לא שונה.`);
   }
   const kind=kindOf(settings,work);
+  // רשימת המשתתפים של הלקוח: מהעבודה ומהתיקייה (שם מלא ותפקיד בישיבה)
+  const roster=useMemo(()=>{const out=[],seen=new Set();
+    [...((work.meta&&work.meta.client)||[]),...((folderOf(settings,work)||{}).client||[])].forEach(c=>{const n=(c.name||'').trim();if(n&&!seen.has(n)){seen.add(n);out.push(c);}});
+    return out;},[work.meta,settings.folders]);
   function setKind(v){onSave({meta:{...(work.meta||{}),kind:v}}).catch(()=>{});}
   // בדיקת זכר/נקבה: מסמנת בתמליל "אני יודע" אצל דוברת וכו'. names: רק הדוברים האלה (ברירת מחדל: כולם)
   function checkGender(list,names,quiet){
@@ -1032,7 +1039,7 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
             {canUndoSp&&<div className="sp-undo"><button className="btn btn-primary btn-sm" onClick={undoSp}>↶ ביטול: {canUndoSp}</button></div>}
             <button className="btn btn-ghost btn-sm" onClick={addSpeaker}>+ דובר</button>{' '}
             <button className="btn btn-ghost btn-sm" onClick={()=>checkGender(speakers)} title="מסמן מקומות כמו &quot;אני יודע&quot; אצל דוברת">בדיקת זכר/נקבה</button>
-            <datalist id="clientNames">{((work.meta&&work.meta.client)||[]).map(c=><option key={c.name} value={c.name}/>)}</datalist>
+            <datalist id="clientNames">{roster.map(c=><option key={c.name} value={c.name}>{c.full||''}</option>)}</datalist>
             <p className="tip">לחיצה על שם משנה אותו בכל התמליל. ב-⋯ אפשר להחליף בין שני דוברים, לאחד דובר לתוך אחר, או לתת דובר לכל הפסקאות שסימנת בעכבר. להחלפת דובר בפסקה אחת: מקלידים את הקוד ואז Tab. בתחילת פסקה זה מחליף את הדובר שלה, ובאמצע פסקה זה פותח פסקה חדשה לדובר הזה.</p>
           </div>
 

@@ -23,7 +23,7 @@ export default function FieldsForm({fields,own,inherited={},onCommit,compact=fal
   const commit=(k,v)=>{const n={...loc,[k]:v};if(v===''||v==null)delete n[k];setLoc(n);onCommit(n);};
   return (
     <div className={'fieldsform'+(compact?' compact':'')}>
-      {fields.map(({name,main})=>{
+      {fields.map(({name,main,def})=>{
         if(main){
           const v=all[name]||dateDefault;const d=parseDate(v);
           return <div key={name} className="ff-row ff-main"><label>{name}</label>
@@ -35,7 +35,7 @@ export default function FieldsForm({fields,own,inherited={},onCommit,compact=fal
         if(isDateField(name)&&base!==name&&names.includes(base)&&!loc[name])
           return <div key={name} className="ff-row"><label>{name}</label><div className="ff-auto">{outValue(name,all)||'יחושב מ"'+base+'"'}</div></div>;
         const inh=inherited[name];
-        const ph=inh?(from?'מ'+from+': ':'')+outValue(name,inherited):'';
+        const ph=inh?(from?'מ'+from+': ':'')+outValue(name,inherited):def?'מהדף: '+def:'';
         if(isDateField(name)){
           const d=parseDate(loc[name]);
           return <div key={name} className="ff-row"><label>{name}</label>
