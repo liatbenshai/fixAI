@@ -6,7 +6,7 @@ import {parseLines,tsSeconds} from '../lib/engine.js';
 import {CODES,colorOf} from '../lib/speakers.js';
 import {canPick,pickAudio,reopenHandle,loadHandle,saveHandle,mb} from '../lib/audio.js';
 import {autoCorrectAtCaret,isTrigger,useAutocorrect,upsertAutocorrect,wordAtCaret} from '../lib/autocorrect.js';
-import {typingBeforeKey,typingAfterWord,typingOf,tagsOf,insertTag,endsWithMark} from '../lib/typing.js';
+import {typingBeforeKey,typingAfterWord,numbersOnLeave,typingOf,tagsOf,insertTag,endsWithMark} from '../lib/typing.js';
 import {listTemplates,templateIdFor} from '../lib/templates.js';
 import {exportWord} from '../lib/export.js';
 import FieldsForm,{useTemplateFields} from './FieldsForm.js';
@@ -375,6 +375,7 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
   }
   function onKeyDown(e){
     lastType.current=Date.now();
+    if(!e.ctrlKey&&!e.altKey&&!e.metaKey&&!e.shiftKey)numbersOnLeave(e,typingOf(settings));
     if(/^Arrow(Up|Down)$/.test(e.key)&&!e.shiftKey&&!e.ctrlKey&&!e.altKey&&!e.metaKey){
       // מעבר בחץ לפסקה אחרת: הסמן נוחת בתחילת הפסקה (ליד הדובר), לא בסוף השורה. בתוך פסקה ארוכה החצים זזים כרגיל
       const sel0=getSelection();const from=sel0.rangeCount?paraOf(sel0.getRangeAt(0).startContainer,ed.current):null;
@@ -496,6 +497,7 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
     }
   }
   function onMouseDown(e){
+    numbersOnLeave(e,typingOf(settings));
     const p=paraOf(e.target,ed.current);if(!p)return;
     const box=p.getBoundingClientRect();
     // לחיצה על מספר השורה מקפיצה את ההקלטה לתחילת הפסקה

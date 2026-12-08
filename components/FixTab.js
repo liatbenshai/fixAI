@@ -16,7 +16,7 @@ import {varsFor} from '../lib/fields.js';
 import {fullNamesFor} from '../lib/names.js';
 import {followCaretWindow} from '../lib/typewriter.js';
 import {fmtTime} from '../lib/doc.js';
-import {typingBeforeKey,typingAfterWord,typingOf} from '../lib/typing.js';
+import {typingBeforeKey,typingAfterWord,numbersOnLeave,typingOf} from '../lib/typing.js';
 
 // דובר בלי שם: מספור נפרד לכל מין, לפי סדר ההופעה
 function autoLabels(rows){
@@ -384,7 +384,7 @@ export default function FixTab({rules,settings,refreshRules,work=null,onSaveWork
             </div>}
           </div>}
           <div id="preview" ref={pv} onInput={()=>followCaretWindow(pv.current,fLine)}
-            onKeyUp={e=>{if(/^(Enter|Backspace|Arrow(Up|Down)|Page(Up|Down))$/.test(e.key))followCaretWindow(pv.current,fLine);}} onKeyDown={e=>{const tr=typingOf(settings);if(typingBeforeKey(e,tr))return;if(isTrigger(e)){if(settings.autocorrectOn!==false)autoCorrectAtCaret(ac.map);typingAfterWord(e,tr);}}} contentEditable suppressContentEditableWarning spellCheck={false} style={{display:shown?'block':'none'}}/>
+            onKeyUp={e=>{if(/^(Enter|Backspace|Arrow(Up|Down)|Page(Up|Down))$/.test(e.key))followCaretWindow(pv.current,fLine);}} onMouseDown={e=>numbersOnLeave(e,typingOf(settings))} onKeyDown={e=>{const tr=typingOf(settings);if(!e.ctrlKey&&!e.altKey&&!e.metaKey&&!e.shiftKey)numbersOnLeave(e,tr);if(typingBeforeKey(e,tr))return;if(isTrigger(e)){if(settings.autocorrectOn!==false)autoCorrectAtCaret(ac.map);typingAfterWord(e,tr);}}} contentEditable suppressContentEditableWarning spellCheck={false} style={{display:shown?'block':'none'}}/>
           {shown&&<div className="toolbar" style={{display:'flex'}}>
             <button className="btn btn-primary" onClick={copyOut}>העתקה</button>
             <button className="btn btn-ghost" onClick={downloadTxt}>הורדה כ־TXT</button>
