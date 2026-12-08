@@ -43,6 +43,11 @@ export default function Home(){
   const [loadErr,setLoadErr]=useState('');
   const saveTimer=useRef(null);
 
+  // Ctrl+S: שומר את העבודה מיד, במקום שהדפדפן ישמור את כל העמוד
+  useEffect(()=>{
+    const h=e=>{if((e.ctrlKey||e.metaKey)&&!e.altKey&&(e.code==='KeyS'||e.key==='s'||e.key==='S')){e.preventDefault();window.dispatchEvent(new Event('timlul-save'));}};
+    window.addEventListener('keydown',h,true);return()=>window.removeEventListener('keydown',h,true);
+  },[]);
   useEffect(()=>{
     sb().auth.getSession().then(({data})=>setSession(data.session));
     const {data:sub}=sb().auth.onAuthStateChange((_e,s)=>setSession(s));

@@ -128,6 +128,7 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
   const flush=useCallback(()=>{
     clearTimeout(saveT.current);saveT.current=null;
     if(!ed.current)return;
+    setSaved('שומרת...');
     onSave({html:cleanHtml(ed.current.innerHTML),speakers:spRef.current}).then(()=>setSaved('נשמר בענן '+new Date().toLocaleTimeString('he-IL',{hour:'2-digit',minute:'2-digit'}))).catch(e=>setSaved('השמירה נכשלה: '+e.message));
   },[onSave]);
   const dirty=useCallback(()=>{
@@ -153,8 +154,10 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
     const flushOnHide=()=>{savePos(true,true);if(saveT.current)flush();};
     // מעבר לחלון אחר או למחשב אחר: שומרים מיד, כדי שהמחשב השני יקבל את הגרסה האחרונה
     const onVis=()=>{if(document.visibilityState==='hidden')flushOnHide();};
+    const saveNow=()=>{savePos(true,true);flush();};
+    window.addEventListener('timlul-save',saveNow);
     window.addEventListener('pagehide',flushOnHide);document.addEventListener('visibilitychange',onVis);window.addEventListener('blur',flushOnHide);
-    return ()=>{off();window.removeEventListener('pagehide',flushOnHide);document.removeEventListener('visibilitychange',onVis);window.removeEventListener('blur',flushOnHide);savePos(true,true);if(saveT.current)flush();};
+    return ()=>{off();window.removeEventListener('pagehide',flushOnHide);window.removeEventListener('timlul-save',saveNow);document.removeEventListener('visibilitychange',onVis);window.removeEventListener('blur',flushOnHide);savePos(true,true);if(saveT.current)flush();};
     // eslint-disable-next-line
   },[work.id]);
   useEffect(()=>()=>{if(src)URL.revokeObjectURL(src);},[src]);

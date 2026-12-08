@@ -65,6 +65,7 @@ export default function FixTab({rules,settings,refreshRules,work=null,onSaveWork
     const html=pv.current.innerHTML.replace(/ cur"/g,'"').replace(/ class="cur"/g,'');
     onSaveWork({html,meta:{...((workR.current&&workR.current.meta)||work.meta||{}),fName:m.fName,fNameEdited:fnEdited.current||(work.meta||{}).fNameEdited,fDate:m.fDate,fLen:m.fLen||(work.meta||{}).fLen,fYear:m.fYear,fOrder:m.fOrder}}).catch(e=>setMsg('השמירה נכשלה: '+e.message));
   };
+  useEffect(()=>{const h=()=>{if(work){flushWork();setMsg('נשמר.');}};window.addEventListener('timlul-save',h);return()=>window.removeEventListener('timlul-save',h);});
   const schedWork=()=>{if(!work)return;clearTimeout(saveT.current);saveT.current=setTimeout(flushWork,1500);};
   useEffect(()=>{
     if(!work)return;
