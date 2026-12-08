@@ -28,7 +28,7 @@ export default function FieldsForm({fields,own,inherited={},onCommit,compact=fal
           const v=all[name]||dateDefault;const d=parseDate(v);
           return <div key={name} className="ff-row ff-main"><label>{name}</label>
             <input type="date" value={parseDate(loc[name])?isoDate(parseDate(loc[name])):(d?isoDate(d):'')} onChange={e=>commit(name,e.target.value)}/>
-            <div className="ff-auto">{d?<>עברי: <b>{hebDate(d)}</b> · לועזי: <b>{gregDate(d)}</b></>:'בלי תאריך ייכנס התאריך של היום'}</div></div>;
+            <div className="ff-auto">{d?<>יום <b>{new Intl.DateTimeFormat('he',{weekday:'long'}).format(d).replace(/^יום\s*/,'')}</b> · עברי: <b>{hebDate(d)}</b> · לועזי: <b>{gregDate(d)}</b></>:'בלי תאריך ייכנס התאריך של היום'}</div></div>;
         }
         // "X עברי" כש-X כבר בטופס: מחושב לבד
         const base=baseOfHeb(name);

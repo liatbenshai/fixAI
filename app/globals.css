@@ -195,7 +195,7 @@ select.mv{font-size:12px;padding:3px 4px;max-width:120px}
 .spact{font-size:.8rem;border:1px solid var(--line);border-radius:6px;background:var(--panel);color:var(--ink);margin-right:4px;padding:0 2px;cursor:pointer;width:34px}
 .sptable input[type=text]{border-color:var(--line)!important;background:var(--panel)!important}
 /* פסקת המשך של אותו דובר (Enter): סימון עדין בעמודת הדובר */
-#editor p:not(:has(> b.sp)):not(.tagline)::after{content:'↳ המשך';position:absolute;right:46px;top:0;font-size:.78rem;color:#9aa8b6;pointer-events:none}
+#editor p:not(:has(> b.sp)):not(.tagline):not(.h1):not(.h2)::after{content:'↳ המשך';position:absolute;right:46px;top:0;font-size:.78rem;color:#9aa8b6;pointer-events:none}
 .title-in{background:transparent;border:1px solid transparent;border-radius:6px;color:inherit;font:inherit;font-weight:700;text-align:center;padding:1px 8px;min-width:200px}
 .title-in:hover{border-color:rgba(255,255,255,.3)}
 .title-in:focus{background:rgba(255,255,255,.12);outline:none;border-color:rgba(255,255,255,.5)}
@@ -236,3 +236,8 @@ span.tm:hover{background:#ffe48a}
 .tmgo:hover{border-color:var(--primary)}
 .tmdel{background:none;border:1px solid var(--line);border-radius:6px;color:var(--muted);cursor:pointer;padding:0 8px}
 #editor p.flash{background:#fff7d6;transition:background .3s}
+
+/* סעיפים והחלטות */
+#editor p.h1{font-weight:700;font-size:1.18rem;color:var(--primary-dark,#183c5b);margin-top:14px}
+#editor p.h2{font-weight:700;border:1.5px solid var(--ink,#1c2733);border-radius:3px;padding-top:2px;padding-bottom:2px;margin-left:0}
+#editor p.h1::after,#editor p.h2::after{content:none}

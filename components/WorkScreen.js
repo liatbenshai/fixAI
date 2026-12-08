@@ -1,6 +1,6 @@
 'use client';
 import {useEffect,useRef,useState,useCallback} from 'react';
-import {readParas,learnEdits,fmtTime,withCodes} from '../lib/doc.js';
+import {readParas,learnEdits,fmtTime,withCodes,headingOf} from '../lib/doc.js';
 import {confidence,ctxLabel} from '../lib/learn.js';
 import {parseLines,tsSeconds} from '../lib/engine.js';
 import {CODES,colorOf} from '../lib/speakers.js';
@@ -27,6 +27,9 @@ function textBefore(p,container,offset){
   const r=document.createRange();r.selectNodeContents(p);r.setEnd(container,offset);
   const s=r.toString(),b=spOf(p);
   return b&&s.startsWith(b.textContent)?s.slice(b.textContent.length):s;
+}
+function textAfter(p,container,offset){
+  const r=document.createRange();r.selectNodeContents(p);r.setStart(container,offset);return r.toString();
 }
 function bodyText(p){const b=spOf(p);const s=p.textContent;return b?s.slice(b.textContent.length):s;}
 // מנקה רווחים בתחילת הפסקה (שם הדובר עומד בעמודה משלו, כך שאין צורך ברווח)
@@ -90,7 +93,7 @@ function caretAtOffset(p,k){
 }
 function setSpeakerOn(p,sp){
   const old=spOf(p);if(old)old.remove();
-  p.classList.remove('tagline');
+  p.classList.remove('tagline','h1','h2');
   if(sp){
     const b=document.createElement('b');
     b.className='sp';b.contentEditable='false';b.style.color=sp.color||'';b.textContent=sp.name+':';
@@ -371,6 +374,24 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
     if(e.key==='Enter'&&p){
       e.preventDefault();
       if(!r.collapsed)r.deleteContents();
+      // "סעיף 1: ..." או "החלטה סעיף 1: ..." בסוף פסקה: הופך לכותרת, והדובר עובר לפסקה הבאה
+      let headSp=null;
+      if(!p.classList.contains('h1')&&!p.classList.contains('h2')&&!textAfter(p,r.startContainer,r.startOffset).trim()){
+        const b0=spOf(p);const body=p.textContent.slice(b0?b0.textContent.length:0);
+        const h=headingOf(body);
+        if(h){
+          const was=b0?b0.textContent.replace(/:\s*$/,''):null;
+          let n=h.n;
+          if(h.lvl===1&&n==null){const all=[...ed.current.querySelectorAll('p')];n=all.slice(0,all.indexOf(p)).filter(x=>x.classList.contains('h1')).length+1;}
+          p.textContent=h.lvl===1?n+'. '+h.title:h.title;
+          p.classList.remove('tagline');p.classList.add('h'+h.lvl);
+          const c=document.createRange();c.setStart(p.firstChild,p.firstChild.length);c.collapse(true);sel.removeAllRanges();sel.addRange(c);
+          headSp=(was&&spRef.current.find(x=>x.name===was))||null;
+          const r3=sel.getRangeAt(0);const np=splitAt(p,r3.startContainer,r3.startOffset);
+          if(headSp){setSpeakerOn(np,headSp);if(!np.querySelector('br'))np.appendChild(document.createElement('br'));}
+          recount();caretToStart(np);dirty();return;
+        }
+      }
       // כמו ב-YB: לא יורדים שורה אם הפסקה לא נגמרת בסימן פיסוק
       if(tr.blockNoPunct){
         const bt=textBefore(p,r.startContainer,r.startOffset);
