@@ -370,7 +370,10 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
     const p=paraOf(sel.getRangeAt(0).startContainer,ed.current);
     navSnap.current=p?{p,text:p.textContent}:null;
   },0);
+  // המשך של אותו דובר מתחילת הטקסט (מיד אחרי השם) היה משאיר שם דובר בשורה ריקה מעל הטקסט, ולכן לא עושים כלום
+  const atTextStart=(p,container,offset)=>!!spOf(p)&&!textBefore(p,container,offset).replace(/[\s\u00a0]/g,'')&&!!textAfter(p,container,offset).trim();
   function splitCont(p,container,offset){
+    if(atTextStart(p,container,offset))return;
     const np=splitAt(p,container,offset);caretToStart(np);recount();dirty();
   }
   function onKeyDown(e){
@@ -471,6 +474,7 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
         }
       }
       const r2=sel.getRangeAt(0);
+      if((e.shiftKey||tr.dialog===false)&&atTextStart(p,r2.startContainer,r2.startOffset))return;
       const np=splitAt(p,r2.startContainer,r2.startOffset);
       // דיאלוג: Enter עובר לדובר שדיבר לפני הנוכחי (ליאת, לודה, ליאת...). Tab פעמיים או Shift+Enter ממשיכים את אותו דובר
       if(!e.shiftKey&&tr.dialog!==false){
