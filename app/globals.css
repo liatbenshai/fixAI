@@ -222,3 +222,17 @@ select.mv{font-size:12px;padding:3px 4px;max-width:120px}
 .fl-handle{position:absolute;right:2px;top:-11px;width:18px;height:22px;line-height:22px;text-align:center;font-size:14px;color:var(--primary);
   background:var(--panel);border:1px solid var(--line);border-radius:5px;cursor:ns-resize;pointer-events:auto;user-select:none}
 .fieldsform .ff-main .ff-auto b{font-weight:600;color:var(--ink)}
+
+/* נקודות זמן ([[) */
+span.tm{display:inline-block;margin:0 3px;padding:0 6px;border-radius:9px;background:#fff3c4;border:1px solid #e6c65a;color:#7a5a00;
+  font-size:.78rem;line-height:1.5;vertical-align:1px;cursor:pointer;user-select:none;direction:ltr}
+span.tm::before{content:'⏱ ' attr(data-l)}
+span.tm:hover{background:#ffe48a}
+.tmlist{display:grid;gap:4px;max-height:220px;overflow-y:auto}
+.tmrow{display:flex;gap:4px;align-items:stretch}
+.tmgo{flex:1;display:flex;flex-direction:column;align-items:flex-start;gap:1px;text-align:right;background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:4px 8px;cursor:pointer;font:inherit;color:inherit;min-width:0}
+.tmgo b{font-size:13px;direction:ltr}
+.tmgo span{font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.tmgo:hover{border-color:var(--primary)}
+.tmdel{background:none;border:1px solid var(--line);border-radius:6px;color:var(--muted);cursor:pointer;padding:0 8px}
+#editor p.flash{background:#fff7d6;transition:background .3s}

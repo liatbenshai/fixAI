@@ -195,14 +195,15 @@ export default function FixTab({rules,settings,refreshRules,work=null,onSaveWork
   }
 
   /* ---------- פלט ---------- */
+  const fixTm=(p,t)=>p.querySelector('span.tm')?t.replace(/[ \u00a0]{2,}/g,' ').replace(/[ \u00a0]+$/,''):t;
   function previewParas(){
     const out=[];
     pv.current.querySelectorAll('p').forEach(p=>{
       const b=p.querySelector('b.sp');
       if(b){
         const name=b.textContent.replace(/:$/,'');
-        out.push({speaker:name,text:p.textContent.slice(b.textContent.length).replace(/^[\s ]+/,'')});
-      }else out.push({speaker:null,text:p.textContent,tag:p.classList.contains('tagline')});
+        out.push({speaker:name,text:fixTm(p,p.textContent.slice(b.textContent.length).replace(/^[\s ]+/,''))});
+      }else out.push({speaker:null,text:fixTm(p,p.textContent),tag:p.classList.contains('tagline')});
     });
     return out;
   }

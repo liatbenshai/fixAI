@@ -68,6 +68,13 @@ function tidyInner(p){
     n.data=t;if(t)prevSpace=/ $/.test(t);
   }
 }
+// כמה תווים יש מתחילת הפסקה עד הסמן (כולל שם הדובר)
+function caretOffsetIn(p){
+  const sel=getSelection();if(!sel.rangeCount)return 0;
+  const r=document.createRange();r.setStart(p,0);
+  try{r.setEnd(sel.getRangeAt(0).startContainer,sel.getRangeAt(0).startOffset);}catch(e){return 0;}
+  return r.toString().length;
+}
 // מציב את הסמן אחרי k תווים מתחילת הפסקה (כולל שם הדובר)
 function caretAtOffset(p,k){
   const w=document.createTreeWalker(p,NodeFilter.SHOW_TEXT);let n,left=k,last=null;
@@ -131,7 +138,7 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
   /* ---------- טעינה ---------- */
   useEffect(()=>{
     ed.current.innerHTML=work.html||'';
-    recount();updateNav(-1);
+    recount();updateNav(-1);listMarks();restorePos();
     autoConnectPedal();
     if(audioFile)loadFile(audioFile);
     else loadHandle(work.id).then(async h=>{
@@ -139,11 +146,11 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
       try{if(await h.queryPermission({mode:'read'})==='granted')loadFile(await h.getFile());}catch(e){}
     });
     const off=onPedalStatus(setPedal);
-    const flushOnHide=()=>{if(saveT.current)flush();};
+    const flushOnHide=()=>{savePos(true);if(saveT.current)flush();};
     // מעבר לחלון אחר או למחשב אחר: שומרים מיד, כדי שהמחשב השני יקבל את הגרסה האחרונה
     const onVis=()=>{if(document.visibilityState==='hidden')flushOnHide();};
     window.addEventListener('pagehide',flushOnHide);document.addEventListener('visibilitychange',onVis);window.addEventListener('blur',flushOnHide);
-    return ()=>{off();window.removeEventListener('pagehide',flushOnHide);document.removeEventListener('visibilitychange',onVis);window.removeEventListener('blur',flushOnHide);if(saveT.current)flush();};
+    return ()=>{off();window.removeEventListener('pagehide',flushOnHide);document.removeEventListener('visibilitychange',onVis);window.removeEventListener('blur',flushOnHide);savePos(false);if(saveT.current)flush();};
     // eslint-disable-next-line
   },[work.id]);
   useEffect(()=>()=>{if(src)URL.revokeObjectURL(src);},[src]);
@@ -166,6 +173,41 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
   async function reopen(){
     try{const f=await reopenHandle(handle);if(f)loadFile(f);else setErr('הדפדפן לא אישר את הגישה לקובץ. אפשר לפתוח אותו מחדש.');}
     catch(e){setErr('הקובץ לא נמצא במקום שבו היה. צריך לפתוח אותו מחדש.');setHandle(null);}
+  }
+
+  /* ---------- המקום האחרון: הקלטה וסמן, לכל עבודה (בענן, וגם במחשב הזה למקרה שהחלון נסגר) ---------- */
+  const lpKey='timlul-pos-'+work.id;
+  const posSaved=useRef(0),audioRestored=useRef(false);
+  function currentPos(){
+    const x=au.current;const pos={t:x&&x.src?+x.currentTime.toFixed(1):((work.meta&&work.meta.lastPos&&work.meta.lastPos.t)||0),at:Date.now()};
+    const sel=getSelection();
+    if(ed.current&&sel.rangeCount&&ed.current.contains(sel.anchorNode)){
+      const p=paraOf(sel.anchorNode,ed.current);
+      if(p){pos.p=[...ed.current.querySelectorAll('p')].indexOf(p);pos.o=caretOffsetIn(p);}
+    }else{const lp=lastPosOf();if(lp&&lp.p!=null){pos.p=lp.p;pos.o=lp.o;}}
+    return pos;
+  }
+  function lastPosOf(){
+    let loc=null;try{loc=JSON.parse(localStorage.getItem(lpKey));}catch(e){}
+    const cloud=work.meta&&work.meta.lastPos;
+    return [loc,cloud].filter(Boolean).sort((x,y)=>(y.at||0)-(x.at||0))[0]||null;
+  }
+  const workR=useRef(work);workR.current=work;
+  function savePos(toCloud){
+    const pos=currentPos();
+    try{localStorage.setItem(lpKey,JSON.stringify(pos));}catch(e){}
+    if(toCloud&&Date.now()-posSaved.current>3000){posSaved.current=Date.now();
+      onSave({meta:{...(workR.current.meta||{}),lastPos:pos}}).catch(()=>{});}
+  }
+  function restorePos(){
+    const lp=lastPosOf();if(!lp)return;
+    const ps=ed.current.querySelectorAll('p');const p=ps[Math.min(lp.p??-1,ps.length-1)];
+    if(p&&lp.p!=null){
+      ed.current.focus({preventScroll:true});caretAtOffset(p,lp.o||0);
+      requestAnimationFrame(()=>{if(focusPct())toLine(p.getBoundingClientRect().top,false);else p.scrollIntoView({block:'center'});});
+      p.classList.add('flash');setTimeout(()=>p.classList.remove('flash'),1500);
+    }
+    if(lp.t)setMsg('חזרת למקום שבו עצרת'+(lp.t?' ('+fmtTime(lp.t,true)+' בהקלטה)':'')+'.');
   }
 
   /* ---------- נגן ---------- */
@@ -373,6 +415,7 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
     if(e.clientX>box.right-44){e.preventDefault();seekTo(timeAt(p));if(a()&&a().paused)play();}
   }
   function onClick(e){
+    if(e.target.classList&&e.target.classList.contains('tm')){seekTo(Math.max(0,(+e.target.dataset.s||0)-1));return;}
     // Ctrl/Alt ולחיצה תמיד מקפיצים. לחיצה רגילה, לפי ההגדרה: גם כשההקלטה עצורה, או תמיד
     const cs=P.clickSeek||'ctrl';
     const plain=cs==='always'||(cs==='paused'&&a()&&a().paused);
@@ -411,7 +454,48 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
     addEventListener('pointermove',mv);addEventListener('pointerup',up);
   }
 
-  function onInput(){lastType.current=Date.now();followCaret();
+  /* ---------- נקודות זמן: [[ בתמליל ---------- */
+  // הסימן הוא תג ריק (השעה מוצגת ב-CSS), ולכן לא נכנס לייצוא ולא ללמידה
+  const [tms,setTms]=useState([]);
+  const tmCount=useRef(0);
+  const listMarks=useCallback(()=>{
+    if(!ed.current)return;
+    const ps=[...ed.current.querySelectorAll('p')];
+    const all=[...ed.current.querySelectorAll('span.tm')];tmCount.current=all.length;
+    setTms(all.map(m=>{
+      const p=paraOf(m,ed.current);
+      const r=document.createRange();r.setStart(p,0);r.setEndBefore(m);
+      const before=r.toString().slice(-40).replace(/^[^:]*:/,'');
+      return {el:m,t:+m.dataset.s,line:ps.indexOf(p)+1,before};
+    }));
+  },[]);
+  function insertTimeMark(){
+    const sel=getSelection();if(!sel.rangeCount)return false;
+    const r=sel.getRangeAt(0);const n=r.startContainer,o=r.startOffset;
+    if(n.nodeType!==3||o<2)return false;
+    const two=n.data.slice(o-2,o);if(two!=='[['&&two!==']]')return false;
+    const p=paraOf(n,ed.current);if(!p)return false;
+    const x=a();
+    let t=x&&x.src?x.currentTime:null;
+    n.deleteData(o-2,2);
+    if(t==null)t=timeAt(p,n,o-2);
+    if(t==null)t=0;
+    const m=document.createElement('span');m.className='tm';m.contentEditable='false';
+    m.dataset.s=t.toFixed(1);m.dataset.l=fmtTime(t,true);m.title='נקודת זמן '+fmtTime(t,true)+'. לחיצה מקפיצה את ההקלטה לכאן';
+    const rr=document.createRange();rr.setStart(n,o-2);rr.insertNode(m);
+    const c=document.createRange();c.setStartAfter(m);c.collapse(true);sel.removeAllRanges();sel.addRange(c);
+    listMarks();
+    if(!(x&&x.src))setMsg('אין הקלטה פתוחה, אז הזמן של נקודת הזמן משוער לפי חותמות הזמן של התמליל.');
+    return true;
+  }
+  function goMark(m){
+    m.el.scrollIntoView({block:'center',behavior:'smooth'});
+    seekTo(Math.max(0,m.t-1));
+    const p=paraOf(m.el,ed.current);if(p){p.classList.add('flash');setTimeout(()=>p.classList.remove('flash'),900);}
+  }
+  function delMark(m){m.el.remove();listMarks();dirty();}
+
+  function onInput(){lastType.current=Date.now();if(insertTimeMark())dirty();else if(ed.current.querySelectorAll('span.tm').length!==tmCount.current)listMarks();followCaret();
     if(!ed.current.querySelector('p')&&ed.current.textContent){const p=document.createElement('p');while(ed.current.firstChild)p.appendChild(ed.current.firstChild);ed.current.appendChild(p);}
     dirty();}
 
@@ -610,8 +694,9 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
           </div>}
         {src&&<input className="seek" type="range" min={0} max={dur||0} step={0.1} value={cur} dir="ltr"
           onChange={e=>seekTo(+e.target.value)} style={{'--p':pct+'%'}}/>}
-        <audio ref={au} src={src||undefined} preload="auto" onTimeUpdate={onTime} onPlay={()=>setPlaying(true)} onPause={()=>setPlaying(false)}
-          onLoadedMetadata={e=>{if(isFinite(e.target.duration)){setDur(e.target.duration);audioMeta(e.target.duration);}e.target.playbackRate=+P.rate||1;timesCache.current=null;}}
+        <audio ref={au} src={src||undefined} preload="auto" onTimeUpdate={onTime} onPlay={()=>setPlaying(true)} onPause={()=>{setPlaying(false);setTimeout(()=>savePos(true),50);}}
+          onLoadedMetadata={e=>{if(isFinite(e.target.duration)){setDur(e.target.duration);audioMeta(e.target.duration);}e.target.playbackRate=+P.rate||1;timesCache.current=null;
+            if(!audioRestored.current){audioRestored.current=true;const lp=lastPosOf();if(lp&&lp.t&&lp.t<(e.target.duration||1e9))e.target.currentTime=lp.t;}}}
           onError={()=>src&&setErr('הדפדפן לא מצליח לנגן את הקובץ הזה. אם זה WMA, צריך להמיר אותו ל-MP3 או M4A.')}/>
         {err&&<div className="pl-err">{err}</div>}
       </div>
@@ -650,6 +735,15 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
             <button className="btn btn-ghost btn-sm" onClick={addSpeaker}>+ דובר</button>
             <datalist id="clientNames">{((work.meta&&work.meta.client)||[]).map(c=><option key={c.name} value={c.name}/>)}</datalist>
             <p className="tip">לחיצה על שם משנה אותו בכל התמליל. ב-⋯ אפשר להחליף בין שני דוברים או לאחד דובר לתוך אחר. להחלפת דובר בפסקה אחת: מקלידים את הקוד ואז Tab. בתחילת פסקה זה מחליף את הדובר שלה, ובאמצע פסקה זה פותח פסקה חדשה לדובר הזה.</p>
+          </div>
+
+          <div className="side-card">
+            <h3>נקודות זמן {tms.length?'('+tms.length+')':''}</h3>
+            {!tms.length?<p className="tip" style={{marginTop:0}}>מקלידים [[ בתמליל, ונכנסת נקודת זמן מהמקום שבו ההקלטה עומדת. טוב למקומות לא ברורים שרוצים לחזור אליהם.</p>:
+            <div className="tmlist">{tms.map((m,i)=>(
+              <div key={i} className="tmrow"><button className="tmgo" onClick={()=>goMark(m)} title="מעבר למקום ולזמן בהקלטה">
+                <b>{fmtTime(m.t,true)}</b><span>שורה {m.line}{m.before?': …'+m.before:''}</span></button>
+                <button className="tmdel" onClick={()=>delMark(m)} title="מחיקת נקודת הזמן">×</button></div>))}</div>}
           </div>
 
           <div className="side-card">
