@@ -127,7 +127,7 @@ export default function FixTab({rules,settings,refreshRules,work=null,onSaveWork
     const learned=rules.filter(r=>r.source!=='manual');
     const th={autoConf:settings.autoConf,autoMin:settings.autoMin,flagConf:settings.flagConf};
     const tr=typingOf(settings);
-    const raw2=tr.numberWords||tr.dates?convertText(raw,{threshold:tr.numberWords?11:Infinity,dates:!!tr.dates}):raw;
+    const raw2=tr.dates?convertText(raw,{threshold:Infinity,dates:true,monthNames:false}):raw;
     const res=runPipeline(raw2,{
       opts,params:settings.params,year:meta.fYear,kwText:settings.kw,speakerMap,genderMap,
       alwaysRules:rules.filter(r=>r.source==='manual'&&r.mode!=='off').map(r=>({find:r.wrong,replace:r.right,word:r.word})),
