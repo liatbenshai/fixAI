@@ -247,3 +247,4 @@ span.tm:hover{background:#ffe48a}
 .sptable tr.fullrow input{width:100%;font-size:12px}
 /* הסרגל העליון נשאר גלוי בגלילה */
 .tabs{position:sticky;top:0;z-index:60}
+.markinfo .mi-where{font-size:13px;margin-bottom:3px}

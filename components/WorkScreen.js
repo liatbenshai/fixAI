@@ -11,6 +11,7 @@ import {listTemplates,templateIdFor} from '../lib/templates.js';
 import {exportWord} from '../lib/export.js';
 import FieldsForm,{useTemplateFields} from './FieldsForm.js';
 import {varsFor} from '../lib/fields.js';
+import {updateRule} from '../lib/db.js';
 import {shortOf,kindOf,fullNamesFor} from '../lib/names.js';
 import {orderOf,folderOf,baseName} from '../lib/folders.js';
 import {onPedal,onPedalStatus,autoConnectPedal,connectPedal,pedalSupported,DEFAULT_PLAYER} from '../lib/pedal.js';
@@ -666,7 +667,20 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
     let info=null;const m=ms[i];
     if(m&&m.dataset.id){const r=rulesById.current.get(m.dataset.id);if(r){const c=m.dataset.ctx;info={auto:m.classList.contains('lrn-a'),r,ctx:c||'',cs:c&&r.contexts?r.contexts[c]:null};}}
     else if(m&&m.classList.contains('kw'))info={kw:true};
+    if(info&&m){
+      const p=paraOf(m,ed.current);
+      info.word=m.textContent;info.line=p?[...ed.current.querySelectorAll('p')].indexOf(p)+1:0;
+      info.same=m.dataset.id?ms.filter(x=>x.dataset.id===m.dataset.id).length:0;
+    }
     setNav({cur:i,count:ms.length,info});
+  }
+  // "תמיד תקין": מכבה את הכלל ומוריד את כל הסימונים שלו בתמליל
+  async function ruleOff(r){
+    if(!confirm(`לא לסמן יותר את "${r.wrong}" כחשוד? כל ${nav.info.same} הסימונים שלו בתמליל יורדו.`))return;
+    ed.current.querySelectorAll(MARK_SEL).forEach(m=>{if(m.dataset.id===r.id)m.replaceWith(document.createTextNode(m.textContent));});
+    ed.current.normalize();dirty();
+    try{await updateRule(r.id,{mode:'off'});refreshRules();}catch(e){setMsg('לא הצלחתי לשמור בזיכרון: '+e.message);}
+    const left=marks().length;updateNav(left?Math.min(nav.cur,left-1):-1);
   }
   function markNav(dir){
     const ms=marks();if(!ms.length){updateNav(-1);return;}
@@ -817,6 +831,7 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
             <div className="row"><button className="btn btn-ghost btn-sm" onClick={nextUnpunct} title="פסקאות שלא מסתיימות בנקודה, פסיק, סימן שאלה וכו'">פסקה בלי פיסוק בסוף ›</button>
               {np!=null&&<span className="count">{np?np+' פסקאות':'אין ✓'}</span>}</div>
             {nav.cur>=0&&<div className="markinfo" style={{marginTop:8}}>
+              {nav.info&&nav.info.word&&<div className="mi-where">שורה {nav.info.line}: <b>"{nav.info.word}"</b>{nav.info.same>1?<span className="ex"> (מופיע {nav.info.same} פעמים)</span>:null}</div>}
               {nav.info&&nav.info.r&&(nav.info.auto
                 ?<span>תוקן לבד: <b>{nav.info.r.wrong}</b> ← <b>{nav.info.r.right}</b></span>
                 :<span>חשוד: אולי <b>{nav.info.r.right}</b>?</span>)}
@@ -828,6 +843,8 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
                   :<button className="btn btn-primary btn-sm" onClick={()=>resolveMark(nav.info.r.right)}>להחליף</button>)}
                 <button className="btn btn-ok btn-sm" onClick={()=>resolveMark()}>✓ תקין</button>
               </div>
+              {nav.info&&nav.info.r&&!nav.info.auto&&nav.info.same>1&&<button className="btn btn-ghost btn-sm" style={{marginTop:4}} onClick={()=>ruleOff(nav.info.r)}>
+                "{nav.info.r.wrong}" תמיד תקין, לא לסמן יותר</button>}
             </div>}
           </div>
 
