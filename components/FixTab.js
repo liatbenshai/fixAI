@@ -16,8 +16,8 @@ import {varsFor} from '../lib/fields.js';
 import {fullNamesFor} from '../lib/names.js';
 import {followCaretWindow} from '../lib/typewriter.js';
 import {fmtTime} from '../lib/doc.js';
-import {convertText} from '../lib/numbers.js';
-import {typingBeforeKey,typingAfterWord,numbersOnLeave,typingOf} from '../lib/typing.js';
+import {convertText,numStylesOf,mergeNumStyles} from '../lib/numbers.js';
+import {typingBeforeKey,typingAfterWord,numbersOnLeave,typingOf,prePassOf} from '../lib/typing.js';
 
 // דובר בלי שם: מספור נפרד לכל מין, לפי סדר ההופעה
 function autoLabels(rows){
@@ -25,7 +25,7 @@ function autoLabels(rows){
   return rows.map(r=>({...r,label:r.name.trim()||(r.gender==='f'?'דוברת '+(++f):'דובר '+(++m))}));
 }
 
-export default function FixTab({rules,settings,refreshRules,work=null,onSaveWork=null}){
+export default function FixTab({rules,settings,setSettings,refreshRules,work=null,onSaveWork=null}){
   const [raw,setRaw]=useState('');
   const [rows,setRows]=useState([]);
   const [meta,setMeta]=useState({fName:'',fDate:'',fLen:'',fYear:'',fOrder:''});
@@ -126,8 +126,8 @@ export default function FixTab({rules,settings,refreshRules,work=null,onSaveWork
     lab.forEach(r=>{speakerMap[r.orig]=r.label;genderMap[r.label]=r.gender;});
     const learned=rules.filter(r=>r.source!=='manual');
     const th={autoConf:settings.autoConf,autoMin:settings.autoMin,flagConf:settings.flagConf};
-    const tr=typingOf(settings);
-    const raw2=tr.dates?convertText(raw,{threshold:Infinity,dates:true,monthNames:false}):raw;
+    const pre=prePassOf(settings);
+    const raw2=pre?convertText(raw,pre):raw;
     const res=runPipeline(raw2,{
       opts,params:settings.params,year:meta.fYear,kwText:settings.kw,speakerMap,genderMap,
       alwaysRules:rules.filter(r=>r.source==='manual'&&r.mode!=='off').map(r=>({find:r.wrong,replace:r.right,word:r.word})),
@@ -227,7 +227,8 @@ export default function FixTab({rules,settings,refreshRules,work=null,onSaveWork
     if(incremental&&base===finalContent){if(!silent)setMsg('אין עריכות חדשות מאז הלמידה האחרונה.');return;}
     setBusy(true);
     try{
-      const L=learnFromPair(base,finalContent,rules);
+      const L=learnFromPair(base,finalContent,rules,numStylesOf(settings).after);
+      const ns=mergeNumStyles(settings,L.numStyles);if(ns&&setSettings)setSettings(ns.patch);
       if(incremental){const k2={};L.candidates.forEach(c=>{const k=c.wrong+'\u0001'+c.right;if(L.kept[k])k2[k]=L.kept[k];});L.kept=k2;}
       const s=await saveLearning(rules,L,'edit');
       await saveJob({name:meta.fName||null,kind:'edit',raw:incremental?null:raw,baseline:base,final:plainText(),
@@ -236,7 +237,7 @@ export default function FixTab({rules,settings,refreshRules,work=null,onSaveWork
       if(work&&onSaveWork){clearTimeout(saveT.current);saveT.current=null;
         await onSaveWork({learned_from:finalContent,status:'done',meta:{...((workR.current&&workR.current.meta)||{}),lastLearn:{at:new Date().toISOString(),msg:`נשמר בזיכרון: ${s.added} טעויות חדשות נלמדו, ${s.confirmed} תיקונים חיזקו טעויות מוכרות.`}},html:pv.current.innerHTML.replace(/ cur"/g,'"').replace(/ class="cur"/g,'')});}
       await refreshRules();
-      setMsg(`נשמר בזיכרון: ${s.added} טעויות חדשות נלמדו, ${s.confirmed} תיקונים חיזקו טעויות מוכרות.`);
+      setMsg(`נשמר בזיכרון: ${s.added} טעויות חדשות נלמדו, ${s.confirmed} תיקונים חיזקו טעויות מוכרות.`+(ns?' '+ns.msg:''));
     }catch(e){setMsg('הלמידה לא נשמרה: '+e.message);}
     setBusy(false);
   }

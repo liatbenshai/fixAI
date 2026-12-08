@@ -91,12 +91,17 @@ export default function Home(){
   // ערכת העיצוב שנבחרה בהגדרות
   useEffect(()=>{const t=settings.theme||'brand';const h=document.documentElement;if(t&&t!=='classic')h.dataset.theme=t;else delete h.dataset.theme;},[settings.theme]);
   const workRef=useRef(null);workRef.current=work;
+  // שמירות של העבודה שעוד בדרך לענן: בזמן הזה לא מושכים גרסה "חדשה" (זו שלנו)
+  const inflight=useRef(0);
   const saveWork=useCallback(async patch=>{
     const id=workRef.current&&workRef.current.id;
     if(!id)return;
     setWork(w=>w&&w.id===id?{...w,...patch}:w);
-    const updated_at=await updateWork(id,patch);
-    setWork(w=>w&&w.id===id?{...w,updated_at}:w);
+    inflight.current++;
+    try{
+      const updated_at=await updateWork(id,patch);
+      setWork(w=>w&&w.id===id?{...w,updated_at}:w);
+    }finally{inflight.current--;}
   },[]);
 
   // עבודה מכמה מחשבים: כשחוזרים לחלון, מושכים את מה שהשתנה במחשב אחר (הגדרות, כללים, והעבודה הפתוחה)
@@ -115,6 +120,7 @@ export default function Home(){
         await new Promise(r=>setTimeout(r,600));
         const st=await workStamp(w.id);
         const cur=workRef.current;
+        if(inflight.current)return;
         // השוואה של שוויון ולא של "מאוחר יותר", כי השעון בשני מחשבים לא תמיד זהה
         if(st&&cur&&cur.id===w.id&&cur.updated_at&&Date.parse(st)!==Date.parse(cur.updated_at)){
           const fresh=await getWork(w.id);
@@ -163,9 +169,9 @@ export default function Home(){
       </div></div>}
       {tab==='work'&&work&&<WorkScreen key={work.id+':'+rev} work={work} rules={rules} settings={settings} setSettings={setSettings}
         refreshRules={refreshRules} audioFile={audioFile} onSave={saveWork} goReview={()=>setTab('fix')}/>}
-      {work?(tab==='fix'&&<FixTab key={work.id+':'+rev} work={work} onSaveWork={saveWork} rules={rules} settings={settings} refreshRules={refreshRules}/>)
-        :<div style={{display:tab==='fix'?'block':'none'}}><FixTab key="free" rules={rules} settings={settings} refreshRules={refreshRules}/></div>}
-      {tab==='pair'&&<PairTab rules={rules} settings={settings} refreshRules={refreshRules}/>}
+      {work?(tab==='fix'&&<FixTab key={work.id+':'+rev} work={work} onSaveWork={saveWork} rules={rules} settings={settings} setSettings={setSettings} refreshRules={refreshRules}/>)
+        :<div style={{display:tab==='fix'?'block':'none'}}><FixTab key="free" rules={rules} settings={settings} setSettings={setSettings} refreshRules={refreshRules}/></div>}
+      {tab==='pair'&&<PairTab rules={rules} settings={settings} setSettings={setSettings} refreshRules={refreshRules}/>}
       {tab==='memory'&&<MemoryTab rules={rules} settings={settings} refreshRules={refreshRules}/>}
       {tab==='settings'&&<SettingsTab settings={settings} setSettings={setSettings}/>}
     </>

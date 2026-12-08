@@ -3,10 +3,11 @@ import {useState} from 'react';
 import {runPipeline} from '../lib/engine.js';
 import {learnFromPair,contentOfLines,contentOfText,ruleKey,ctxLabel} from '../lib/learn.js';
 import {saveLearning,saveJob} from '../lib/db.js';
+import {numStylesOf,mergeNumStyles} from '../lib/numbers.js';
 import {readTextFile} from '../lib/files.js';
 
 // לימוד מעבודות שכבר הסתיימו: הפלט הגולמי של תוכנת התמלול מול קובץ הוורד הסופי
-export default function PairTab({rules,settings,refreshRules}){
+export default function PairTab({rules,settings,setSettings,refreshRules}){
   const [raw,setRaw]=useState('');const [rawName,setRawName]=useState('');
   const [fin,setFin]=useState('');const [finName,setFinName]=useState('');
   const [res,setRes]=useState(null);
@@ -22,7 +23,7 @@ export default function PairTab({rules,settings,refreshRules}){
     const r=runPipeline(raw,{opts:{...settings.opts,optKw:false,optForeign:false},params:settings.params,year:'',kwText:'',
       alwaysRules:rules.filter(x=>x.source==='manual'&&x.mode!=='off').map(x=>({find:x.wrong,replace:x.right,word:x.word}))});
     const base=contentOfLines(r.baseline);
-    const L=learnFromPair(base,contentOfText(fin),rules);
+    const L=learnFromPair(base,contentOfText(fin),rules,numStylesOf(settings).after);
     const known=new Set(rules.map(x=>ruleKey(x.wrong,x.right)));
     const fresh=L.candidates.filter(c=>!known.has(ruleKey(c.wrong,c.right)));
     // חשודים כרעש: תיקון חד-פעמי של מילה שנשארה כמו שהיא הרבה פעמים
@@ -44,7 +45,8 @@ export default function PairTab({rules,settings,refreshRules}){
       const s=await saveLearning(rules,L,'pair',acc);
       await saveJob({name:finName||rawName||null,kind:'pair',raw,baseline:res.base,final:fin,summary:{...s,changed:L.stats.changed}});
       await refreshRules();
-      setMsg(`נשמר בזיכרון: ${s.added} טעויות חדשות, ${s.confirmed} תיקונים חיזקו טעויות מוכרות.`);
+      const ns=mergeNumStyles(settings,L.numStyles);if(ns&&setSettings)setSettings(ns.patch);
+      setMsg(`נשמר בזיכרון: ${s.added} טעויות חדשות, ${s.confirmed} תיקונים חיזקו טעויות מוכרות.`+(ns?' '+ns.msg:''));
       setRes(null);setRaw('');setFin('');setRawName('');setFinName('');
     }catch(e){setMsg('לא נשמר: '+e.message);}
     setBusy(false);

@@ -6,7 +6,9 @@ import {parseLines,tsSeconds} from '../lib/engine.js';
 import {CODES,colorOf} from '../lib/speakers.js';
 import {canPick,pickAudio,reopenHandle,loadHandle,saveHandle,mb} from '../lib/audio.js';
 import {autoCorrectAtCaret,isTrigger,useAutocorrect,upsertAutocorrect,wordAtCaret} from '../lib/autocorrect.js';
-import {typingBeforeKey,typingAfterWord,numbersOnLeave,typingOf,tagsOf,insertTag,endsWithMark} from '../lib/typing.js';
+import {typingBeforeKey,typingAfterWord,numbersOnLeave,typingOf,tagsOf,insertTag,endsWithMark,applyNumStyles,undoNumStyles} from '../lib/typing.js';
+import {numStylesOf} from '../lib/numbers.js';
+import {putDraft,getDraft,delDraft} from '../lib/draft.js';
 import {listTemplates,templateIdFor} from '../lib/templates.js';
 import {exportWord} from '../lib/export.js';
 import FieldsForm,{useTemplateFields} from './FieldsForm.js';
@@ -18,7 +20,15 @@ import {orderOf,folderOf,baseName} from '../lib/folders.js';
 import {onPedal,onPedalStatus,autoConnectPedal,connectPedal,pedalSupported,DEFAULT_PLAYER} from '../lib/pedal.js';
 
 const MARK_SEL='mark.lrn-a,mark.lrn-f,mark.kw,mark.gen';
-const cleanHtml=h=>h.replace(/ class="now"/g,'').replace(/ cur"/g,'"').replace(/ class="cur"/g,'');
+// מספרי השורות: נכתבים ב-data-n ולא במונה של CSS, כי המונה מאט כל הקשה בתמליל של כמה שעות
+function renumber(root){
+  if(!root)return;let n=0;
+  for(let el=root.firstElementChild;el;el=el.nextElementSibling){
+    if(el.nodeName!=='P')continue;const v=String(++n);
+    if(el.getAttribute('data-n')!==v)el.setAttribute('data-n',v);
+  }
+}
+const cleanHtml=h=>h.replace(/ data-n="\d*"/g,'').replace(/ class="now"/g,'').replace(/ cur"/g,'"').replace(/ class="cur"/g,'');
 
 /* ---------- עזרים לעריכה ---------- */
 function paraOf(node,root){
@@ -124,17 +134,34 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
   const [msg,setMsg]=useState('');
   const [busy,setBusy]=useState(false);
   const [err,setErr]=useState('');
+  // צורת מספר שנלמדה עכשיו (סעיף 3): {word,n,undo}
+  const [styleNote,setStyleNote]=useState(null);
   const saveT=useRef(null),lastType=useRef(0),nowP=useRef(null),timesCache=useRef(null);
 
   /* ---------- שמירה ---------- */
+  /* כל שמירה נכתבת קודם לגיבוי מקומי בדפדפן, ורק אז לענן. אם הענן נכשל (אינטרנט, סגירת חלון),
+     הגיבוי נשאר, השמירה מנסה שוב לבד, ובפתיחה הבאה מוצע לשחזר. כך שום הקלדה לא הולכת לאיבוד */
+  const draftKey='timlul-draft-'+work.id;
+  const edEl=useRef(null),seq=useRef(0),unsaved=useRef(false),retryT=useRef(null);
   const flush=useCallback(()=>{
-    clearTimeout(saveT.current);saveT.current=null;
-    if(!ed.current)return;
-    setSaved('שומרת...');
-    onSave({html:cleanHtml(ed.current.innerHTML),speakers:spRef.current}).then(()=>setSaved('נשמר בענן '+new Date().toLocaleTimeString('he-IL',{hour:'2-digit',minute:'2-digit'}))).catch(e=>setSaved('השמירה נכשלה: '+e.message));
-  },[onSave]);
+    clearTimeout(saveT.current);saveT.current=null;clearTimeout(retryT.current);
+    const el=ed.current||edEl.current;if(!el)return;
+    const html=cleanHtml(el.innerHTML),my=++seq.current;
+    const wrote=putDraft(draftKey,{html,speakers:spRef.current,at:Date.now()});
+    unsaved.current=true;setSaved('שומרת...');
+    onSave({html,speakers:spRef.current}).then(()=>{
+      if(my!==seq.current)return;
+      unsaved.current=false;wrote.then(()=>{if(my===seq.current)delDraft(draftKey);});
+      setSaved('נשמר בענן '+new Date().toLocaleTimeString('he-IL',{hour:'2-digit',minute:'2-digit'}));
+    }).catch(e=>{
+      if(my!==seq.current)return;
+      setSaved('לא נשמר בענן ('+e.message+'). שמור במחשב, מנסה שוב...');
+      retryT.current=setTimeout(()=>{if(my===seq.current)flush();},15000);
+    });
+  // eslint-disable-next-line
+  },[onSave,draftKey]);
   const dirty=useCallback(()=>{
-    timesCache.current=null;setSaved('שומרת...');
+    unsaved.current=true;timesCache.current=null;setSaved('שומרת...');
     clearTimeout(saveT.current);saveT.current=setTimeout(flush,2000);
   },[flush]);
   const recount=useCallback(()=>{
@@ -143,8 +170,15 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
   },[]);
 
   /* ---------- טעינה ---------- */
+  // גיבוי מקומי שלא הגיע לענן: מציעים לשחזר
+  const [draft,setDraft]=useState(null);
   useEffect(()=>{
-    ed.current.innerHTML=work.html||'';
+    ed.current.innerHTML=work.html||'';edEl.current=ed.current;
+    renumber(ed.current);
+    let rnf=0;const mo=new MutationObserver(()=>{if(!rnf)rnf=requestAnimationFrame(()=>{rnf=0;renumber(ed.current||edEl.current);});});
+    mo.observe(ed.current,{childList:true});
+    const loaded=cleanHtml(ed.current.innerHTML);
+    getDraft(draftKey).then(d=>{if(d&&d.html&&d.html!==loaded)setDraft(d);else if(d)delDraft(draftKey);});
     recount();updateNav(-1);listMarks();restorePos();
     autoConnectPedal();
     if(audioFile)loadFile(audioFile);
@@ -158,8 +192,11 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
     const onVis=()=>{if(document.visibilityState==='hidden')flushOnHide();};
     const saveNow=()=>{savePos(true,true);flush();};
     window.addEventListener('timlul-save',saveNow);
+    // סגירת החלון כשיש שינוי שלא הגיע לענן: שומרים, והדפדפן שואל לפני שסוגרים
+    const onLeave=e=>{if(saveT.current)flush();if(unsaved.current){e.preventDefault();e.returnValue='';}};
+    window.addEventListener('beforeunload',onLeave);
     window.addEventListener('pagehide',flushOnHide);document.addEventListener('visibilitychange',onVis);window.addEventListener('blur',flushOnHide);
-    return ()=>{off();window.removeEventListener('pagehide',flushOnHide);window.removeEventListener('timlul-save',saveNow);document.removeEventListener('visibilitychange',onVis);window.removeEventListener('blur',flushOnHide);savePos(true,true);if(saveT.current)flush();};
+    return ()=>{off();mo.disconnect();cancelAnimationFrame(rnf);window.removeEventListener('beforeunload',onLeave);window.removeEventListener('pagehide',flushOnHide);window.removeEventListener('timlul-save',saveNow);document.removeEventListener('visibilitychange',onVis);window.removeEventListener('blur',flushOnHide);savePos(true,true);if(saveT.current)flush();};
     // eslint-disable-next-line
   },[work.id]);
   useEffect(()=>()=>{if(src)URL.revokeObjectURL(src);},[src]);
@@ -397,7 +434,7 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
     if(e.altKey&&!e.ctrlKey&&/^Digit[1-9]$/.test(e.code)){const t=allTags[+e.code.slice(5)-1];if(t){e.preventDefault();insertTag(t,tags.block.includes(t));recount();dirty();}return;}
     const tr=typingOf(settings);
     if(typingBeforeKey(e,tr))return;
-    if(isTrigger(e)){if(settings.autocorrectOn!==false)autoCorrectAtCaret(ac.map);typingAfterWord(e,tr);}
+    if(isTrigger(e)){if(settings.autocorrectOn!==false)autoCorrectAtCaret(ac.map);typingAfterWord(e,tr,learnStyle);}
     const sel=getSelection();if(!sel.rangeCount)return;
     const r=sel.getRangeAt(0);
     const p=paraOf(r.startContainer,ed.current);
@@ -858,6 +895,32 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
     finish(true);
   }
 
+  function restoreDraft(){
+    const d=draft;if(!d)return;
+    ed.current.innerHTML=d.html;
+    if(Array.isArray(d.speakers)&&d.speakers.length){spRef.current=d.speakers;setSpeakers(d.speakers);}
+    recount();listMarks();setDraft(null);flush();
+  }
+
+  /* ---------- צורות מספרים: נלמדות מיד כשאת כותבת "סעיף 3" ומוחלות על כל התמליל ---------- */
+  function learnStyle(word){
+    const st=numStylesOf(settings);if(st.after.includes(word))return;
+    const after=[...st.after,word];
+    setSettings({numStyles:{...(settings.numStyles||{}),after,removed:(st.removed||[]).filter(x=>x!==word)}});
+    const sel=getSelection();let cp=sel.rangeCount?sel.anchorNode:null;
+    while(cp&&cp.nodeName!=='P')cp=cp.parentNode;
+    const r=applyNumStyles(ed.current,{...st,after},cp);
+    if(r.n)dirty();
+    setStyleNote({word,n:r.n,undo:r.undo});
+  }
+  function undoStyle(){
+    const s=styleNote;if(!s)return;
+    if(undoNumStyles(s.undo))dirty();
+    const st=numStylesOf(settings);
+    setSettings({numStyles:{...(settings.numStyles||{}),after:st.after.filter(x=>x!==s.word),removed:[...(st.removed||[]).filter(x=>x!==s.word),s.word]}});
+    setStyleNote(null);
+  }
+
   /* ---------- סיום ולמידה ---------- */
   // fromExport: למידה אוטומטית אחרי ייצוא (העבודה גמורה), בלי לסמן אותה כסגורה
   async function finish(fromExport){
@@ -866,6 +929,7 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
       const res=await learnEdits({rules,settings,baseline:work.baseline,learnedFrom:work.learned_from,
         paras:readParas(ed.current),name:work.name,raw:work.raw});
       clearTimeout(saveT.current);saveT.current=null;
+      if(res.numStyles)setSettings(res.numStyles.patch);
       const lastLearn={at:new Date().toISOString(),msg:res.msg};
       await onSave({html:cleanHtml(ed.current.innerHTML),speakers,learned_from:res.learnedFrom,meta:{...(workR.current.meta||{}),lastLearn},...(fromExport?{}:{status:'done'})});
       if(fromExport){if(!res.none)await refreshRules();setMsg(m=>m+' '+res.msg);setBusy(false);return;}
@@ -914,6 +978,10 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
       <div className="ws-body" style={{'--sidew':sideW+'px'}}>
         <div className="side-resize" style={{left:sideW-4}} onPointerDown={dragSide} title="גררי כדי להרחיב או לצמצם את הפאנל"/>
         <div className="ws-pagewrap">
+          {draft&&<div className="draft-note" role="alert">
+            נמצא במחשב הזה נוסח של העבודה שלא הגיע לענן (מ-{new Date(draft.at).toLocaleString('he-IL',{day:'numeric',month:'numeric',hour:'2-digit',minute:'2-digit'})}).
+            <button className="btn btn-run btn-sm" onClick={restoreDraft}>לשחזר אותו</button>
+            <button className="btn btn-ghost btn-sm" onClick={()=>{delDraft(draftKey);setDraft(null);}}>להשאיר את מה שבענן</button></div>}
           <div className={'ws-page'+(focusPct()?' has-line':'')} ref={pageRef}>
             <div ref={ed} id="editor" contentEditable suppressContentEditableWarning spellCheck={false}
               onKeyDown={onKeyDown} onKeyUp={e=>{if(/^(Enter|Tab|Backspace|Arrow(Up|Down)|Page(Up|Down))$/.test(e.key)||(e.ctrlKey&&/^(Home|End)$/.test(e.key)))followCaret();}}
@@ -921,6 +989,10 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
           </div>
           {(focusPct()>0||lineDrag!=null)&&<div className={'focusline'+(lineDrag!=null?' drag':'')} style={{top:(lineDrag??focusPct())+'%'}}>
             <span className="fl-handle" onPointerDown={dragLine} title="קו הכתיבה: גררי למעלה או למטה">▸</span></div>}
+          {styleNote&&<div className="style-note" role="status">
+            למדתי: מספר אחרי "{styleNote.word}" נכתב בספרות{styleNote.n?`, ועדכנתי ${styleNote.n} פסקאות בתמליל`:''}.
+            <button className="lnk" onClick={undoStyle}>ביטול</button>
+            <button className="lnk" onClick={()=>setStyleNote(null)} title="סגירה">✕</button></div>}
         </div>
 
         <aside className="ws-side">
