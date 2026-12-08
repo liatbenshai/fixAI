@@ -149,11 +149,11 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
       try{if(await h.queryPermission({mode:'read'})==='granted')loadFile(await h.getFile());}catch(e){}
     });
     const off=onPedalStatus(setPedal);
-    const flushOnHide=()=>{savePos(true);if(saveT.current)flush();};
+    const flushOnHide=()=>{savePos(true,true);if(saveT.current)flush();};
     // מעבר לחלון אחר או למחשב אחר: שומרים מיד, כדי שהמחשב השני יקבל את הגרסה האחרונה
     const onVis=()=>{if(document.visibilityState==='hidden')flushOnHide();};
     window.addEventListener('pagehide',flushOnHide);document.addEventListener('visibilitychange',onVis);window.addEventListener('blur',flushOnHide);
-    return ()=>{off();window.removeEventListener('pagehide',flushOnHide);document.removeEventListener('visibilitychange',onVis);window.removeEventListener('blur',flushOnHide);savePos(false);if(saveT.current)flush();};
+    return ()=>{off();window.removeEventListener('pagehide',flushOnHide);document.removeEventListener('visibilitychange',onVis);window.removeEventListener('blur',flushOnHide);savePos(true,true);if(saveT.current)flush();};
     // eslint-disable-next-line
   },[work.id]);
   useEffect(()=>()=>{if(src)URL.revokeObjectURL(src);},[src]);
@@ -181,29 +181,43 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
   /* ---------- המקום האחרון: הקלטה וסמן, לכל עבודה (בענן, וגם במחשב הזה למקרה שהחלון נסגר) ---------- */
   const lpKey='timlul-pos-'+work.id;
   const posSaved=useRef(0),audioRestored=useRef(false);
-  function currentPos(){
-    const x=au.current;const pos={t:x&&x.src?+x.currentTime.toFixed(1):((work.meta&&work.meta.lastPos&&work.meta.lastPos.t)||0),at:Date.now()};
+  // המקום הידוע האחרון נשמר כל הזמן ב-ref, כי ביציאה מהמסך העורך והנגן כבר לא קיימים
+  const here=useRef(null);
+  function track(){
+    const prev=here.current||lastPosOf()||{};
+    const pos={t:prev.t||0,p:prev.p,o:prev.o};
+    const x=au.current;if(x&&x.src&&x.readyState>0&&audioRestored.current)pos.t=+x.currentTime.toFixed(1);
     const sel=getSelection();
     if(ed.current&&sel.rangeCount&&ed.current.contains(sel.anchorNode)){
       const p=paraOf(sel.anchorNode,ed.current);
       if(p){pos.p=[...ed.current.querySelectorAll('p')].indexOf(p);pos.o=caretOffsetIn(p);}
-    }else{const lp=lastPosOf();if(lp&&lp.p!=null){pos.p=lp.p;pos.o=lp.o;}}
-    return pos;
+    }
+    here.current=pos;
   }
+  function currentPos(){track();return {...here.current,at:Date.now()};}
   function lastPosOf(){
     let loc=null;try{loc=JSON.parse(localStorage.getItem(lpKey));}catch(e){}
     const cloud=work.meta&&work.meta.lastPos;
     return [loc,cloud].filter(Boolean).sort((x,y)=>(y.at||0)-(x.at||0))[0]||null;
   }
   const workR=useRef(work);workR.current=work;
-  function savePos(toCloud){
+  function savePos(toCloud,force){
     const pos=currentPos();
     try{localStorage.setItem(lpKey,JSON.stringify(pos));}catch(e){}
-    if(toCloud&&Date.now()-posSaved.current>3000){posSaved.current=Date.now();
+    if(toCloud&&(force||Date.now()-posSaved.current>3000)){posSaved.current=Date.now();
       onSave({meta:{...(workR.current.meta||{}),lastPos:pos}}).catch(()=>{});}
   }
+  useEffect(()=>{
+    const onSel=()=>{if(ed.current&&getSelection().rangeCount&&ed.current.contains(getSelection().anchorNode))track();};
+    document.addEventListener('selectionchange',onSel);
+    // שמירה במחשב הזה כל כמה שניות, למקרה שהחלון נסגר פתאום
+    const iv=setInterval(()=>{if(here.current)try{localStorage.setItem(lpKey,JSON.stringify({...here.current,at:Date.now()}));}catch(e){}},5000);
+    return()=>{document.removeEventListener('selectionchange',onSel);clearInterval(iv);};
+    // eslint-disable-next-line
+  },[work.id]);
   function restorePos(){
     const lp=lastPosOf();if(!lp)return;
+    here.current={t:lp.t||0,p:lp.p,o:lp.o};
     const ps=ed.current.querySelectorAll('p');const p=ps[Math.min(lp.p??-1,ps.length-1)];
     if(p&&lp.p!=null){
       ed.current.focus({preventScroll:true});caretAtOffset(p,lp.o||0);
@@ -270,6 +284,7 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
   }
   function onTime(){
     const x=a();if(!x)return;setCur(x.currentTime);
+    if(audioRestored.current&&here.current)here.current.t=+x.currentTime.toFixed(1);
     const {ps,ts}=times();
     let i=-1;for(let k=0;k<ts.length;k++){if(ts[k]<=x.currentTime+0.05)i=k;else break;}
     const p=ps[i]||null;
