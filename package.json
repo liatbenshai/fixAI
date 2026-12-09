@@ -6,7 +6,8 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "test": "node --test tests/*.test.js"
+    "test": "node --test tests/*.test.js",
+    "snapshot": "node tests/snapshot.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.45.0",

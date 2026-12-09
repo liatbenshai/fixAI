@@ -1,7 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert';
 import * as NEW from '../lib/engine.js';
-import * as OLD from './engine.baseline.mjs';
+import fs from 'node:fs';
+// תמונת מצב של הפלט עם הכללים של היום. אם שינית כלל בכוונה: מריצים npm run snapshot ובודקים את ההבדל
+const SNAP=JSON.parse(fs.readFileSync(new URL('./engine.snapshot.json',import.meta.url),'utf8'));
 
 const SAMPLE=`Speaker 1: (0:00) : שלום, שמי דנה כהן. בחמישה עשר בספטמבר אלפיים עשרים וחמש הגשנו, ומהאחד באוגוסט 15/9/2026 זה נמשך...
 Speaker 2: (0:05) : [crosstalk] כן -- אני אה חושבת שזה עלה עשרים ושלוש אחוז, חמשת אלפים שקל ושני מיליון דולר!
@@ -9,19 +11,18 @@ Speaker 1: (0:09) : בשעה שלוש וחצי הוא אמר "אני לא חתמ
 Speaker 3: (1:02:33) : מ-מ-מזהירות רו-- עו"ד לוי אמר: נקבע ל14 בינואר. מה?!
 Speaker 2: (1:03:00) : תגידי, את מבינה? הלכנו בשנה שעברה. אחד עשר אנשים, תשע מאות אלף, עשרה אחוז`;
 
-test('default params give exactly the same output as before',()=>{
+test('default params give the same output as the saved snapshot',()=>{
   const cfg={opts:{},year:'2026',kwText:NEW.DEFAULT_KW};
-  const a=NEW.runPipeline(SAMPLE,cfg), b=OLD.runPipeline(SAMPLE,cfg);
-  // חותמות הזמן נשמרות עכשיו בצד (t), לסנכרון עם ההקלטה. התוכן עצמו חייב להיות זהה
-  assert.deepStrictEqual(a.lines.map(({t,...l})=>l),b.lines);
-  assert.deepStrictEqual(a.report,b.report);
+  const a=NEW.runPipeline(SAMPLE,cfg);
+  assert.deepStrictEqual(a.lines.map(({t,...l})=>l),SNAP.lines);
+  assert.deepStrictEqual(a.report,SNAP.report);
 });
 
 test('changed params take effect',()=>{
   const r=NEW.runPipeline(SAMPLE,{opts:{},year:'2026',params:{dateSep:'/',dateYear:4,timePad:false,numMin:20,thousands:false,
     ellipsisTo:'.',keepExclaim:true,quoteChar:'"',unclearText:'[ל"ב]',crossText:'(מדברים יחד)'}});
   const t=r.lines.map(l=>NEW.stripAll(l.content)).join('\n');
-  assert.ok(t.includes('15/09/2025'),t);
+  assert.ok(t.includes('ב-15 בספטמבר 2025'),t); // חודש בשם נשאר במילה (ליאת)
   assert.ok(t.includes('15/09/2026'));
   assert.ok(t.includes('בשעה 3:30'));
   assert.ok(t.includes('12000'));
