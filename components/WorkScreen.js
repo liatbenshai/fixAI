@@ -2,7 +2,7 @@
 import {useEffect,useRef,useState,useCallback,useMemo} from 'react';
 import {readParas,learnEdits,fmtTime,withCodes,headingOf} from '../lib/doc.js';
 import {parseLines,tsSeconds} from '../lib/engine.js';
-import {CODES,colorOf} from '../lib/speakers.js';
+import {CODES,colorOf,codeFor} from '../lib/speakers.js';
 import {canPick,pickAudio,reopenHandle,loadHandle,saveHandle} from '../lib/audio.js';
 import {autoCorrectAtCaret,isTrigger,useAutocorrect} from '../lib/autocorrect.js';
 import {typingBeforeKey,typingAfterWord,numbersOnLeave,typingOf,tagsOf,insertTag,endsWithMark,applyNumStyles,undoNumStyles} from '../lib/typing.js';
@@ -478,7 +478,7 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
           let sp=spRef.current.find(x=>x.name===body);let added=false;
           if(!sp){
             const list=spRef.current;
-            sp={name:body,gender:'',code:CODES.find(c=>!list.some(x=>x.code===c))||'',color:colorOf(list.length)};
+            sp={name:body,gender:'',code:codeFor({name:body},new Set(list.map(x=>x.code))),color:colorOf(list.length)};
             spRef.current=[...list,sp];setSpeakers(spRef.current);added=true;
           }
           const b=spOf(p);[...p.childNodes].forEach(c=>{if(c!==b)c.remove();});
@@ -754,9 +754,11 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
   }
   function removeSpeaker(i){relabel({},speakers.filter((s,k)=>k!==i));}
   // שינוי האות של דובר. אם האות תפוסה, שני הדוברים מתחלפים באותיות
-  function changeCode(i){
-    const v=(prompt(`איזו אות להקליד בשביל "${speakers[i].name}"? (אות אחת, ואחריה Tab)`,speakers[i].code)||'').trim();
-    if(!v)return;if(v.length!==1){setMsg('הקוד צריך להיות אות אחת.');return;}
+  // לחיצה על האות בכרטיס הדוברים והקלדת אות אחרת. אם האות של דובר אחר, הם מתחלפים
+  function setCode(i,v){
+    v=String(v||'').trim().slice(-1);v={'ך':'כ','ם':'מ','ן':'נ','ף':'פ','ץ':'צ'}[v]||v;
+    if(!v||v===speakers[i].code)return;
+    if(!/[א-תA-Za-z]/.test(v)){setMsg('האות צריכה להיות אות, בלי מספרים וסימנים.');return;}
     const j=speakers.findIndex((x,k)=>k!==i&&x.code===v);
     setSpeakers(sp=>sp.map((x,k)=>k===i?{...x,code:v}:k===j?{...x,code:speakers[i].code}:x));dirty();
     setMsg(j>=0?`האות ${v} הייתה של "${speakers[j].name}", ועכשיו שלו ${speakers[i].code}.`:`"${speakers[i].name}": מקלידים ${v} ואז Tab.`);
@@ -778,7 +780,6 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
     if(kind==='swap')swapSpeaker(i,+j);
     else if(kind==='merge')mergeSpeaker(i,+j);
     else if(kind==='del')removeSpeaker(i);
-    else if(kind==='code')changeCode(i);
   }
   // ישיבה: שם מלא ותפקיד לרשימת המשתתפים, ובתמליל הקיצור (עו"ד י. כהן)
   function setFull(i,v){
@@ -798,7 +799,7 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
   useEffect(()=>{
     const add=missingAttendees(settings,work,spRef.current);if(!add.length)return;
     const cur=spRef.current;const used=new Set(cur.map(x=>x.code));
-    const next=[...cur,...add.map((p,k)=>{const code=CODES.find(c=>!used.has(c))||'';used.add(code);return {...p,code,color:colorOf(cur.length+k)};})];
+    const next=[...cur,...add.map((p,k)=>{const code=codeFor(p,used);used.add(code);return {...p,code,color:colorOf(cur.length+k)};})];
     spRef.current=next;setSpeakers(next);dirty();
   // eslint-disable-next-line
   },[settings.folders,work.meta&&work.meta.client,work.meta&&work.meta.vars,kind]);
@@ -838,12 +839,7 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
     setSpeakers(sp=>[...sp,{name:'דובר '+(i+1),gender:'',code:CODES.find(c=>!sp.some(x=>x.code===c))||'',color:colorOf(i)}]);dirty();
   }
   // לחיצה על קוד בלוח: הפסקה שבה נמצא הסמן עוברת לדובר הזה
-  function codeClick(sp){
-    const sel=getSelection();
-    const p=sel.rangeCount?paraOf(sel.getRangeAt(0).startContainer,ed.current):null;
-    if(!p){setMsg('קודם מקמי את הסמן בפסקה.');return;}
-    setSpeakerOn(p,sp);recount();dirty();
-  }
+
 
   /* ---------- תגיות ופסקאות בלי פיסוק בסוף ---------- */
   const tags=tagsOf(settings);
@@ -990,7 +986,7 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
 
         <aside className="ws-side">
           <SpeakersCard speakers={speakers} kind={kind} setKind={setKind} counts={counts} roster={roster} canUndoSp={canUndoSp}
-            act={{swapSpeaker,codeClick,renameSpeaker,setGender,spAction,setFull,undoSp,addSpeaker,checkGender}}/>
+            act={{swapSpeaker,setCode,renameSpeaker,setGender,spAction,setFull,undoSp,addSpeaker,checkGender}}/>
           <TimeMarksCard tms={tms} goMark={goMark} delMark={delMark}/>
           <ReviewCard nav={nav} np={np} markNav={markNav} nextUnpunct={nextUnpunct} resolveMark={resolveMark} ruleOff={ruleOff}/>
           <TagsCard allTags={allTags} blockCount={tags.block.length} tagClick={tagClick}/>
