@@ -279,3 +279,8 @@ span.tm:hover{background:#ffe48a}
 .sptable .sp-nm{background:none;border:none;padding:2px 5px;font:inherit;font-weight:600;cursor:pointer;text-align:right;width:100%;border-radius:5px}
 .sptable .sp-nm:hover{background:#fff;outline:1px solid var(--line)}
 .sptable .sp-close{font-size:.75rem;color:var(--muted);background:none;border:none;cursor:pointer}
+.ws-modal-bg{position:fixed;inset:0;background:rgba(15,30,45,.35);z-index:80;display:flex;align-items:center;justify-content:center;padding:20px}
+.ws-modal{position:relative;background:var(--card,#fff);border-radius:14px;box-shadow:0 10px 40px rgba(0,0,0,.25);padding:18px 20px;width:min(560px,96vw);max-height:88vh;overflow:auto}
+.ws-modal.small{width:min(380px,94vw)}
+.ws-modal h3{margin:0 0 10px}
+.ws-modal-x{position:absolute;left:12px;top:10px;border:none;background:none;font-size:18px;cursor:pointer;color:var(--muted)}

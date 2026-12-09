@@ -690,16 +690,18 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
 
   /* ---------- החלפה אוטומטית: הוספה בלי לצאת מהמסך ---------- */
   const ac=useAutocorrect();
+  const [acOpen,setAcOpen]=useState(false);const [exOpen,setExOpen]=useState(false);
   const [acF,setAcF]=useState('');const [acT,setAcT]=useState('');const [acMsg,setAcMsg]=useState('');
   const acRange=useRef(null),acToRef=useRef(null);
   // Ctrl+4 או F8: הקיצור נלקח מהמילה שלפני הסמן או מהטקסט המסומן, והסמן עובר לשדה "מוחלף ב-"
   function startAcAdd(){
     const sel=getSelection();
     acRange.current=sel.rangeCount?sel.getRangeAt(0).cloneRange():null;
-    setAcF(wordAtCaret());setAcT('');setAcMsg('');
+    setAcF(wordAtCaret());setAcT('');setAcMsg('');setAcOpen(true);
     setTimeout(()=>acToRef.current&&acToRef.current.focus(),0);
   }
   function backToText(){
+    setAcOpen(false);
     ed.current.focus();
     if(acRange.current){const s=getSelection();s.removeAllRanges();s.addRange(acRange.current);}
   }
@@ -707,7 +709,7 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
     const f=acF.trim(),t=acT.trim();if(!f||!t)return;
     try{
       await upsertAutocorrect([{src:f,dst:t}]);
-      setAcMsg(`נוסף: ${f} ← ${t}`);setAcF('');setAcT('');backToText();
+      setAcF('');setAcT('');backToText();setMsg(`נוסף להחלפה האוטומטית: ${f} ← ${t}`);
     }catch(e){setAcMsg(e.message);}
   }
 
@@ -1075,14 +1077,14 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
             <p className="tip">דובר שמילאת את הפרטים שלו מוצג בשורה אחת. לחיצה על השם פותחת את הפרטים, ושינוי השם משנה אותו בכל התמליל. ב-⋯ אפשר להחליף בין שני דוברים, לאחד דובר לתוך אחר, או לתת דובר לכל הפסקאות שסימנת בעכבר. להחלפת דובר בפסקה אחת: מקלידים את הקוד ואז Tab. בתחילת פסקה זה מחליף את הדובר שלה, ובאמצע פסקה זה פותח פסקה חדשה לדובר הזה.</p>
           </div>
 
-          <div className="side-card">
+          {tms.length>0&&<div className="side-card">
             <h3>נקודות זמן {tms.length?'('+tms.length+')':''}</h3>
             {!tms.length?<p className="tip" style={{marginTop:0}}>מקלידים [[ בתמליל, ונכנסת נקודת זמן מהמקום שבו ההקלטה עומדת. טוב למקומות לא ברורים שרוצים לחזור אליהם.</p>:
             <div className="tmlist">{tms.map((m,i)=>(
               <div key={i} className="tmrow"><button className="tmgo" onClick={()=>goMark(m)} title="מעבר למקום ולזמן בהקלטה">
                 <b>{fmtTime(m.t,true)}</b><span>שורה {m.line}{m.before?': …'+m.before:''}</span></button>
                 <button className="tmdel" onClick={()=>delMark(m)} title="מחיקת נקודת הזמן">×</button></div>))}</div>}
-          </div>
+          </div>}
 
           <div className="side-card">
             <h3>לבדיקה</h3>
@@ -1123,7 +1125,17 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
           </div>
 
           <div className="side-card">
-            <h3>החלפה אוטומטית <small className="cnt">({ac.list?ac.list.length.toLocaleString('he-IL'):'...'})</small></h3>
+            <button className="btn btn-primary" style={{width:'100%',marginBottom:6}} onClick={()=>{flush();setExOpen(true);}}>ייצוא ל-Word…</button>
+            <button className="btn btn-run" onClick={()=>finish(false)} disabled={busy}>{busy?'לומדת...':'סיום ולמידה'}</button>
+            {m0.lastLearn&&<p className="tip" style={{marginTop:4}}>למידה אחרונה: {new Date(m0.lastLearn.at).toLocaleString('he-IL',{day:'numeric',month:'numeric',hour:'2-digit',minute:'2-digit'})}. {m0.lastLearn.msg}</p>}
+            {msg&&<div className="learnmsg">{msg}</div>}
+            <div className="row"><button className="btn btn-ghost btn-sm" onClick={()=>{flush();goReview();}}>לסקירה ולייצוא ←</button></div>
+            <p className="tip">שמירה אוטומטית תוך שתי שניות. לחיצה על מספר שורה, או Ctrl ולחיצה על מילה, מקפיצה את ההקלטה לשם.</p>
+          </div>
+        </aside>
+      </div>
+        {acOpen&&<div className="ws-modal-bg" onMouseDown={e=>{if(e.target===e.currentTarget)backToText();}}>
+          <div className="ws-modal small"><h3>הוספה להחלפה האוטומטית</h3>
             <input className="search" style={{width:'100%',marginBottom:6}} placeholder="מקלידים, למשל ע'ד" value={acF} onChange={e=>setAcF(e.target.value)}
               onKeyDown={e=>{if(e.key==='Enter'){e.preventDefault();acToRef.current.focus();}if(e.key==='Escape')backToText();}}/>
             <input ref={acToRef} className="search" style={{width:'100%'}} placeholder="מוחלף ב-, למשל עורך דין" value={acT} onChange={e=>setAcT(e.target.value)}
@@ -1132,11 +1144,10 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
               {acF&&acT&&ac.map.has(acF.trim())&&<span className="ex">קיים: {ac.map.get(acF.trim())}. יעודכן.</span>}</div>
             {acMsg&&<p className="tip" style={{color:'var(--green)'}}>{acMsg}</p>}
             {ac.err&&<p className="err">{ac.err}</p>}
-            <p className="tip">Ctrl+4 (או F8) בתוך התמליל לוקח את המילה שלפני הסמן, ואחרי Enter חוזרים לאותו מקום. עובד גם עם תחיליות.</p>
-          </div>
-
-          <div className="side-card">
-            <h3>ייצוא ל-Word</h3>
+            <p className="tip">Enter שומר וחוזר לתמליל, Esc סוגר. את הרשימה המלאה עורכים בהגדרות.</p>
+                    </div></div>}
+        {exOpen&&<div className="ws-modal-bg" onMouseDown={e=>{if(e.target===e.currentTarget)setExOpen(false);}}>
+          <div className="ws-modal"><button className="ws-modal-x" onClick={()=>setExOpen(false)} title="סגירה">✕</button><h3>ייצוא ל-Word</h3>
             <select className="search" style={{width:'100%',minWidth:0}} value={tplOwn} onChange={e=>chooseTpl(e.target.value)}>
               <option value="">{'דף: '+((tpls.find(t=>t.id===tplInherited)||{}).name||(!tplInherited||tplInherited==='plain'?'עיצוב פשוט':'ברירת המחדל'))}</option>
               {tpls.map(t=><option key={t.id} value={t.id}>{t.name}</option>)}<option value="plain">עיצוב פשוט, בלי דף</option></select>
@@ -1150,17 +1161,7 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
             <button className="btn btn-primary" style={{width:'100%'}} onClick={doExport}>הורדת קובץ Word</button>
             {!file&&!m0.fLen&&<p className="tip">כדי שהאורך יתמלא לבד, צריך לפתוח את ההקלטה פעם אחת במסך הזה.</p>}
             <p className="tip">לשינוי השם או התאריך: במסך הסקירה.</p>
-          </div>
-
-          <div className="side-card">
-            <button className="btn btn-run" onClick={()=>finish(false)} disabled={busy}>{busy?'לומדת...':'סיום ולמידה'}</button>
-            {m0.lastLearn&&<p className="tip" style={{marginTop:4}}>למידה אחרונה: {new Date(m0.lastLearn.at).toLocaleString('he-IL',{day:'numeric',month:'numeric',hour:'2-digit',minute:'2-digit'})}. {m0.lastLearn.msg}</p>}
-            {msg&&<div className="learnmsg">{msg}</div>}
-            <div className="row"><button className="btn btn-ghost btn-sm" onClick={()=>{flush();goReview();}}>לסקירה ולייצוא ←</button></div>
-            <p className="tip">שמירה אוטומטית תוך שתי שניות. לחיצה על מספר שורה, או Ctrl ולחיצה על מילה, מקפיצה את ההקלטה לשם.</p>
-          </div>
-        </aside>
-      </div>
+                    </div></div>}
     </div>
   );
 }
