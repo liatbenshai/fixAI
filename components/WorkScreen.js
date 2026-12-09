@@ -564,14 +564,28 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
       recount();dirty();
     }
   }
+  // הדבקה: תמיד כטקסט נקי (בלי צבעים וגופנים מוורד או מאתרים). כמה שורות נכנסות כפסקאות
+  function onPaste(e){
+    const t=e.clipboardData&&e.clipboardData.getData('text/plain');
+    if(t==null)return;
+    e.preventDefault();
+    const clean=t.replace(/\r\n?/g,'\n').replace(/\u00a0/g,' ').replace(/^\n+|\n+$/g,'').replace(/\n{2,}/g,'\n');
+    if(!clean)return;
+    document.execCommand('insertText',false,clean);
+    recount();dirty();
+  }
   function onMouseDown(e){
     numbersOnLeave(e,typingOf(settings));
     const p=paraOf(e.target,ed.current);if(!p)return;
+    // לחיצה ימנית, Shift או לחיצה כפולה: בחירה רגילה של טקסט (להעתקה), בלי קפיצות
+    if(e.button!==0||e.shiftKey||e.detail>1)return;
     const box=p.getBoundingClientRect();
     // לחיצה על מספר השורה מקפיצה את ההקלטה לתחילת הפסקה
     if(e.clientX>box.right-44){e.preventDefault();seekTo(timeAt(p));if(a()&&a().paused)play();return;}
     // לחיצה על שם הדובר (או בעמודה שלו): הסמן עובר לתחילת הפסקה, כדי להקליד אות ו-Tab
-    if(e.target.closest&&e.target.closest('b.sp')||(spOf(p)&&e.clientX>box.right-150)){
+    // רק על השם עצמו או בעמודה שלו, לא על הטקסט, כדי שאפשר יהיה לגרור ולסמן מתחילת השורה
+    const spB=p.querySelector('b.sp');
+    if(e.target.closest&&e.target.closest('b.sp')||(spB&&e.clientX>=spB.getBoundingClientRect().left-2)){
       e.preventDefault();ed.current.focus({preventScroll:true});caretToStart(p);navSnap.current={p,text:p.textContent};return;
     }
   }
@@ -962,7 +976,7 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
           <div className={'ws-page'+(focusPct()?' has-line':'')} ref={pageRef}>
             <div ref={ed} id="editor" contentEditable suppressContentEditableWarning spellCheck={false}
               onKeyDown={onKeyDown} onKeyUp={e=>{if(/^(Enter|Tab|Backspace|Arrow(Up|Down)|Page(Up|Down))$/.test(e.key)||(e.ctrlKey&&/^(Home|End)$/.test(e.key)))followCaret();}}
-              onInput={onInput} onMouseDown={onMouseDown} onClick={onClick}/>
+              onInput={onInput} onPaste={onPaste} onMouseDown={onMouseDown} onClick={onClick}/>
           </div>
           {(focusPct()>0||lineDrag!=null)&&<div className={'focusline'+(lineDrag!=null?' drag':'')} style={{top:(lineDrag??focusPct())+'%'}}>
             <span className="fl-handle" onPointerDown={dragLine} title="קו הכתיבה: גררי למעלה או למטה">▸</span></div>}
