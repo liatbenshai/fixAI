@@ -1,0 +1,30 @@
+'use client';
+/* בדיקה לפני ייצוא: כרטיס בצד מסך העבודה עם המקומות החשודים. לחיצה על שורה קופצת אליה בתמליל.
+   הבדיקה עצמה ב-lib/precheck.js */
+import {useState} from 'react';
+import {KINDS} from '../../lib/precheck.js';
+
+export default function PreCheckCard({issues,onJump,onRecheck,onExport,onClose,fromExport}){
+  const [open,setOpen]=useState({});
+  const groups=KINDS.map(([k,title,hint])=>({k,title,hint,list:issues.filter(x=>x.kind===k)})).filter(g=>g.list.length);
+  return (
+    <div className="side-card precheck">
+      <h3>בדיקה לפני ייצוא <button className="lnk" style={{float:'left'}} onClick={onClose} title="סגירה">✕</button></h3>
+      {!issues.length?<p className="tip">הכל נראה תקין ✓</p>
+        :<p className="tip">{issues.length===1?'נמצא מקום אחד':`נמצאו ${issues.length} מקומות`} שכדאי להעיף עליהם מבט. לחיצה קופצת לשם.</p>}
+      {groups.map(g=>(
+        <div key={g.k} className="pc-group">
+          <button className="lnk pc-head" onClick={()=>setOpen(o=>({...o,[g.k]:!o[g.k]}))}>
+            {open[g.k]?'▾':'◂'} {g.title} <span className="count">{g.list.length}</span></button>
+          {open[g.k]&&<ul>{g.list.slice(0,80).map((x,n)=>(
+            <li key={n}><button className="lnk" onClick={()=>onJump(x)}>
+              <span className="ln">{x.line}</span> {x.why?<b>{x.why}: </b>:null}{x.snip}</button></li>))}
+            {g.list.length>80&&<li className="ex">ועוד {g.list.length-80}…</li>}</ul>}
+        </div>))}
+      <div className="row" style={{marginTop:8}}>
+        <button className="btn btn-ghost btn-sm" onClick={onRecheck}>לבדוק שוב</button>
+        <button className="btn btn-primary btn-sm" onClick={onExport}>{fromExport&&issues.length?'לייצוא בכל זאת':'לייצוא'}</button>
+      </div>
+    </div>
+  );
+}

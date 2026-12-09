@@ -1,4 +1,5 @@
 'use client';
+import LearnedList from '../LearnedList.js';
 // הכרטיסים שבצד מסך העבודה. רק תצוגה: הפעולות עצמן נשארות במסך העבודה ומגיעות כאן כ-props.
 import {useState} from 'react';
 import {fmtTime} from '../../lib/doc.js';
@@ -122,14 +123,15 @@ export function TagsCard({allTags,blockCount,tagClick}){
 }
 
 /* ייצוא, סיום ולמידה, מעבר לסקירה */
-export function FinishCard({busy,msg,lastLearn,onExport,onFinish,onReview}){
+export function FinishCard({busy,msg,lastLearn,onExport,onFinish,onReview,onPreCheck}){
   return (
           <div className="side-card">
             <button className="btn btn-primary" style={{width:'100%',marginBottom:6}} onClick={onExport}>ייצוא ל-Word…</button>
             <button className="btn btn-run" onClick={onFinish} disabled={busy}>{busy?'לומדת...':'סיום ולמידה'}</button>
             {lastLearn&&<p className="tip" style={{marginTop:4}}>למידה אחרונה: {new Date(lastLearn.at).toLocaleString('he-IL',{day:'numeric',month:'numeric',hour:'2-digit',minute:'2-digit'})}. {lastLearn.msg}</p>}
+            {lastLearn&&<LearnedList items={lastLearn.items}/>}
             {msg&&<div className="learnmsg">{msg}</div>}
-            <div className="row"><button className="btn btn-ghost btn-sm" onClick={onReview}>לסקירה ←</button></div>
+            <div className="row"><button className="btn btn-ghost btn-sm" onClick={onPreCheck}>בדיקה לפני ייצוא</button><button className="btn btn-ghost btn-sm" onClick={onReview}>לסקירה ←</button></div>
             <p className="tip">שמירה אוטומטית תוך שתי שניות. לחיצה על מספר שורה, או Ctrl ולחיצה על מילה, מקפיצה את ההקלטה לשם.</p>
           </div>
   );

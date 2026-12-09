@@ -18,6 +18,8 @@ import {shortOf,kindOf,missingAttendees} from '../lib/names.js';
 import {folderOf} from '../lib/folders.js';
 import {renumber,cleanHtml,paraOf,spOf,textBefore,textAfter,bodyText,tidyLead,caretToStart,tidyInner,caretOffsetIn,caretAtOffset,setSpeakerOn} from './work/dom.js';
 import {handleTab,handleEnter,handleBackspace} from './work/editorKeys.js';
+import PreCheckCard from './work/PreCheck.js';
+import {findIssues} from '../lib/precheck.js';
 import {onPedal,onPedalStatus,autoConnectPedal,connectPedal,DEFAULT_PLAYER} from '../lib/pedal.js';
 
 const MARK_SEL='mark.lrn-a,mark.lrn-f,mark.kw,mark.gen';
@@ -666,6 +668,28 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
     if(src){const t=timeAt(target);if(t!=null)seekTo(Math.max(0,t));}
   }
 
+  /* ---------- בדיקה לפני ייצוא ---------- */
+  const [pre,setPre]=useState(null); // {issues,fromExport}
+  function runPreCheck(fromExport){
+    const ps=[...ed.current.querySelectorAll('p')];
+    const issues=findIssues(ps.map(p=>{const b=spOf(p);return {body:bodyText(p),spName:b?b.textContent.replace(/:\s*$/,''):'',cls:p.className};}))
+      .map(x=>({...x,line:ps[x.i].dataset.n||String(x.i+1)}));
+    setPre({issues,fromExport});return issues;
+  }
+  function jumpIssue(x){
+    const p=[...ed.current.querySelectorAll('p')][x.i];if(!p)return;
+    const b=spOf(p);const off=(b?b.textContent.length:0)+x.at;
+    ed.current.focus({preventScroll:true});caretAtOffset(p,off);
+    const sel=getSelection();for(let k=0;k<(x.len||0);k++)sel.modify('extend','forward','character');
+    p.scrollIntoView({block:'center',behavior:'smooth'});
+    if(src){const t=timeAt(p);if(t!=null)seekTo(Math.max(0,t));}
+  }
+  function exportClick(){
+    flush();
+    if(!pre||!pre.fromExport){const is=runPreCheck(true);if(is.length)return;}
+    setPre(null);goExport&&goExport();
+  }
+
   /* ---------- סימונים ---------- */
   const marks=()=>ed.current?[...ed.current.querySelectorAll(MARK_SEL)]:[];
   const rulesById=useRef(new Map());
@@ -743,7 +767,8 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
         paras:readParas(ed.current),name:work.name,raw:work.raw});
       clearTimeout(saveT.current);saveT.current=null;
       if(res.numStyles)setSettings(res.numStyles.patch);
-      const lastLearn={at:new Date().toISOString(),msg:res.msg};
+      const prev=(workR.current.meta||{}).lastLearn;
+      const lastLearn=res.none&&prev?{...prev,msg:res.msg}:{at:new Date().toISOString(),msg:res.msg,items:(res.items||[]).slice(0,60)};
       await onSave({html:cleanHtml(ed.current.innerHTML),speakers,learned_from:res.learnedFrom,meta:{...(workR.current.meta||{}),lastLearn,...(fromExport?{}:{doneAt:new Date().toISOString()})},...(fromExport?{}:{status:'done'})});
       if(fromExport){if(!res.none)await refreshRules();setMsg(m=>m+' '+res.msg);setBusy(false);return;}
       setSaved('נשמר בענן '+new Date().toLocaleTimeString('he-IL',{hour:'2-digit',minute:'2-digit'}));
@@ -793,7 +818,9 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
           <TimeMarksCard tms={tms} goMark={goMark} delMark={delMark}/>
           <ReviewCard nav={nav} np={np} markNav={markNav} nextUnpunct={nextUnpunct} resolveMark={resolveMark} ruleOff={ruleOff}/>
           <TagsCard allTags={allTags} blockCount={tags.block.length} tagClick={tagClick}/>
-          <FinishCard busy={busy} msg={msg} lastLearn={m0.lastLearn} onExport={()=>{flush();goExport&&goExport();}}
+          {pre&&<PreCheckCard issues={pre.issues} fromExport={pre.fromExport} onJump={jumpIssue} onRecheck={()=>runPreCheck(pre.fromExport)}
+            onExport={()=>{flush();setPre(null);goExport&&goExport();}} onClose={()=>setPre(null)}/>}
+          <FinishCard busy={busy} msg={msg} lastLearn={m0.lastLearn} onExport={exportClick} onPreCheck={()=>runPreCheck(false)}
             onFinish={()=>finish(false)} onReview={()=>{flush();goReview();}}/>
         </aside>
       </div>

@@ -8,6 +8,8 @@ import {forgetFields,varsFor} from '../lib/fields.js';
 import {fullNamesFor} from '../lib/names.js';
 import {orderOf,folderOf,baseName,rememberLists} from '../lib/folders.js';
 import FieldsForm,{useTemplateFields} from './FieldsForm.js';
+import LearnedList from './LearnedList.js';
+import {findIssues} from '../lib/precheck.js';
 
 // עמוד הייצוא: ייצוא העבודה הפתוחה, דפי הייצוא (תבניות) והעיצוב הפשוט
 export default function ExportPage({work,settings,setSettings,rules,refreshRules,onSaveWork,goWork}){
@@ -23,7 +25,7 @@ export default function ExportPage({work,settings,setSettings,rules,refreshRules
 
 function ExportWorkCard({work,settings,setSettings,rules,refreshRules,onSaveWork,goWork}){
   const [tpls,setTpls]=useState([]);
-  const [msg,setMsg]=useState('');const [busy,setBusy]=useState(false);
+  const [msg,setMsg]=useState('');const [busy,setBusy]=useState(false);const [learned,setLearned]=useState(null);
   useEffect(()=>{listTemplates().then(setTpls).catch(()=>{});},[]);
   const m0=work.meta||{};
   const [tplOwn,setTplOwn]=useState(m0.template||'');
@@ -47,14 +49,15 @@ function ExportWorkCard({work,settings,setSettings,rules,refreshRules,onSaveWork
         const res=await learnEdits({rules,settings,baseline:work.baseline,learnedFrom:work.learned_from,paras,name:work.name,raw:work.raw});
         if(res.numStyles)setSettings(res.numStyles.patch);
         if(!res.none){
-          await onSaveWork({learned_from:res.learnedFrom,meta:{...m0,lastLearn:{at:new Date().toISOString(),msg:res.msg}}});
-          await refreshRules();out+=' '+res.msg;
+          await onSaveWork({learned_from:res.learnedFrom,meta:{...m0,lastLearn:{at:new Date().toISOString(),msg:res.msg,items:(res.items||[]).slice(0,60)}}});
+          await refreshRules();out+=' '+res.msg;setLearned(res.items||[]);
         }
       }catch(e){out+=' הלמידה לא נשמרה: '+e.message;}
       setMsg(out);
     }catch(e){setMsg('הייצוא נכשל: '+e.message);}
     setBusy(false);
   }
+  const issues=useMemo(()=>findIssues(paras.map(p=>({body:p.text,spName:p.speaker||'',cls:p.tag?'tagline':p.h?'h'+p.h:''}))),[paras]);
   const words=paras.reduce((n,p)=>n+(p.text.trim()?p.text.trim().split(/\s+/).length:0),0);
   return (
     <div className="card">
@@ -72,7 +75,9 @@ function ExportWorkCard({work,settings,setSettings,rules,refreshRules,onSaveWork
       {tplFields.length>0&&<FieldsForm fields={tplFields} own={m0.vars} inherited={(wFolder&&wFolder.vars)||{}} from={wFolder?'התיקייה':''} dateDefault={m0.fDate||''}
         onCommit={v=>{onSaveWork({meta:{...(work.meta||{}),vars:v}}).catch(()=>{});const r=rememberLists(settings,m0.folder,v,tplFields);if(r)setSettings(r);}}/>}
       <button className="btn btn-primary" style={{width:'100%',marginTop:8}} disabled={busy||!paras.length} onClick={doExport}>{busy?'מכינה את הקובץ...':'הורדת קובץ Word'}</button>
+      {issues.length>0&&<p className="hint" style={{marginTop:6}}>⚠ בבדיקה לפני ייצוא נמצאו {issues.length} מקומות שכדאי להעיף עליהם מבט (מספרים, תאריכים, דוברים, פיסוק). אפשר לעבור עליהם במסך העבודה, בכפתור "בדיקה לפני ייצוא".</p>}
       {msg&&<p className="hint" style={{color:'var(--primary-dark)',marginTop:6}}>{msg}</p>}
+      <LearnedList items={learned||(m0.lastLearn&&m0.lastLearn.items)} open={!!learned}/>
       {!info.fLen&&<p className="hint">כדי שהאורך יתמלא לבד, צריך לפתוח את ההקלטה פעם אחת במסך העבודה.</p>}
     </div>
   );

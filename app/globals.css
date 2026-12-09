@@ -340,3 +340,29 @@ input.due-date{font-size:12px;padding:2px 4px;border:1px solid var(--line,#dde3e
 
 input.code{text-align:center;padding:0;cursor:text}
 input.code:focus{outline:2px solid var(--primary,#2563eb);background:#fff}
+
+/* מה המערכת למדה */
+details.learned{margin-top:8px;font-size:13px}
+details.learned summary{cursor:pointer;color:var(--primary-dark);font-weight:500}
+details.learned .lg{margin-top:6px}
+details.learned .lg ul{margin:2px 0 0;padding-inline-start:18px}
+details.learned .lg li{margin:1px 0}
+details.learned .w{text-decoration:line-through;opacity:.7}
+details.learned .r{font-weight:600}
+details.learned .lg-auto b{color:#1f7a3a}
+details.learned .lg-flag b{color:#a76b00}
+details.learned .lg-off b{color:var(--muted,#777)}
+details.learned .new{margin-inline-start:6px;font-size:11px;background:#e5f4ea;color:#1f7a3a;border-radius:8px;padding:0 6px}
+details.learned .ex{color:var(--muted,#777);font-size:12px}
+
+/* בדיקה לפני ייצוא */
+.side-card.precheck{border-color:var(--primary,#2f6fd6)}
+.precheck .pc-group{margin-top:6px}
+.precheck .pc-head{font-weight:500;display:flex;gap:6px;width:100%;text-align:start}
+.precheck .pc-head .count{flex:0;margin-inline-start:auto;background:#eef3fb;border-radius:8px;padding:0 6px}
+.precheck ul{list-style:none;margin:4px 0 0;padding:0;max-height:220px;overflow:auto}
+.precheck li{margin:2px 0;font-size:12.5px;line-height:1.35}
+.precheck li .lnk{text-align:start;color:inherit}
+.precheck li .ln{display:inline-block;min-width:24px;color:var(--muted,#777);font-size:11px}
+.precheck button.lnk{background:none;border:0;padding:2px 0;cursor:pointer;font:inherit}
+.precheck button.lnk:hover{color:var(--primary-dark)}

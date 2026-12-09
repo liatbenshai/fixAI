@@ -112,3 +112,12 @@ test('mixDotted: חצי במילים וחצי בספרות',()=>{
   assert.strictEqual(stripAll(mixDotted('שניים נקודה 3%')),'2.3%');
   assert.strictEqual(stripAll(mixDotted('בנקודה 3 של הסעיף')),'בנקודה 3 של הסעיף');
 });
+
+import {findIssues} from '../lib/precheck.js';
+test('בדיקה לפני ייצוא: מוצאת את המקומות החשודים',()=>{
+  const P=[{body:'עלייה של שניים נקודה 3% ושל 36 וחצי.',spName:'ליאת'},{body:'נשארו עשרים אנשים',spName:'דובר 2'},
+    {body:'לעומת 129 09.09.25 ו-32.13.26 כן כן.',spName:''},{body:'1. תקציב',cls:'h1'},{body:'[לא ברור] זה נהדר! לאט לאט.',spName:'לודה'},
+    {body:'שלוש וחצי, 2.3%, ב-18:30, 150 שנה, כן, כן.',spName:'לודה'}];
+  const got=findIssues(P).map(x=>x.i+':'+x.kind);
+  assert.deepStrictEqual(got,['0:num','0:num','1:speaker','1:num','1:punct','2:speaker','2:date','2:date','2:repeat','4:unclear','4:excl']);
+});
