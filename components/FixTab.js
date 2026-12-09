@@ -1,6 +1,6 @@
 'use client';
 import {useState,useRef,useEffect} from 'react';
-import {runPipeline,analyzeSpeakers,parseLines,escHtml,DEFAULT_PARAMS} from '../lib/engine.js';
+import {runPipeline,analyzeSpeakers,parseLines,escHtml,DEFAULT_PARAMS,isForeignGlitch} from '../lib/engine.js';
 import {makeLearnFn,learnFromPair,contentOfLines,confidence,ctxLabel} from '../lib/learn.js';
 import {saveLearning,saveJob} from '../lib/db.js';
 import {buildDocx} from '../lib/docx.js';
@@ -76,7 +76,7 @@ export default function FixTab({rules,settings,setSettings,refreshRules,work=nul
     setRaw(work.raw||'');
     setRows((m.mapping||[]).map(r=>({orig:r.orig,name:r.name||'',suggested:false,why:'',gender:r.gender||'',count:r.count||0,gWhy:''})));
     setMeta({fName:(m.fNameEdited&&m.fName)||baseName(m.audioName)||m.fName||work.name||'',fDate:m.fDate||'',fLen:m.fLen||(m.duration?fmtTime(m.duration,true):''),fYear:m.fYear||'',fOrder:m.fOrder||''});
-    setReport(m.report||null);setForeign(m.foreign||[]);
+    setReport(m.report||null);setForeign((m.foreign||[]).filter(f=>isForeignGlitch(f.token||"")));
     pv.current.innerHTML=work.html||'';
     run.current={baselineContent:work.baseline||'',rulesById:new Map(rules.map(r=>[r.id,r])),learnedFrom:work.learned_from||null};
     setShown(!!work.html);updateNav(-1);
