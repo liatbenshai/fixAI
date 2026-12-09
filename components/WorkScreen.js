@@ -955,7 +955,7 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
           onBlur={e=>{const v=e.target.value.trim();if(v&&v!==work.name)onSave({name:v}).catch(()=>{});else e.target.value=work.name;}}
           onKeyDown={e=>{if(e.key==='Enter')e.target.blur();if(e.key==='Escape'){e.target.value=work.name;e.target.blur();}}}/></div>
         <div className="pl-meta">
-          {file?<>{file.name} · {mb(file.size)} · {fmtTime(cur,dur>=3600)} / {fmtTime(dur,dur>=3600)}</>:'אין הקלטה פתוחה'}
+          {file?<>{file.name} · {mb(file.size)}</>:'אין הקלטה פתוחה'}
           {' · '}{pedal.connected?<span className="ok">פדל מחובר</span>:pedalSupported()?
             <button className="lnk" onClick={()=>connectPedal().catch(e=>setErr(e.message))}>חיבור פדל</button>:<span>הפדל עובד רק בכרום או Edge</span>}
           {' · '}<span className={saved.startsWith('נשמר')?'ok':saved.startsWith('השמירה')?'err':''} title="כל שינוי נשמר לבד במסד, שתי שניות אחרי שמפסיקים להקליד">{saved}</span>
@@ -965,14 +965,15 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
             <button className="pbtn wide" onClick={openAudio}>{handle?'הקלטה אחרת':'פתיחת הקלטה'}</button>
             <input id="wsAudioIn" type="file" accept="audio/*,video/*" hidden onChange={e=>{const f=e.target.files[0];e.target.value='';if(f)loadFile(f);}}/>
           </div>
-          :<div className="pl-btns" dir="ltr">
+          :<><div className="pl-clock" dir="ltr" title="איפה את בהקלטה"><b>{fmtTime(cur,dur>=3600)}</b><span> / {fmtTime(dur,dur>=3600)}</span>{dur?<small>{Math.round(pct)}%</small>:null}</div>
+          <div className="pl-btns" dir="ltr">
             {[15,10,5].map(s=><button key={'b'+s} className="pbtn" onClick={()=>jump(-s)} title={'אחורה '+s+' שניות'}>⏪<small>{s}s</small></button>)}
             <button className="pbtn play" onClick={toggle} title="הפעלה ועצירה">{playing?'❚❚':'▶'}</button>
             {[5,10,15].map(s=><button key={'f'+s} className="pbtn" onClick={()=>jump(s)} title={'קדימה '+s+' שניות'}>⏩<small>{s}s</small></button>)}
             <select className="rate" value={String(P.rate||1)} onChange={e=>setSettings({player:{...(settings.player||{}),rate:+e.target.value}})} title="מהירות">
               {[0.5,0.6,0.7,0.8,0.9,1,1.1,1.2,1.3,1.5,1.75,2].map(v=><option key={v} value={String(v)}>×{v}</option>)}
             </select>
-          </div>}
+          </div></>}
         {src&&<input className="seek" type="range" min={0} max={dur||0} step={0.1} value={cur} dir="ltr"
           onChange={e=>seekTo(+e.target.value)} style={{'--p':pct+'%'}}/>}
         <audio ref={au} src={src||undefined} preload="auto" onTimeUpdate={onTime} onPlay={()=>setPlaying(true)} onPause={()=>{setPlaying(false);setTimeout(()=>savePos(true),50);}}
@@ -1005,6 +1006,14 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
         <aside className="ws-side">
           <div className="side-card">
             <h3>דוברים</h3>
+            {speakers.length>=2&&<div className="sp-swap">
+              <div className="sp-swap-t">⇄ החלפת דוברים בכל התמליל</div>
+              <select value={swA} onChange={e=>setSwA(e.target.value)}><option value="">בחרי דובר</option>{speakers.map((o,j)=><option key={j} value={j}>{o.name}</option>)}</select>
+              <span>עם</span>
+              <select value={swB} onChange={e=>setSwB(e.target.value)}><option value="">בחרי דובר</option>{speakers.map((o,j)=><option key={j} value={j}>{o.name}</option>)}</select>
+              <button className="btn btn-primary btn-sm" disabled={swA===''||swB===''||swA===swB} onClick={()=>{swapSpeaker(+swA,+swB);setSwA('');setSwB('');}}>החלפה</button>
+              <div className="sp-swap-h">כל מה שהמערכת שייכה לראשון יעבור לשני, ולהפך. אפשר לבטל.</div>
+            </div>}
             <div className="kindrow"><span>סוג התמלול:</span>
               <select value={kind} onChange={e=>setKind(e.target.value)}><option value="conv">שיחה רגילה</option><option value="meeting">ישיבה</option></select></div>
             {kind==='meeting'&&<p className="tip" style={{margin:'0 0 6px'}}>בישיבה: לכל דובר כותבים שם מלא ותפקיד. ברשימת המשתתפים יופיע המלא, ובתמליל הקיצור (עו"ד י. כהן).</p>}
@@ -1029,13 +1038,6 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
                   <input type="text" key={'full'+s.name+(s.full||'')} defaultValue={s.full||''} placeholder={'שם מלא ותפקיד, למשל עו"ד יוסי כהן, יו"ר'}
                     onBlur={e=>setFull(i,e.target.value)} onKeyDown={e=>{if(e.key==='Enter'){e.preventDefault();e.target.blur();}}}/></td></tr>]))}
             </tbody></table>
-            {speakers.length>=2&&<div className="sp-swap">
-              <span>⇄ החלפה בין</span>
-              <select value={swA} onChange={e=>setSwA(e.target.value)}><option value="">דובר</option>{speakers.map((o,j)=><option key={j} value={j}>{o.name}</option>)}</select>
-              <span>ל-</span>
-              <select value={swB} onChange={e=>setSwB(e.target.value)}><option value="">דובר</option>{speakers.map((o,j)=><option key={j} value={j}>{o.name}</option>)}</select>
-              <button className="btn btn-primary btn-sm" disabled={swA===''||swB===''||swA===swB} onClick={()=>{swapSpeaker(+swA,+swB);setSwA('');setSwB('');}}>החלפה</button>
-            </div>}
             {canUndoSp&&<div className="sp-undo"><button className="btn btn-primary btn-sm" onClick={undoSp}>↶ ביטול: {canUndoSp}</button></div>}
             <button className="btn btn-ghost btn-sm" onClick={addSpeaker}>+ דובר</button>{' '}
             <button className="btn btn-ghost btn-sm" onClick={()=>checkGender(speakers)} title="מסמן מקומות כמו &quot;אני יודע&quot; אצל דוברת">בדיקת זכר/נקבה</button>

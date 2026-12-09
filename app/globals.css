@@ -259,7 +259,9 @@ span.tm:hover{background:#ffe48a}
 /* קובץ ארוך: הדפדפן לא מצייר פסקאות שמחוץ למסך, וההקלדה נשארת מהירה */
 #editor p,#preview p{content-visibility:auto;contain-intrinsic-size:auto 64px}
 .sp-undo{margin:6px 0}
-.sp-swap{display:flex;flex-wrap:wrap;align-items:center;gap:4px 6px;margin:8px 0;padding:6px 8px;background:var(--primary-bg,#eef4fb);border-radius:8px;font-size:13px}
+.sp-swap{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:6px 0 10px;padding:8px 10px;background:var(--primary-bg,#eef4fb);border:1.5px solid var(--primary,#2b5fab);border-radius:10px;font-size:13px}
+.sp-swap-t{width:100%;font-weight:700;font-size:14px;color:var(--primary-dark,#183c5b)}
+.sp-swap-h{width:100%;font-size:12px;color:var(--muted,#667)}
 .sp-swap select{max-width:120px;font:inherit;padding:2px 4px;border:1px solid var(--line,#ccd);border-radius:6px}
 
 /* הודעה על צורת מספר שנלמדה */
@@ -269,3 +271,8 @@ span.tm:hover{background:#ffe48a}
 .numsty-list .chip{display:inline-flex;align-items:center;gap:4px;border:1px solid var(--line,#ccd);border-radius:14px;padding:2px 10px;font-size:13px}
 .numsty-list .chip button{border:0;background:none;cursor:pointer;color:inherit;padding:0 2px}
 .draft-note{background:#fff4d6;border:1px solid #e0b84a;color:#5a4300;border-radius:10px;padding:8px 12px;margin:0 0 8px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:14px}
+/* השעון של ההקלטה: גדול ובולט */
+.pl-clock{font-variant-numeric:tabular-nums;margin:2px 0 6px;line-height:1.1;display:flex;justify-content:center;align-items:baseline;gap:8px}
+.pl-clock b{font-size:2.2rem;font-weight:700;color:#fff;letter-spacing:.5px}
+.pl-clock span{font-size:1.1rem;color:#bfe3df}
+.pl-clock small{font-size:.9rem;color:#8fc9c3}
