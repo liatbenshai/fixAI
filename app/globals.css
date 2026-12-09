@@ -112,6 +112,8 @@
   /* ---------- מסך העבודה ---------- */
   .tabs .curwork{color:#fff;font-size:.88rem;align-self:center;margin-right:16px;background:rgba(255,255,255,.08);border-radius:14px;padding:2px 4px 2px 12px}
   .tabs .curwork button{padding:2px 8px;font-size:.8rem}
+  .tabs .curwork button.cw-open{background:none;border:0;color:#fff;font:inherit;font-size:.88rem;cursor:pointer;padding:2px 4px;text-decoration:underline;text-decoration-color:rgba(255,255,255,.35);text-underline-offset:3px}
+  .tabs .curwork button.cw-open:hover{text-decoration-color:#fff}
   .ws{display:flex;flex-direction:column;height:calc(100vh - 47px)}
   .player{background:linear-gradient(180deg,#1d5a5a,#123c3d);color:#e8f4f3;padding:12px 20px 0;text-align:center;position:relative}
   .pl-title{font-weight:700;font-size:1.05rem}

@@ -164,7 +164,7 @@ export default function Home(){
       <UpdateBanner/>
       <nav className="tabs">
         {T.map(([k,l])=><button key={k} className={tab===k?'on':''} onClick={()=>setTab(k)}>{l}</button>)}
-        {work&&<span className="curwork">{work.name} <button className="btn-ghost btn" title="סגירת העבודה"
+        {work&&<span className="curwork"><button className="cw-open" title="חזרה למסך העבודה של העבודה הזו" onClick={()=>setTab('work')}>{work.name}</button> <button className="btn-ghost btn" title="סגירת העבודה"
           onClick={()=>{setWork(null);localStorage.removeItem('timlul-work');if(tab==='work')setTab('works');}}>✕</button></span>}
         <span className="who"><InstallButton/>{session.user.email} <button className="btn-ghost btn" onClick={()=>sb().auth.signOut()}>יציאה</button></span>
       </nav>
