@@ -294,3 +294,16 @@ span.tm:hover{background:#ffe48a}
 .findbar .fb-msg{color:var(--primary-dark,#183c5b);font-weight:600}
 ::highlight(fr-all){background-color:#fff0a6}
 ::highlight(fr-cur){background-color:#ffb347;color:#000}
+/* רשימת אנשים בשדה (נוכחים, משתתפים...) */
+.plist{display:grid;gap:4px;min-width:0}
+.plist-row{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr) auto;gap:4px}
+.plist-row input{padding:5px 8px;border:1px solid var(--line,#ccd);border-radius:8px;font:inherit;background:var(--panel);color:inherit;min-width:0}
+.plist-x{border:0;background:none;color:var(--muted,#889);cursor:pointer;padding:0 4px}
+.plist-x:hover{color:#c33}
+.plist-btns{display:flex;gap:12px;font-size:13px}
+.plist-inh{font-size:13px;color:var(--muted,#667);display:flex;gap:8px;flex-wrap:wrap;align-items:baseline}
+.plist-paste{display:grid;gap:4px}
+.plist-paste textarea{width:100%;padding:6px 8px;border:1px solid var(--line,#ccd);border-radius:8px;font:inherit}
+.plist-paste .btn{justify-self:start}
+.fieldsform .ff-row.ff-list{align-items:start}
+.fieldsform .ff-row.ff-list label{padding-top:6px}

@@ -5,7 +5,7 @@ import {readTextFile} from '../lib/files.js';
 import {parseLines} from '../lib/engine.js';
 import {assignKnown} from '../lib/speakers.js';
 import {processRaw,fmtTime,dateFromName,isoToHeb,withCodes} from '../lib/doc.js';
-import {foldersOf,newFolderId,baseName} from '../lib/folders.js';
+import {foldersOf,newFolderId,baseName,rememberLists} from '../lib/folders.js';
 import {listTemplates} from '../lib/templates.js';
 import FieldsForm,{useTemplateFields} from './FieldsForm.js';
 import {canPick,pickAudio,audioDuration,saveHandle,mb} from '../lib/audio.js';
@@ -104,6 +104,14 @@ function NewWork({rules,settings,setSettings,folderId,onCreated,onCancel}){
     setManual(m=>({...m,[orig]:{name:val,gender:c?c.gender:(rows.find(r=>r.orig===orig)||{}).gender||''}}));
   };
 
+  // הדוברים של הלקוח ורשימות האנשים (נוכחים, משתתפים...) נשמרים בתיקייה לעבודה הבאה
+  function saveFolder(){
+    if(!fo)return;
+    const lists=rememberLists(settings,fo.id,wVars,nwFields);
+    const base=lists?lists.folders:folders;
+    if(!names.length&&!lists)return;
+    setSettings({folders:base.map(f=>f.id===fo.id?{...f,...(names.length?{client:names}:{})}:f)});
+  }
   // תמלול מההתחלה: בלי פלט של תוכנה, רק הקלטה. נפתח מסך עבודה עם פסקה ריקה, והדוברים מהשלב השני מוכנים עם קודים
   async function goScratch(year){
     const speakers=withCodes(names.map(c=>{
@@ -116,7 +124,7 @@ function NewWork({rules,settings,setSettings,folderId,onCreated,onCancel}){
       client:names,scratch:true,vars:Object.keys(wVars).length?wVars:undefined};
     const w=await createWork({name:name.trim()||baseName(audio.file.name)||'עבודה ללא שם',raw:'',baseline:'',html:'<p data-t="0"><br></p>',speakers,meta});
     if(audio.handle)await saveHandle(w.id,audio.handle);
-    if(fo&&names.length)setSettings({folders:folders.map(f=>f.id===fo.id?{...f,client:names}:f)});
+    saveFolder();
     onCreated(w,audio.file);
   }
 
@@ -142,7 +150,7 @@ function NewWork({rules,settings,setSettings,folderId,onCreated,onCancel}){
       const w=await createWork({name:name.trim()||'עבודה ללא שם',raw,baseline:res.baseline,html:res.html,speakers:res.speakers,meta});
       if(audio&&audio.handle)await saveHandle(w.id,audio.handle);
       // הדוברים של הלקוח נשמרים בתיקייה לקבצים הבאים
-      if(fo&&names.length)setSettings({folders:folders.map(f=>f.id===fo.id?{...f,client:names}:f)});
+      saveFolder();
       onCreated(w,audio?audio.file:null);
     }catch(e){
       setErr(/works/.test(e.message)?'טבלת העבודות עוד לא קיימת במסד. צריך להריץ את פקודת ה-SQL החדשה ב-Supabase (ההוראות ב-README).':e.message);

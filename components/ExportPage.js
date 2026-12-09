@@ -6,7 +6,7 @@ import {PLACEHOLDERS} from '../lib/template.js';
 import {exportWord} from '../lib/export.js';
 import {forgetFields,varsFor} from '../lib/fields.js';
 import {fullNamesFor} from '../lib/names.js';
-import {orderOf,folderOf,baseName} from '../lib/folders.js';
+import {orderOf,folderOf,baseName,rememberLists} from '../lib/folders.js';
 import FieldsForm,{useTemplateFields} from './FieldsForm.js';
 
 // עמוד הייצוא: ייצוא העבודה הפתוחה, דפי הייצוא (תבניות) והעיצוב הפשוט
@@ -70,7 +70,7 @@ function ExportWorkCard({work,settings,setSettings,rules,refreshRules,onSaveWork
         <div><span>מספר הזמנה</span><b>{info.order||'—'}</b></div>
       </div>
       {tplFields.length>0&&<FieldsForm fields={tplFields} own={m0.vars} inherited={(wFolder&&wFolder.vars)||{}} from={wFolder?'התיקייה':''} dateDefault={m0.fDate||''}
-        onCommit={v=>onSaveWork({meta:{...(work.meta||{}),vars:v}}).catch(()=>{})}/>}
+        onCommit={v=>{onSaveWork({meta:{...(work.meta||{}),vars:v}}).catch(()=>{});const r=rememberLists(settings,m0.folder,v,tplFields);if(r)setSettings(r);}}/>}
       <button className="btn btn-primary" style={{width:'100%',marginTop:8}} disabled={busy||!paras.length} onClick={doExport}>{busy?'מכינה את הקובץ...':'הורדת קובץ Word'}</button>
       {msg&&<p className="hint" style={{color:'var(--primary-dark)',marginTop:6}}>{msg}</p>}
       {!info.fLen&&<p className="hint">כדי שהאורך יתמלא לבד, צריך לפתוח את ההקלטה פעם אחת במסך העבודה.</p>}

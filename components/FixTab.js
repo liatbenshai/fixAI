@@ -8,7 +8,7 @@ import {buildDocxFromTemplate} from '../lib/template.js';
 import {readTextFile,triggerDL,OPTIONS} from '../lib/files.js';
 import {linesToHtml,withCodes} from '../lib/doc.js';
 import {autoCorrectAtCaret,isTrigger,useAutocorrect} from '../lib/autocorrect.js';
-import {folderOf,orderOf,baseName} from '../lib/folders.js';
+import {folderOf,orderOf,baseName,rememberLists} from '../lib/folders.js';
 import {listTemplates,templateIdFor} from '../lib/templates.js';
 import {exportWord} from '../lib/export.js';
 import FieldsForm,{useTemplateFields} from './FieldsForm.js';
@@ -59,7 +59,7 @@ export default function FixTab({rules,settings,setSettings,refreshRules,work=nul
   const tplFields=useTemplateFields(settings,tplId);
   const [looseVars,setLooseVars]=useState({});   // בלי עבודה פתוחה
   const fFolder=work?folderOf(settings,work):null;
-  function saveVars(v){if(work&&onSaveWork)onSaveWork({meta:{...((workR.current&&workR.current.meta)||{}),vars:v}}).catch(()=>{});else setLooseVars(v);}
+  function saveVars(v){if(work&&onSaveWork){onSaveWork({meta:{...((workR.current&&workR.current.meta)||{}),vars:v}}).catch(()=>{});const r=setSettings&&rememberLists(settings,(work.meta||{}).folder,v,tplFields);if(r)setSettings(r);}else setLooseVars(v);}
   function chooseTpl(v){setTplOwn(v);if(work&&onSaveWork)onSaveWork({meta:{...(work.meta||{}),template:v||undefined}}).catch(()=>{});}
   const flushWork=()=>{
     clearTimeout(saveT.current);saveT.current=null;

@@ -4,6 +4,9 @@
 import {useEffect,useState} from 'react';
 import {templateFields,isDateField,baseOfHeb,outValue} from '../lib/fields.js';
 import {parseDate,isoDate,hebDate,gregDate} from '../lib/hebdate.js';
+import {isListField} from '../lib/people.js';
+import {defText} from '../lib/template.js';
+import ListField from './ListField.js';
 
 export function useTemplateFields(settings,id,stamp){
   const [f,setF]=useState([]);
@@ -42,6 +45,11 @@ export default function FieldsForm({fields,own,inherited={},onCommit,compact=fal
             <input type="date" value={d?isoDate(d):''} onChange={e=>commit(name,e.target.value)} title={ph}/>
             <div className="ff-auto">{all[name]?'יוצא: '+outValue(name,all):ph?ph:''}</div></div>;
         }
+        // רשימת אנשים (נוכחים, משתתפים...): שורה לכל אחד, שם ותפקיד
+        if(isListField(name,def))
+          return <div key={name} className="ff-row ff-list"><label>{name}</label>
+            <ListField value={loc[name]||''} def={def} from={inh?from:''} placeholderText={inh?outValue(name,inherited):defText(def)}
+              onCommit={v=>commit(name,v)}/></div>;
         return <div key={name} className="ff-row"><label>{name}</label>
           <textarea rows={Math.max(1,String(loc[name]||'').split('\n').length)} className="ff-text" value={loc[name]||''} placeholder={ph}
             title="Enter מוסיף שורה (למשל רשימת נוכחים, שורה לכל אחד). Ctrl+Enter שומר."
