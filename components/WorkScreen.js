@@ -14,7 +14,7 @@ import PlayerBar from './work/PlayerBar.js';
 import {SpeakersCard,TimeMarksCard,ReviewCard,TagsCard,FinishCard} from './work/SideCards.js';
 import {updateRule} from '../lib/db.js';
 import {genderHits} from '../lib/gender.js';
-import {shortOf,kindOf} from '../lib/names.js';
+import {shortOf,kindOf,missingAttendees} from '../lib/names.js';
 import {folderOf} from '../lib/folders.js';
 import {onPedal,onPedalStatus,autoConnectPedal,connectPedal,DEFAULT_PLAYER} from '../lib/pedal.js';
 
@@ -794,6 +794,14 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
   const roster=useMemo(()=>{const out=[],seen=new Set();
     [...((work.meta&&work.meta.client)||[]),...((folderOf(settings,work)||{}).client||[])].forEach(c=>{const n=(c.name||'').trim();if(n&&!seen.has(n)){seen.add(n);out.push(c);}});
     return out;},[work.meta,settings.folders]);
+  // כל מי שהוקלד כמשתתף (דוברי הלקוח, נוכחים, משתתפים...) מופיע ברשימת הדוברים, גם אם המערכת לא זיהתה שדיבר
+  useEffect(()=>{
+    const add=missingAttendees(settings,work,spRef.current);if(!add.length)return;
+    const cur=spRef.current;const used=new Set(cur.map(x=>x.code));
+    const next=[...cur,...add.map((p,k)=>{const code=CODES.find(c=>!used.has(c))||'';used.add(code);return {...p,code,color:colorOf(cur.length+k)};})];
+    spRef.current=next;setSpeakers(next);dirty();
+  // eslint-disable-next-line
+  },[settings.folders,work.meta&&work.meta.client,work.meta&&work.meta.vars,kind]);
   function setKind(v){onSave({meta:{...(work.meta||{}),kind:v}}).catch(()=>{});}
   // בדיקת זכר/נקבה: מסמנת בתמליל "אני יודע" אצל דוברת וכו'. names: רק הדוברים האלה (ברירת מחדל: כולם)
   function checkGender(list,names,quiet){
