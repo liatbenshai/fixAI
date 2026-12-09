@@ -937,7 +937,7 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
       clearTimeout(saveT.current);saveT.current=null;
       if(res.numStyles)setSettings(res.numStyles.patch);
       const lastLearn={at:new Date().toISOString(),msg:res.msg};
-      await onSave({html:cleanHtml(ed.current.innerHTML),speakers,learned_from:res.learnedFrom,meta:{...(workR.current.meta||{}),lastLearn},...(fromExport?{}:{status:'done'})});
+      await onSave({html:cleanHtml(ed.current.innerHTML),speakers,learned_from:res.learnedFrom,meta:{...(workR.current.meta||{}),lastLearn,...(fromExport?{}:{doneAt:new Date().toISOString()})},...(fromExport?{}:{status:'done'})});
       if(fromExport){if(!res.none)await refreshRules();setMsg(m=>m+' '+res.msg);setBusy(false);return;}
       setSaved('נשמר בענן '+new Date().toLocaleTimeString('he-IL',{hour:'2-digit',minute:'2-digit'}));
       if(!res.none)await refreshRules();

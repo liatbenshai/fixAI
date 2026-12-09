@@ -1,6 +1,6 @@
 'use client';
 import {useEffect,useMemo,useState} from 'react';
-import {listWorks,createWork,deleteWork,updateWork} from '../lib/db.js';
+import {createWork} from '../lib/db.js';
 import {readTextFile} from '../lib/files.js';
 import {parseLines} from '../lib/engine.js';
 import {assignKnown} from '../lib/speakers.js';
@@ -23,7 +23,7 @@ function personOf(line){
   const g=F_TITLE.test(title)?'f':M_TITLE.test(title)?'m':(/(ית|ת)$/.test((f.role||'').split(/[\s,]/)[0]||'')&&f.role?'f':'');
   return {name:[f.first,f.last].filter(Boolean).join(' '),full:t,gender:g};
 }
-function NewWork({rules,settings,setSettings,folderId,onCreated,onCancel}){
+export function NewWork({rules,settings,setSettings,folderId,onCreated,onCancel}){
   const folders=foldersOf(settings);
   const [folder,setFolder]=useState(folderId||'');
   const fo=folders.find(f=>f.id===folder)||null;
@@ -247,7 +247,7 @@ function NewWork({rules,settings,setSettings,folderId,onCreated,onCancel}){
 }
 
 /* מה התיקייה קובעת: דף ייצוא, סוג תמלול, שדות */
-function folderSummary(f,tpls,settings){
+export function folderSummary(f,tpls,settings){
   if(!f)return '';
   const t=f.template?(f.template==='plain'?'דף פשוט':((tpls.find(x=>x.id===f.template)||{}).name||'דף שנבחר')):'ברירת המחדל';
   const n=Object.values(f.vars||{}).filter(v=>v&&String(v).trim()).length;
@@ -255,7 +255,7 @@ function folderSummary(f,tpls,settings){
 }
 
 /* ---------- רשימת העבודות, לפי תיקיות ---------- */
-function FolderForm({init,onSave,onCancel,settings}){
+export function FolderForm({init,onSave,onCancel,settings}){
   const [name,setName]=useState(init?init.name:'');
   const [order,setOrder]=useState(init?init.order||'':'');
   const [tpl,setTpl]=useState(init?init.template||'':'');
@@ -264,7 +264,8 @@ function FolderForm({init,onSave,onCancel,settings}){
   const [vars,setVars]=useState(init&&init.vars||{});
   const fields=useTemplateFields(settings,tpl||settings.defaultTemplate||null);
   const [kind,setKind]=useState(init&&init.kind||'');
-  const save=()=>onSave({name:name.trim(),order:order.trim(),template:tpl||undefined,vars,kind:kind||undefined});
+  const [due,setDue]=useState(init&&init.due||'');
+  const save=()=>onSave({name:name.trim(),order:order.trim(),template:tpl||undefined,vars,kind:kind||undefined,due:due||undefined});
   return (
     <div className="row folder-form">
       <input className="search" style={{flex:2,minWidth:160}} placeholder="שם התיקייה, למשל שם הלקוח" value={name} autoFocus onChange={e=>setName(e.target.value)}/>
@@ -274,111 +275,12 @@ function FolderForm({init,onSave,onCancel,settings}){
         <option value="">דף ייצוא: ברירת המחדל</option>{tpls.map(t=><option key={t.id} value={t.id}>{t.name}</option>)}</select>}
       <select className="search" style={{minWidth:120}} value={kind} onChange={e=>setKind(e.target.value)} title="סוג התמלול לעבודות בתיקייה">
         <option value="">שיחה רגילה</option><option value="meeting">ישיבות</option></select>
+      <label className="due-in" title="תאריך יעד למסירה (לא חובה)">יעד <input type="date" value={due} onChange={e=>setDue(e.target.value)}/></label>
       <button className="btn btn-primary btn-sm" disabled={!name.trim()} onClick={save}>שמירה</button>
       <button className="btn btn-ghost btn-sm" onClick={onCancel}>ביטול</button>
       {fields.length>0&&<div style={{flexBasis:'100%'}}>
         <p className="hint" style={{margin:'6px 0 0'}}>שדות של דף הייצוא, לכל העבודות בתיקייה (בעבודה עצמה אפשר לשנות):</p>
         <FieldsForm fields={fields} own={vars} onCommit={setVars}/></div>}
-    </div>
-  );
-}
-
-export default function WorksTab({rules,settings,setSettings,currentId,onOpen,onCreated,onMoved,onRenamed}){
-  const [works,setWorks]=useState(null);
-  const [err,setErr]=useState('');
-  const [adding,setAdding]=useState(null);   // null, או {folder}
-  const [editF,setEditF]=useState(null);     // 'new' או id של תיקייה
-  const [closed,setClosed]=useState({});
-  const [tplList,setTplList]=useState([]);
-  useEffect(()=>{listTemplates().then(setTplList).catch(()=>{});},[editF]);
-  const folders=foldersOf(settings);
-  const load=()=>listWorks().then(setWorks).catch(e=>{setWorks([]);setErr(e.message);});
-  useEffect(()=>{load();},[]);
-
-  if(adding||(works&&!works.length&&!err&&!folders.length))return <NewWork rules={rules} settings={settings} setSettings={setSettings}
-    folderId={adding&&adding.folder}
-    onCancel={works&&(works.length||folders.length)?()=>setAdding(null):null}
-    onCreated={(w,file)=>{setAdding(null);onCreated(w,file);}}/>;
-
-  async function del(w){
-    if(!confirm(`למחוק את "${w.name}"? הזיכרון של המערכת לא נפגע.`))return;
-    try{await deleteWork(w.id);load();}catch(e){setErr(e.message);}
-  }
-  function saveFolder(id,v){
-    if(id==='new')setSettings({folders:[...folders,{id:newFolderId(),...v}]});
-    else setSettings({folders:folders.map(f=>f.id===id?{...f,...v}:f)});
-    setEditF(null);
-  }
-  function delFolder(f){
-    const n=(works||[]).filter(w=>w.meta&&w.meta.folder===f.id).length;
-    if(!confirm(n?`למחוק את התיקייה "${f.name}"? ${n} הקבצים שבה לא יימחקו, הם יעברו ל"בלי תיקייה".`:`למחוק את התיקייה "${f.name}"?`))return;
-    setSettings({folders:folders.filter(x=>x.id!==f.id)});
-    (works||[]).filter(w=>w.meta&&w.meta.folder===f.id).forEach(w=>move(w,''));
-  }
-  async function rename(w){
-    const n=prompt('שם חדש לעבודה:',w.name);if(!n||!n.trim()||n.trim()===w.name)return;
-    setWorks(ws=>ws.map(x=>x.id===w.id?{...x,name:n.trim()}:x));
-    try{await updateWork(w.id,{name:n.trim()});if(onRenamed)onRenamed(w.id,n.trim());}catch(e){setErr(e.message);}
-  }
-  async function move(w,fid){
-    const meta={...(w.meta||{})};if(fid)meta.folder=fid;else delete meta.folder;
-    setWorks(ws=>ws.map(x=>x.id===w.id?{...x,meta}:x));
-    try{await updateWork(w.id,{meta});if(onMoved)onMoved(w.id,meta);}catch(e){setErr(e.message);}
-  }
-
-  const groups=[...folders.map(f=>({f,list:(works||[]).filter(w=>w.meta&&w.meta.folder===f.id)})),
-    {f:null,list:(works||[]).filter(w=>!(w.meta&&w.meta.folder&&folders.some(f=>f.id===w.meta.folder)))}];
-  const row=w=>(
-    <tr key={w.id} style={w.id===currentId?{background:'#f5f8fb'}:null}>
-      <td><b style={{fontWeight:500}}>{w.name}</b>{w.meta&&w.meta.audioName&&<small className="cnt" style={{display:'block'}}>{w.meta.audioName}</small>}</td>
-      <td className="cnt">{(w.meta&&w.meta.fDate)||''}</td>
-      <td className="cnt">{(w.meta&&w.meta.fLen)||''}</td>
-      <td className="cnt">{new Date(w.updated_at).toLocaleString('he-IL',{dateStyle:'short',timeStyle:'short'})}</td>
-      <td>{w.status==='done'?<span className="badge b-auto">הסתיים</span>:<span className="badge b-flag">בעבודה</span>}</td>
-      <td style={{whiteSpace:'nowrap'}}>
-        <button className="btn btn-primary btn-sm" onClick={()=>onOpen(w.id,'work')}>מסך עבודה</button>{' '}
-        <button className="btn btn-ghost btn-sm" onClick={()=>onOpen(w.id,'fix')}>סקירה וייצוא</button>{' '}
-        {folders.length>0&&<select className="mv" value={(w.meta&&w.meta.folder)||''} onChange={e=>move(w,e.target.value)} title="העברה לתיקייה">
-          <option value="">בלי תיקייה</option>{folders.map(f=><option key={f.id} value={f.id}>{f.name}</option>)}</select>}{' '}
-        <button className="btn btn-ghost btn-sm" onClick={()=>rename(w)}>שינוי שם</button>{' '}
-        <button className="btn btn-danger btn-sm" onClick={()=>del(w)}>מחיקה</button>
-      </td>
-    </tr>);
-  return (
-    <div className="wrap one">
-      <div className="card">
-        <h2>העבודות שלך</h2>
-        <div className="row" style={{marginTop:0,marginBottom:12}}>
-          <button className="btn btn-primary" onClick={()=>setAdding({folder:''})}>+ עבודה חדשה</button>
-          <button className="btn btn-ghost" onClick={()=>setEditF('new')}>+ תיקייה חדשה</button>
-        </div>
-        {editF==='new'&&<FolderForm settings={settings} onSave={v=>saveFolder('new',v)} onCancel={()=>setEditF(null)}/>}
-        <p className="hint">תיקייה מאגדת כמה קבצים של אותה עבודה. מספר ההזמנה והדוברים של הלקוח מוגדרים בה פעם אחת וחלים על כל הקבצים, גם בייצוא.</p>
-        {err&&<p className="err">{/works/.test(err)?'טבלת העבודות עוד לא קיימת במסד. צריך להריץ את פקודת ה-SQL החדשה ב-Supabase.':err}</p>}
-        {works===null?<p className="empty">טוענת...</p>:
-        <table><thead><tr><th>שם</th><th>תאריך ההקלטה</th><th>אורך</th><th>עודכן</th><th>מצב</th><th></th></tr></thead>
-          {groups.map(({f,list})=>{
-            if(!f&&!list.length)return null;
-            const key=f?f.id:'none';const isClosed=closed[key];
-            return <tbody key={key}>
-              {(f||folders.length>0)&&<tr className="folder-row"><td colSpan={6}>
-                {f&&editF===f.id?<FolderForm settings={settings} init={f} onSave={v=>saveFolder(f.id,v)} onCancel={()=>setEditF(null)}/>:
-                <div className="folder-head">
-                  <button className="lnk" onClick={()=>setClosed(c=>({...c,[key]:!c[key]}))}>{isClosed?'◂':'▾'} 📁 <b>{f?f.name:'בלי תיקייה'}</b></button>
-                  {f&&f.order&&<span className="cnt">הזמנה {f.order}</span>}
-                  {f&&<span className="cnt">{folderSummary(f,tplList,settings)}</span>}
-                  <span className="cnt">{list.length} קבצים{(t=>t?' · סה"כ '+fmtTime(t,true):'')(list.reduce((a,w)=>a+((w.meta&&w.meta.duration)||0),0))}</span>
-                  {f&&<span className="fh-btns">
-                    <button className="btn btn-primary btn-sm" onClick={()=>setAdding({folder:f.id})}>+ קובץ לתיקייה</button>
-                    <button className="btn btn-ghost btn-sm" onClick={()=>setEditF(f.id)}>עריכה</button>
-                    <button className="btn btn-danger btn-sm" onClick={()=>delFolder(f)}>מחיקה</button></span>}
-                </div>}
-              </td></tr>}
-              {!isClosed&&list.map(row)}
-              {!isClosed&&f&&!list.length&&<tr><td colSpan={6} className="empty">אין עדיין קבצים בתיקייה.</td></tr>}
-            </tbody>;})}
-        </table>}
-      </div>
     </div>
   );
 }

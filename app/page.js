@@ -9,7 +9,8 @@ import FixTab from '../components/FixTab.js';
 import PairTab from '../components/PairTab.js';
 import MemoryTab from '../components/MemoryTab.js';
 import SettingsTab from '../components/SettingsTab.js';
-import WorksTab from '../components/WorksTab.js';
+import HomePage from '../components/home/HomePage.js';
+import ArchivePage from '../components/home/ArchivePage.js';
 import WorkScreen from '../components/WorkScreen.js';
 import ExportPage from '../components/ExportPage.js';
 import AutocorrectPage from '../components/AutocorrectPage.js';
@@ -141,11 +142,14 @@ export default function Home(){
       .then(()=>setSettings({autocorrect:null})).catch(()=>{});
   },[session,settings.autocorrect,setSettings]);
 
+  // עבודה שעברה לארכיון, חזרה ממנו או נמחקה: העבודה הפתוחה מתעדכנת
+  const movedWork=(id,meta,status)=>setWork(w=>w&&w.id===id?{...w,meta,...(status?{status}:{})}:w);
+  const goneWork=id=>{if(workRef.current&&workRef.current.id===id){setWork(null);localStorage.removeItem('timlul-work');}};
   if(session===undefined)return null;
   if(!session)return (<><header className="top"><h1>מתקן תמלול לומד</h1><p>המרכז הישראלי לתמלול והקלטה</p></header><Login/></>);
 
-  const T=[['works','עבודות'],['work','מסך עבודה'],['fix',work?'סקירה וייצוא':'תיקון תמליל'],
-    ['pair','למידה מזוג קבצים'],['export','ייצוא'],['ac','החלפות אוטומטיות'],['memory','הזיכרון ('+rules.filter(r=>r.source!=='manual').length+')'],['settings','הגדרות']];
+  const T=[['works','בית'],['work','מסך עבודה'],['fix',work?'סקירה':'תיקון תמליל'],
+    ['pair','למידה מזוג קבצים'],['export','ייצוא'],['ac','החלפות אוטומטיות'],['archive','ארכיון'],['memory','הזיכרון ('+rules.filter(r=>r.source!=='manual').length+')'],['settings','הגדרות']];
   return (
     <>
       {tab!=='work'&&<header className="top">
@@ -160,10 +164,11 @@ export default function Home(){
         <span className="who"><InstallButton/>{session.user.email} <button className="btn-ghost btn" onClick={()=>sb().auth.signOut()}>יציאה</button></span>
       </nav>
       {loadErr&&<p className="err" style={{padding:'10px 24px'}}>שגיאה מול מסד הנתונים: {loadErr}</p>}
-      {tab==='works'&&<WorksTab rules={rules} settings={settings} setSettings={setSettings} currentId={work&&work.id} onOpen={openWork}
-        onMoved={(id,meta)=>setWork(w=>w&&w.id===id?{...w,meta}:w)}
+      {tab==='works'&&<HomePage rules={rules} settings={settings} setSettings={setSettings} refreshRules={refreshRules} currentId={work&&work.id} onOpen={openWork}
+        onMoved={movedWork} onGone={goneWork}
         onRenamed={(id,name)=>setWork(w=>w&&w.id===id?{...w,name}:w)}
         onCreated={(w,file)=>{setWork(w);setAudioFile(file);localStorage.setItem('timlul-work',w.id);setTab('work');}}/>}
+      {tab==='archive'&&<ArchivePage settings={settings} onOpen={openWork} onMoved={movedWork} onGone={goneWork}/>}
       {tab==='work'&&!work&&<div className="wrap one"><div className="card" style={{textAlign:'center',padding:'40px 20px'}}>
         <h2 style={{justifyContent:'center'}}>אין עבודה פתוחה</h2>
         <p className="hint">מסך העבודה מציג עבודה אחת. בוחרים עבודה ברשימה, או יוצרים חדשה.</p>

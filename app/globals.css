@@ -307,3 +307,31 @@ span.tm:hover{background:#ffe48a}
 .plist-paste .btn{justify-self:start}
 .fieldsform .ff-row.ff-list{align-items:start}
 .fieldsform .ff-row.ff-list label{padding-top:6px}
+/* עמוד הבית: תיקיות */
+.ftiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:14px;margin:6px 0 14px}
+.ftiles.small{grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px}
+.ftile{display:flex;flex-direction:column;align-items:flex-start;gap:5px;text-align:start;padding:14px 16px;border:1px solid var(--line,#dde3ea);border-radius:14px;
+  background:var(--panel,#fff);color:inherit;font:inherit;cursor:pointer;transition:box-shadow .15s,transform .15s,border-color .15s;min-width:0}
+.ftile:hover{box-shadow:0 6px 18px rgba(20,50,90,.12);transform:translateY(-1px);border-color:var(--primary,#2563eb)}
+.ftile.idle{opacity:.75;padding:10px 12px}
+.ft-icon{font-size:34px;line-height:1}
+.ftiles.small .ft-icon{font-size:24px}
+.ft-name{font-size:16px;font-weight:600;color:var(--ink,#1e293b)}
+.ft-line{font-size:13px;color:var(--muted,#667)}
+.ft-files{font-size:12px;color:var(--muted,#667);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.ft-pct{display:flex;align-items:center;gap:8px;width:100%}
+.ft-pct small,.pct-cell small{font-size:12px;color:var(--muted,#667);min-width:32px}
+.ft-sub{font-size:14px;color:var(--muted,#667);margin:8px 0 6px;font-weight:500}
+.pbar{flex:1;height:7px;border-radius:4px;background:#e5eaf0;overflow:hidden;min-width:60px}
+.pbar i{display:block;height:100%;background:var(--primary,#2563eb);border-radius:4px}
+.due{font-size:12px;padding:2px 8px;border-radius:10px;background:#eef3f8;color:#3b5068}
+.due.soon{background:#fff4dc;color:#8a5a00}
+.due.late{background:#fde8e8;color:#a32020}
+.fv-head{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:6px}
+.fv-head h2{margin:0}
+.pct-cell{display:flex;align-items:center;gap:6px;min-width:110px}
+.fv-table tr.cur{background:#f5f8fb}
+input.due-date{font-size:12px;padding:2px 4px;border:1px solid var(--line,#dde3ea);border-radius:6px;background:var(--panel);color:inherit}
+.due-in{font-size:13px;color:var(--muted,#667);display:flex;align-items:center;gap:4px}
+.due-in input{padding:4px;border:1px solid var(--line,#dde3ea);border-radius:6px;font:inherit}
+.arch-group{border-top:1px solid var(--line,#e2e8f0);padding:8px 0}
