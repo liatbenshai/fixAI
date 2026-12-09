@@ -65,7 +65,12 @@ export default function Home(){
   useEffect(()=>{
     if(!session)return;
     refreshRules();
-    loadSettings().then(d=>{if(d)setSettingsState({...DEFAULT_SETTINGS,...d});}).catch(e=>setLoadErr(e.message));
+    loadSettings().then(d=>{
+      if(d)setSettingsState({...DEFAULT_SETTINGS,...d});
+      // דצמבר 2026, החלטה של ליאת: תיקון הופך לאוטומטי אחרי 2 תיקונים (במקום 3). פעם אחת, אחר כך ההגדרות שלה קובעות
+      if(d&&(d.learnV||0)<2)setTimeout(()=>setSettings({autoMin:Math.min(+d.autoMin||2,2),autoConf:Math.min(+d.autoConf||0.75,0.75),learnV:2}),0);
+    }).catch(e=>setLoadErr(e.message));
+  // eslint-disable-next-line
   },[session,refreshRules]);
 
   // כל שינוי בהגדרות נשמר במסד אחרי שנייה, כך שזה זמין בכל מחשב
