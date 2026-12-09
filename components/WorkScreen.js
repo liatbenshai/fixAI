@@ -4,17 +4,19 @@ import {readParas,learnEdits,fmtTime,withCodes,headingOf} from '../lib/doc.js';
 import {confidence,ctxLabel} from '../lib/learn.js';
 import {parseLines,tsSeconds} from '../lib/engine.js';
 import {CODES,colorOf} from '../lib/speakers.js';
-import {canPick,pickAudio,reopenHandle,loadHandle,saveHandle,mb} from '../lib/audio.js';
-import {autoCorrectAtCaret,isTrigger,useAutocorrect,upsertAutocorrect,wordAtCaret} from '../lib/autocorrect.js';
+import {canPick,pickAudio,reopenHandle,loadHandle,saveHandle} from '../lib/audio.js';
+import {autoCorrectAtCaret,isTrigger,useAutocorrect} from '../lib/autocorrect.js';
 import {typingBeforeKey,typingAfterWord,numbersOnLeave,typingOf,tagsOf,insertTag,endsWithMark,applyNumStyles,undoNumStyles} from '../lib/typing.js';
 import {numStylesOf} from '../lib/numbers.js';
 import {putDraft,getDraft,delDraft} from '../lib/draft.js';
-import {findAll,replaceRange,paint,clearPaint} from '../lib/findreplace.js';
+import {useFindReplace} from './work/FindBar.js';
+import {useAcPopup} from './work/AcPopup.js';
+import PlayerBar from './work/PlayerBar.js';
 import {updateRule} from '../lib/db.js';
 import {genderHits} from '../lib/gender.js';
 import {shortOf,kindOf} from '../lib/names.js';
 import {folderOf} from '../lib/folders.js';
-import {onPedal,onPedalStatus,autoConnectPedal,connectPedal,pedalSupported,DEFAULT_PLAYER} from '../lib/pedal.js';
+import {onPedal,onPedalStatus,autoConnectPedal,connectPedal,DEFAULT_PLAYER} from '../lib/pedal.js';
 
 const MARK_SEL='mark.lrn-a,mark.lrn-f,mark.kw,mark.gen';
 // מספרי השורות: נכתבים ב-data-n ולא במונה של CSS, כי המונה מאט כל הקשה בתמליל של כמה שעות
@@ -444,7 +446,7 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
       },0);
     }else if(/^(Arrow(Up|Down)|Page(Up|Down))$/.test(e.key))snapNav();
     // Ctrl+4 (או F8): הוספת ערך להחלפה האוטומטית מהמילה שלפני הסמן
-    if(e.key==='F8'||(e.ctrlKey&&!e.altKey&&!e.shiftKey&&e.code==='Digit4')){e.preventDefault();startAcAdd();return;}
+    if(e.key==='F8'||(e.ctrlKey&&!e.altKey&&!e.shiftKey&&e.code==='Digit4')){e.preventDefault();acPop.start();return;}
     // Alt+1..9: תגית לפי המספר שלה ברשימה
     if(e.altKey&&!e.ctrlKey&&/^Digit[1-9]$/.test(e.code)){const t=allTags[+e.code.slice(5)-1];if(t){e.preventDefault();insertTag(t,tags.block.includes(t));recount();dirty();}return;}
     const tr=typingOf(settings);
@@ -683,100 +685,15 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
     idleNum.current=setTimeout(()=>{const s=getSelection();if(ed.current&&s.rangeCount&&s.isCollapsed&&ed.current.contains(s.anchorNode))numbersOnLeave({type:'idle'},typingOf(settings));},2500);
   }
   useEffect(()=>()=>clearTimeout(idleNum.current),[]);
-  function onInput(){if(fr){clearTimeout(window.__frT);window.__frT=setTimeout(()=>refind(),400);}lastType.current=Date.now();armIdleNum();if(insertTimeMark())dirty();else if(ed.current.querySelectorAll('span.tm').length!==tmCount.current)listMarks();followCaret();
+  function onInput(){find.onEditorInput();lastType.current=Date.now();armIdleNum();if(insertTimeMark())dirty();else if(ed.current.querySelectorAll('span.tm').length!==tmCount.current)listMarks();followCaret();
     if(!ed.current.querySelector('p')&&ed.current.textContent){const p=document.createElement('p');while(ed.current.firstChild)p.appendChild(ed.current.firstChild);ed.current.appendChild(p);}
     dirty();}
 
   /* ---------- החלפה אוטומטית: הוספה בלי לצאת מהמסך ---------- */
   const ac=useAutocorrect();
-  const [acOpen,setAcOpen]=useState(false);
-  /* ---------- חיפוש והחלפה (Ctrl+H), כמו בוורד ---------- */
-  const [fr,setFr]=useState(null); // {q,r,whole,mcase}
-  const [frInfo,setFrInfo]=useState({n:0,cur:-1,msg:''});
-  const frRanges=useRef([]),frCur=useRef(-1),frFrom=useRef(null),frUndo=useRef(null),frQRef=useRef(null);
-  const [frCanUndo,setFrCanUndo]=useState(0);
-  function openFind(){
-    const sel=getSelection();let q='';
-    if(sel.rangeCount&&ed.current.contains(sel.anchorNode)){const r=sel.getRangeAt(0);frFrom.current=r.cloneRange();if(!r.collapsed)q=r.toString().trim().slice(0,80);}
-    setFr(f=>({q:q||(f&&f.q)||'',r:(f&&f.r)||'',whole:!!(f&&f.whole),mcase:!!(f&&f.mcase)}));
-    frCur.current=-1;
-    setTimeout(()=>{if(frQRef.current){frQRef.current.focus();frQRef.current.select();}},0);
-  }
-  function closeFind(){
-    const r=frRanges.current[frCur.current];
-    clearPaint();setFr(null);frRanges.current=[];
-    ed.current.focus();
-    if(r){try{const c=r.cloneRange();c.collapse(false);const s=getSelection();s.removeAllRanges();s.addRange(c);}catch(e){}}
-  }
-  function refind(keep){
-    if(!fr||!fr.q){frRanges.current=[];paint([]);setFrInfo(i=>({...i,n:0,cur:-1}));return [];}
-    const rs=findAll(ed.current,fr.q,{whole:fr.whole,matchCase:fr.mcase});
-    frRanges.current=rs;
-    let cur=keep!=null?Math.min(keep,rs.length-1):-1;
-    frCur.current=cur;paint(rs,cur);setFrInfo(i=>({...i,n:rs.length,cur}));
-    return rs;
-  }
-  useEffect(()=>{if(fr)refind();// eslint-disable-next-line
-  },[fr&&fr.q,fr&&fr.whole,fr&&fr.mcase]);
-  function showMatch(i){
-    const rs=frRanges.current;if(!rs.length)return;
-    frCur.current=i;paint(rs,i);setFrInfo(x=>({...x,cur:i,msg:''}));
-    const el=rs[i].startContainer.parentElement;const p=el&&el.closest('p');
-    if(p)p.scrollIntoView({block:'center'});
-  }
-  function frNext(dir){
-    let rs=frRanges.current;if(!rs.length)rs=refind();if(!rs.length){setFrInfo(x=>({...x,msg:'לא נמצא'}));return;}
-    let i=frCur.current;
-    if(i<0){
-      // מהמקום שבו עמד הסמן
-      const f=frFrom.current;i=dir>0?0:rs.length-1;
-      if(f){const k=rs.findIndex(r=>r.compareBoundaryPoints(Range.START_TO_START,f)>=0);i=dir>0?(k<0?0:k):((k<0?rs.length:k)-1+rs.length)%rs.length;}
-    }else i=(i+dir+rs.length)%rs.length;
-    showMatch(i);
-  }
-  function frReplace(){
-    const rs=frRanges.current;const i=frCur.current;
-    if(i<0||!rs[i]){frNext(1);return;}
-    replaceRange(rs[i],fr.r);dirty();
-    const left=refind(i);
-    if(left.length)showMatch(Math.min(i,left.length-1));else setFrInfo(x=>({...x,msg:'אין עוד'}));
-  }
-  function frReplaceAll(){
-    const rs=refind();if(!rs.length){setFrInfo(x=>({...x,msg:'לא נמצא'}));return;}
-    frUndo.current=ed.current.innerHTML;
-    for(let k=rs.length-1;k>=0;k--)replaceRange(rs[k],fr.r);
-    dirty();refind();setFrCanUndo(rs.length);setFrInfo(x=>({...x,msg:`הוחלפו ${rs.length} מקומות`}));
-  }
-  function frUndoAll(){
-    if(frUndo.current==null)return;ed.current.innerHTML=frUndo.current;frUndo.current=null;setFrCanUndo(0);
-    recount();dirty();refind();setFrInfo(x=>({...x,msg:'ההחלפה בוטלה'}));
-  }
-  useEffect(()=>{
-    const onKey=e=>{if((e.ctrlKey||e.metaKey)&&!e.altKey&&e.code==='KeyH'){e.preventDefault();openFind();}};
-    window.addEventListener('keydown',onKey,true);return()=>{window.removeEventListener('keydown',onKey,true);clearPaint();};
-  // eslint-disable-next-line
-  },[]);
-  const [acF,setAcF]=useState('');const [acT,setAcT]=useState('');const [acMsg,setAcMsg]=useState('');
-  const acRange=useRef(null),acToRef=useRef(null);
-  // Ctrl+4 או F8: הקיצור נלקח מהמילה שלפני הסמן או מהטקסט המסומן, והסמן עובר לשדה "מוחלף ב-"
-  function startAcAdd(){
-    const sel=getSelection();
-    acRange.current=sel.rangeCount?sel.getRangeAt(0).cloneRange():null;
-    setAcF(wordAtCaret());setAcT('');setAcMsg('');setAcOpen(true);
-    setTimeout(()=>acToRef.current&&acToRef.current.focus(),0);
-  }
-  function backToText(){
-    setAcOpen(false);
-    ed.current.focus();
-    if(acRange.current){const s=getSelection();s.removeAllRanges();s.addRange(acRange.current);}
-  }
-  async function addAc(){
-    const f=acF.trim(),t=acT.trim();if(!f||!t)return;
-    try{
-      await upsertAutocorrect([{src:f,dst:t}]);
-      setAcF('');setAcT('');backToText();setMsg(`נוסף להחלפה האוטומטית: ${f} ← ${t}`);
-    }catch(e){setAcMsg(e.message);}
-  }
+  /* ---------- חיפוש והחלפה (Ctrl+H): components/work/FindBar.js ---------- */
+  const find=useFindReplace({ed,dirty,recount});
+  const acPop=useAcPopup({ed,ac,setMsg});
 
   /* ---------- דוברים ---------- */
   // שינוי שמות בכל הפסקאות לפי מיפוי {שם ישן: שם חדש}, עם הצבע של הדובר החדש
@@ -1022,67 +939,22 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
   }
 
   const m0=work.meta||{};
-  const pct=dur?Math.min(100,cur/dur*100):0;
   return (
     <div className="ws">
-      <div className="player">
-        <div className="pl-title"><input className="title-in" key={work.name} defaultValue={work.name} title="לחיצה לשינוי שם העבודה"
-          onBlur={e=>{const v=e.target.value.trim();if(v&&v!==work.name)onSave({name:v}).catch(()=>{});else e.target.value=work.name;}}
-          onKeyDown={e=>{if(e.key==='Enter')e.target.blur();if(e.key==='Escape'){e.target.value=work.name;e.target.blur();}}}/></div>
-        <div className="pl-meta">
-          {file?<>{file.name} · {mb(file.size)}</>:'אין הקלטה פתוחה'}
-          {' · '}{pedal.connected?<span className="ok">פדל מחובר</span>:pedalSupported()?
-            <button className="lnk" onClick={()=>connectPedal().catch(e=>setErr(e.message))}>חיבור פדל</button>:<span>הפדל עובד רק בכרום או Edge</span>}
-          {' · '}<span className={saved.startsWith('נשמר')?'ok':saved.startsWith('השמירה')?'err':''} title="כל שינוי נשמר לבד במסד, שתי שניות אחרי שמפסיקים להקליד">{saved}</span>
-        </div>
-        {!src?<div className="pl-open">
-            {handle&&<button className="pbtn wide" onClick={reopen}>לפתוח שוב את "{handle.name}"</button>}
-            <button className="pbtn wide" onClick={openAudio}>{handle?'הקלטה אחרת':'פתיחת הקלטה'}</button>
-            <input id="wsAudioIn" type="file" accept="audio/*,video/*" hidden onChange={e=>{const f=e.target.files[0];e.target.value='';if(f)loadFile(f);}}/>
-          </div>
-          :<><div className="pl-clock" dir="ltr" title="איפה את בהקלטה"><b>{fmtTime(cur,dur>=3600)}</b><span> / {fmtTime(dur,dur>=3600)}</span>{dur?<small>{Math.round(pct)}%</small>:null}</div>
-          <div className="pl-btns" dir="ltr">
-            {[15,10,5].map(s=><button key={'b'+s} className="pbtn" onClick={()=>jump(-s)} title={'אחורה '+s+' שניות'}>⏪<small>{s}s</small></button>)}
-            <button className="pbtn play" onClick={toggle} title="הפעלה ועצירה">{playing?'❚❚':'▶'}</button>
-            {[5,10,15].map(s=><button key={'f'+s} className="pbtn" onClick={()=>jump(s)} title={'קדימה '+s+' שניות'}>⏩<small>{s}s</small></button>)}
-            <select className="rate" value={String(P.rate||1)} onChange={e=>setSettings({player:{...(settings.player||{}),rate:+e.target.value}})} title="מהירות">
-              {[0.5,0.6,0.7,0.8,0.9,1,1.1,1.2,1.3,1.5,1.75,2].map(v=><option key={v} value={String(v)}>×{v}</option>)}
-            </select>
-          </div></>}
-        {src&&<input className="seek" type="range" min={0} max={dur||0} step={0.1} value={cur} dir="ltr"
-          onChange={e=>seekTo(+e.target.value)} style={{'--p':pct+'%'}}/>}
+      <PlayerBar work={work} onRename={v=>onSave({name:v}).catch(()=>{})} file={file} pedal={pedal} onConnectPedal={()=>connectPedal().catch(e=>setErr(e.message))}
+        saved={saved} src={src} handle={handle} reopen={reopen} openAudio={openAudio} onPickFile={loadFile}
+        cur={cur} dur={dur} playing={playing} jump={jump} toggle={toggle} rate={P.rate||1}
+        setRate={v=>setSettings({player:{...(settings.player||{}),rate:v}})} seekTo={seekTo} err={err}>
         <audio ref={au} src={src||undefined} preload="auto" onTimeUpdate={onTime} onPlay={()=>setPlaying(true)} onPause={()=>{setPlaying(false);setTimeout(()=>savePos(true),50);}}
           onLoadedMetadata={e=>{if(isFinite(e.target.duration)){setDur(e.target.duration);audioMeta(e.target.duration);}e.target.playbackRate=+P.rate||1;timesCache.current=null;
             if(!audioRestored.current){audioRestored.current=true;const lp=lastPosOf();if(lp&&lp.t&&lp.t<(e.target.duration||1e9))e.target.currentTime=lp.t;}}}
           onError={()=>src&&setErr('הדפדפן לא מצליח לנגן את הקובץ הזה. אם זה WMA, צריך להמיר אותו ל-MP3 או M4A.')}/>
-        {err&&<div className="pl-err">{err}</div>}
-      </div>
+      </PlayerBar>
 
       <div className="ws-body" style={{'--sidew':sideW+'px'}}>
         <div className="side-resize" style={{left:sideW-4}} onPointerDown={dragSide} title="גררי כדי להרחיב או לצמצם את הפאנל"/>
         <div className="ws-pagewrap">
-          {fr&&<div className="findbar" role="search" onKeyDown={e=>{if(e.key==='Escape'){e.preventDefault();closeFind();}}}>
-            <div className="fb-row">
-              <input ref={frQRef} placeholder="חיפוש" value={fr.q} onChange={e=>{frCur.current=-1;setFr({...fr,q:e.target.value});}}
-                onKeyDown={e=>{if(e.key==='Enter'){e.preventDefault();frNext(e.shiftKey?-1:1);}}}/>
-              <span className="fb-count">{fr.q?(frInfo.n?(frInfo.cur>=0?`${frInfo.cur+1} מתוך ${frInfo.n}`:`${frInfo.n} נמצאו`):'0'):''}</span>
-              <button className="btn btn-ghost btn-sm" onClick={()=>frNext(-1)} title="הקודם (Shift+Enter)">‹</button>
-              <button className="btn btn-ghost btn-sm" onClick={()=>frNext(1)} title="הבא (Enter)">›</button>
-              <button className="fb-x" onClick={closeFind} title="סגירה (Esc)">✕</button>
-            </div>
-            <div className="fb-row">
-              <input placeholder="החלפה ב-" value={fr.r} onChange={e=>setFr({...fr,r:e.target.value})}
-                onKeyDown={e=>{if(e.key==='Enter'){e.preventDefault();if(e.ctrlKey)frReplaceAll();else frReplace();}}}/>
-              <button className="btn btn-primary btn-sm" onClick={frReplace} title="Enter">החלפה</button>
-              <button className="btn btn-primary btn-sm" onClick={frReplaceAll} title="Ctrl+Enter">החלפת הכל</button>
-            </div>
-            <div className="fb-row fb-opts">
-              <label><input type="checkbox" checked={fr.whole} onChange={e=>{frCur.current=-1;setFr({...fr,whole:e.target.checked});}}/> מילה שלמה</label>
-              <label><input type="checkbox" checked={fr.mcase} onChange={e=>{frCur.current=-1;setFr({...fr,mcase:e.target.checked});}}/> אותיות גדולות/קטנות (אנגלית)</label>
-              {frInfo.msg&&<span className="fb-msg">{frInfo.msg}</span>}
-              {frCanUndo>0&&<button className="lnk" onClick={frUndoAll}>ביטול ההחלפה</button>}
-            </div>
-          </div>}
+          {find.bar}
           {draft&&<div className="draft-note" role="alert">
             נמצא במחשב הזה נוסח של העבודה שלא הגיע לענן (מ-{new Date(draft.at).toLocaleString('he-IL',{day:'numeric',month:'numeric',hour:'2-digit',minute:'2-digit'})}).
             <button className="btn btn-run btn-sm" onClick={restoreDraft}>לשחזר אותו</button>
@@ -1201,18 +1073,7 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
           </div>
         </aside>
       </div>
-        {acOpen&&<div className="ws-modal-bg" onMouseDown={e=>{if(e.target===e.currentTarget)backToText();}}>
-          <div className="ws-modal small"><h3>הוספה להחלפה האוטומטית</h3>
-            <input className="search" style={{width:'100%',marginBottom:6}} placeholder="מקלידים, למשל ע'ד" value={acF} onChange={e=>setAcF(e.target.value)}
-              onKeyDown={e=>{if(e.key==='Enter'){e.preventDefault();acToRef.current.focus();}if(e.key==='Escape')backToText();}}/>
-            <input ref={acToRef} className="search" style={{width:'100%'}} placeholder="מוחלף ב-, למשל עורך דין" value={acT} onChange={e=>setAcT(e.target.value)}
-              onKeyDown={e=>{if(e.key==='Enter'){e.preventDefault();addAc();}if(e.key==='Escape')backToText();}}/>
-            <div className="row" style={{marginTop:6}}><button className="btn btn-primary btn-sm" onClick={addAc}>הוספה</button>
-              {acF&&acT&&ac.map.has(acF.trim())&&<span className="ex">קיים: {ac.map.get(acF.trim())}. יעודכן.</span>}</div>
-            {acMsg&&<p className="tip" style={{color:'var(--green)'}}>{acMsg}</p>}
-            {ac.err&&<p className="err">{ac.err}</p>}
-            <p className="tip">Enter שומר וחוזר לתמליל, Esc סוגר. את הרשימה המלאה עורכים בעמוד "החלפות אוטומטיות".</p>
-                    </div></div>}
+        {acPop.el}
     </div>
   );
 }

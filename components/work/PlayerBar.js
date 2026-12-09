@@ -1,0 +1,43 @@
+'use client';
+// הנגן שבראש מסך העבודה: שם העבודה, שעון גדול, כפתורי קפיצה, מהירות ופס התקדמות.
+// רק תצוגה: כל הפעולות מגיעות ממסך העבודה. children = תגית ה-audio עצמה.
+import {fmtTime} from '../../lib/doc.js';
+import {mb} from '../../lib/audio.js';
+import {pedalSupported} from '../../lib/pedal.js';
+
+export default function PlayerBar({work,onRename,file,pedal,onConnectPedal,saved,src,handle,reopen,openAudio,onPickFile,
+  cur,dur,playing,jump,toggle,rate,setRate,seekTo,err,children}){
+  const pct=dur?Math.min(100,cur/dur*100):0;
+  return (
+      <div className="player">
+        <div className="pl-title"><input className="title-in" key={work.name} defaultValue={work.name} title="לחיצה לשינוי שם העבודה"
+          onBlur={e=>{const v=e.target.value.trim();if(v&&v!==work.name)onRename(v);else e.target.value=work.name;}}
+          onKeyDown={e=>{if(e.key==='Enter')e.target.blur();if(e.key==='Escape'){e.target.value=work.name;e.target.blur();}}}/></div>
+        <div className="pl-meta">
+          {file?<>{file.name} · {mb(file.size)}</>:'אין הקלטה פתוחה'}
+          {' · '}{pedal.connected?<span className="ok">פדל מחובר</span>:pedalSupported()?
+            <button className="lnk" onClick={onConnectPedal}>חיבור פדל</button>:<span>הפדל עובד רק בכרום או Edge</span>}
+          {' · '}<span className={saved.startsWith('נשמר')?'ok':saved.startsWith('השמירה')?'err':''} title="כל שינוי נשמר לבד במסד, שתי שניות אחרי שמפסיקים להקליד">{saved}</span>
+        </div>
+        {!src?<div className="pl-open">
+            {handle&&<button className="pbtn wide" onClick={reopen}>לפתוח שוב את "{handle.name}"</button>}
+            <button className="pbtn wide" onClick={openAudio}>{handle?'הקלטה אחרת':'פתיחת הקלטה'}</button>
+            <input id="wsAudioIn" type="file" accept="audio/*,video/*" hidden onChange={e=>{const f=e.target.files[0];e.target.value='';if(f)onPickFile(f);}}/>
+          </div>
+          :<><div className="pl-clock" dir="ltr" title="איפה את בהקלטה"><b>{fmtTime(cur,dur>=3600)}</b><span> / {fmtTime(dur,dur>=3600)}</span>{dur?<small>{Math.round(pct)}%</small>:null}</div>
+          <div className="pl-btns" dir="ltr">
+            {[15,10,5].map(s=><button key={'b'+s} className="pbtn" onClick={()=>jump(-s)} title={'אחורה '+s+' שניות'}>⏪<small>{s}s</small></button>)}
+            <button className="pbtn play" onClick={toggle} title="הפעלה ועצירה">{playing?'❚❚':'▶'}</button>
+            {[5,10,15].map(s=><button key={'f'+s} className="pbtn" onClick={()=>jump(s)} title={'קדימה '+s+' שניות'}>⏩<small>{s}s</small></button>)}
+            <select className="rate" value={String(rate)} onChange={e=>setRate(+e.target.value)} title="מהירות">
+              {[0.5,0.6,0.7,0.8,0.9,1,1.1,1.2,1.3,1.5,1.75,2].map(v=><option key={v} value={String(v)}>×{v}</option>)}
+            </select>
+          </div></>}
+        {src&&<input className="seek" type="range" min={0} max={dur||0} step={0.1} value={cur} dir="ltr"
+          onChange={e=>seekTo(+e.target.value)} style={{'--p':pct+'%'}}/>}
+
+        {children}
+        {err&&<div className="pl-err">{err}</div>}
+      </div>
+  );
+}
