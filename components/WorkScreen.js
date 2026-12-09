@@ -1,7 +1,6 @@
 'use client';
 import {useEffect,useRef,useState,useCallback,useMemo} from 'react';
 import {readParas,learnEdits,fmtTime,withCodes,headingOf} from '../lib/doc.js';
-import {confidence,ctxLabel} from '../lib/learn.js';
 import {parseLines,tsSeconds} from '../lib/engine.js';
 import {CODES,colorOf} from '../lib/speakers.js';
 import {canPick,pickAudio,reopenHandle,loadHandle,saveHandle} from '../lib/audio.js';
@@ -12,6 +11,7 @@ import {putDraft,getDraft,delDraft} from '../lib/draft.js';
 import {useFindReplace} from './work/FindBar.js';
 import {useAcPopup} from './work/AcPopup.js';
 import PlayerBar from './work/PlayerBar.js';
+import {SpeakersCard,TimeMarksCard,ReviewCard,TagsCard,FinishCard} from './work/SideCards.js';
 import {updateRule} from '../lib/db.js';
 import {genderHits} from '../lib/gender.js';
 import {shortOf,kindOf} from '../lib/names.js';
@@ -742,12 +742,6 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
     }
     relabel({[old]:name},speakers.map((s,k)=>k===i?{...s,name}:s));
   }
-  const [swA,setSwA]=useState('');const [swB,setSwB]=useState('');
-  // דובר שכל הפרטים שלו מולאו מוצג בשורה אחת (שם בלבד). לחיצה על השם פותחת את הפרטים
-  const [spOpenSet,setSpOpenSet]=useState(()=>new Set());
-  const spDone=s=>!!s.gender&&(kind!=='meeting'||!!(s.full||'').trim());
-  const spOpen=s=>!spDone(s)||spOpenSet.has(s.name);
-  const toggleSp=(n,on)=>setSpOpenSet(x=>{const y=new Set(x);if(on)y.add(n);else y.delete(n);return y;});
   function swapSpeaker(i,j){
     const a=speakers[i],b=speakers[j];
     relabel({[a.name]:b.name,[b.name]:a.name},speakers,`החלפה בין ${a.name} ל${b.name}`);
@@ -987,104 +981,13 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
         </div>
 
         <aside className="ws-side">
-          <div className="side-card">
-            <h3>דוברים</h3>
-            {speakers.length>=2&&<div className="sp-swap">
-              <div className="sp-swap-t">⇄ החלפת דוברים בכל התמליל</div>
-              <select value={swA} onChange={e=>setSwA(e.target.value)}><option value="">בחרי דובר</option>{speakers.map((o,j)=><option key={j} value={j}>{o.name}</option>)}</select>
-              <span>עם</span>
-              <select value={swB} onChange={e=>setSwB(e.target.value)}><option value="">בחרי דובר</option>{speakers.map((o,j)=><option key={j} value={j}>{o.name}</option>)}</select>
-              <button className="btn btn-primary btn-sm" disabled={swA===''||swB===''||swA===swB} onClick={()=>{swapSpeaker(+swA,+swB);setSwA('');setSwB('');}}>החלפה</button>
-              <div className="sp-swap-h">כל מה שהמערכת שייכה לראשון יעבור לשני, ולהפך. אפשר לבטל.</div>
-            </div>}
-            <div className="kindrow"><span>סוג התמלול:</span>
-              <select value={kind} onChange={e=>setKind(e.target.value)}><option value="conv">שיחה רגילה</option><option value="meeting">ישיבה</option></select></div>
-            {kind==='meeting'&&<p className="tip" style={{margin:'0 0 6px'}}>בישיבה: לכל דובר כותבים שם מלא ותפקיד. ברשימת המשתתפים יופיע המלא, ובתמליל הקיצור (עו"ד י. כהן).</p>}
-            <table className="sptable"><thead><tr><th>קוד</th><th>שם</th><th></th></tr></thead><tbody>
-              {speakers.map((s,i)=>([
-                <tr key={i}>
-                  <td><button className="code" style={{color:s.color}} onClick={()=>codeClick(s)} title={'הקלדת '+s.code+' ואז Tab, או לחיצה כאן'}>{s.code}</button></td>
-                  <td>{!spOpen(s)?<button className="sp-nm" style={{color:s.color}} title={(s.full?s.full+'. ':'')+'לחיצה לפתיחת הפרטים'} onClick={()=>toggleSp(s.name,true)}>{s.name}</button>:<>
-                    <input type="text" key={s.name} defaultValue={s.name} style={{color:s.color}} list="clientNames" title="שינוי השם משנה אותו בכל הפסקאות"
-                      onBlur={e=>renameSpeaker(i,e.target.value)} onKeyDown={e=>{if(e.key==='Enter'){e.preventDefault();e.target.blur();}if(e.key==='Escape'){e.target.value=s.name;e.target.blur();}}}/>
-                    <select value={s.gender||''} onChange={e=>setGender(i,e.target.value)}><option value="">זכר/נקבה?</option><option value="m">זכר</option><option value="f">נקבה</option></select>
-                    {spDone(s)&&<button className="lnk sp-close" onClick={()=>toggleSp(s.name,false)}>סגירה ▴</button>}</>}</td>
-                  <td className="cnt">({counts[s.name]||0})
-                    <select className="spact" value="" onChange={e=>spAction(i,e.target.value)} title="החלפה או איחוד עם דובר אחר">
-                      <option value="">⋯</option>
-                      <option value="code">שינוי האות ({s.code||'אין'})</option>
-                      <option value="sel">{s.name} לפסקאות המסומנות בתמליל</option>
-                      {speakers.map((o,j)=>j!==i&&<option key={'s'+j} value={'swap:'+j}>החלפה עם {o.name}</option>)}
-                      {speakers.map((o,j)=>j!==i&&<option key={'m'+j} value={'merge:'+j}>איחוד לתוך {o.name}</option>)}
-                      {!counts[s.name]&&<option value="del">מחיקת הדובר</option>}
-                    </select></td>
-                </tr>,
-                kind==='meeting'&&spOpen(s)&&<tr key={'f'+i} className="fullrow"><td/><td colSpan={2}>
-                  <input type="text" key={'full'+s.name+(s.full||'')} defaultValue={s.full||''} placeholder={'שם מלא ותפקיד, למשל עו"ד יוסי כהן, יו"ר'}
-                    onBlur={e=>setFull(i,e.target.value)} onKeyDown={e=>{if(e.key==='Enter'){e.preventDefault();e.target.blur();}}}/></td></tr>]))}
-            </tbody></table>
-            {canUndoSp&&<div className="sp-undo"><button className="btn btn-primary btn-sm" onClick={undoSp}>↶ ביטול: {canUndoSp}</button></div>}
-            <button className="btn btn-ghost btn-sm" onClick={addSpeaker}>+ דובר</button>{' '}
-            <button className="btn btn-ghost btn-sm" onClick={()=>checkGender(speakers)} title="מסמן מקומות כמו &quot;אני יודע&quot; אצל דוברת">בדיקת זכר/נקבה</button>
-            <datalist id="clientNames">{roster.map(c=><option key={c.name} value={c.name}>{c.full||''}</option>)}</datalist>
-            <p className="tip">דובר שמילאת את הפרטים שלו מוצג בשורה אחת. לחיצה על השם פותחת את הפרטים, ושינוי השם משנה אותו בכל התמליל. ב-⋯ אפשר להחליף בין שני דוברים, לאחד דובר לתוך אחר, או לתת דובר לכל הפסקאות שסימנת בעכבר. להחלפת דובר בפסקה אחת: מקלידים את הקוד ואז Tab. בתחילת פסקה זה מחליף את הדובר שלה, ובאמצע פסקה זה פותח פסקה חדשה לדובר הזה.</p>
-          </div>
-
-          {tms.length>0&&<div className="side-card">
-            <h3>נקודות זמן {tms.length?'('+tms.length+')':''}</h3>
-            {!tms.length?<p className="tip" style={{marginTop:0}}>מקלידים [[ בתמליל, ונכנסת נקודת זמן מהמקום שבו ההקלטה עומדת. טוב למקומות לא ברורים שרוצים לחזור אליהם.</p>:
-            <div className="tmlist">{tms.map((m,i)=>(
-              <div key={i} className="tmrow"><button className="tmgo" onClick={()=>goMark(m)} title="מעבר למקום ולזמן בהקלטה">
-                <b>{fmtTime(m.t,true)}</b><span>שורה {m.line}{m.before?': …'+m.before:''}</span></button>
-                <button className="tmdel" onClick={()=>delMark(m)} title="מחיקת נקודת הזמן">×</button></div>))}</div>}
-          </div>}
-
-          <div className="side-card">
-            <h3>לבדיקה</h3>
-            <div className="row" style={{marginTop:0}}>
-              <button className="btn btn-ghost btn-sm" onClick={()=>markNav(-1)}>‹</button>
-              <span className="count">{nav.count?(nav.cur>=0?`${nav.cur+1} מתוך ${nav.count}`:`${nav.count} סימונים`):'אין ✓'}</span>
-              <button className="btn btn-ghost btn-sm" onClick={()=>markNav(1)}>›</button>
-            </div>
-            <div className="row"><button className="btn btn-ghost btn-sm" onClick={nextUnpunct} title="פסקאות שלא מסתיימות בנקודה, פסיק, סימן שאלה וכו'">פסקה בלי פיסוק בסוף ›</button>
-              {np!=null&&<span className="count">{np?np+' פסקאות':'אין ✓'}</span>}</div>
-            {nav.cur>=0&&<div className="markinfo" style={{marginTop:8}}>
-              {nav.info&&nav.info.word&&<div className="mi-where">שורה {nav.info.line}: <b>"{nav.info.word}"</b>{nav.info.same>1?<span className="ex"> (מופיע {nav.info.same} פעמים)</span>:null}</div>}
-              {nav.info&&nav.info.r&&(nav.info.auto
-                ?<span>תוקן לבד: <b>{nav.info.r.wrong}</b> ← <b>{nav.info.r.right}</b></span>
-                :<span>חשוד: אולי <b>{nav.info.r.right}</b>?</span>)}
-              {nav.info&&nav.info.r&&<span className="ex">{nav.info.ctx?ctxLabel(nav.info.ctx):`ביטחון ${Math.round(confidence(nav.info.r)*100)}%`}</span>}
-              {nav.info&&nav.info.kw&&<span>מילה רגישה, כדאי לשמוע שוב</span>}
-              {nav.info&&nav.info.gen&&<span>{nav.info.gen==='f'?'דוברת':'דובר'}, אבל כתוב "{nav.info.word}". אולי <b>{nav.info.fix}</b>?</span>}
-              <div className="row" style={{marginTop:4}}>
-                {nav.info&&nav.info.r&&(nav.info.auto
-                  ?<button className="btn btn-danger btn-sm" onClick={()=>resolveMark(nav.info.r.wrong)}>להחזיר</button>
-                  :<button className="btn btn-primary btn-sm" onClick={()=>resolveMark(nav.info.r.right)}>להחליף</button>)}
-                {nav.info&&nav.info.gen&&<button className="btn btn-primary btn-sm" onClick={()=>resolveMark(nav.info.fix)}>להחליף</button>}
-                <button className="btn btn-ok btn-sm" onClick={()=>resolveMark()}>✓ תקין</button>
-              </div>
-              {nav.info&&nav.info.r&&!nav.info.auto&&nav.info.same>1&&<button className="btn btn-ghost btn-sm" style={{marginTop:4}} onClick={()=>ruleOff(nav.info.r)}>
-                "{nav.info.r.wrong}" תמיד תקין, לא לסמן יותר</button>}
-            </div>}
-          </div>
-
-          <div className="side-card">
-            <h3>תגיות</h3>
-            <div className="tags">
-              {allTags.map((t,i)=><button key={i} className={'tag'+(i<tags.block.length?' blk':'')} onMouseDown={e=>e.preventDefault()} onClick={()=>tagClick(t)}
-                title={i<9?'Alt+'+(i+1):''}>{i<9&&<small>{i+1}</small>}{t}</button>)}
-            </div>
-            <p className="tip">לחיצה מכניסה את התגית בסוגריים במקום הסמן. Alt ומספר עושים את אותו דבר מהמקלדת. את הרשימה עורכים בהגדרות.</p>
-          </div>
-
-          <div className="side-card">
-            <button className="btn btn-primary" style={{width:'100%',marginBottom:6}} onClick={()=>{flush();goExport&&goExport();}}>ייצוא ל-Word…</button>
-            <button className="btn btn-run" onClick={()=>finish(false)} disabled={busy}>{busy?'לומדת...':'סיום ולמידה'}</button>
-            {m0.lastLearn&&<p className="tip" style={{marginTop:4}}>למידה אחרונה: {new Date(m0.lastLearn.at).toLocaleString('he-IL',{day:'numeric',month:'numeric',hour:'2-digit',minute:'2-digit'})}. {m0.lastLearn.msg}</p>}
-            {msg&&<div className="learnmsg">{msg}</div>}
-            <div className="row"><button className="btn btn-ghost btn-sm" onClick={()=>{flush();goReview();}}>לסקירה ←</button></div>
-            <p className="tip">שמירה אוטומטית תוך שתי שניות. לחיצה על מספר שורה, או Ctrl ולחיצה על מילה, מקפיצה את ההקלטה לשם.</p>
-          </div>
+          <SpeakersCard speakers={speakers} kind={kind} setKind={setKind} counts={counts} roster={roster} canUndoSp={canUndoSp}
+            act={{swapSpeaker,codeClick,renameSpeaker,setGender,spAction,setFull,undoSp,addSpeaker,checkGender}}/>
+          <TimeMarksCard tms={tms} goMark={goMark} delMark={delMark}/>
+          <ReviewCard nav={nav} np={np} markNav={markNav} nextUnpunct={nextUnpunct} resolveMark={resolveMark} ruleOff={ruleOff}/>
+          <TagsCard allTags={allTags} blockCount={tags.block.length} tagClick={tagClick}/>
+          <FinishCard busy={busy} msg={msg} lastLearn={m0.lastLearn} onExport={()=>{flush();goExport&&goExport();}}
+            onFinish={()=>finish(false)} onReview={()=>{flush();goReview();}}/>
         </aside>
       </div>
         {acPop.el}
