@@ -174,6 +174,22 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
   const [draft,setDraft]=useState(null);
   useEffect(()=>{
     ed.current.innerHTML=work.html||'';edEl.current=ed.current;
+    // תיקון לעבודות קיימות: "סעיף 1" שנוסף בטעות כדובר חוזר להיות טקסט ("סעיף 1: ..."), והוא יוצא מרשימת הדוברים
+    {
+      const bad=spRef.current.filter(x=>/^(?:סעיף|החלטה)(?:\s|$)/.test(x.name||''));
+      if(bad.length){
+        ed.current.querySelectorAll('p').forEach(p=>{
+          const b=spOf(p);if(!b)return;const nm=b.textContent.replace(/:\s*$/,'');
+          if(!bad.some(x=>x.name===nm))return;
+          b.replaceWith(document.createTextNode(nm+': '));p.normalize();
+          p.firstChild.data=p.firstChild.data.replace(/^(.*?:)\s+/,'$1 ');
+          const h=headingOf(p.textContent);
+          if(h&&!p.querySelector('span.tm,mark')){p.textContent=h.lvl===1&&h.n!=null?h.n+'. '+h.title:h.title;p.classList.add('h'+h.lvl);}
+        });
+        spRef.current=spRef.current.filter(x=>!bad.includes(x));setSpeakers(spRef.current);
+        setTimeout(()=>flush(),0);
+      }
+    }
     renumber(ed.current);
     let rnf=0;const mo=new MutationObserver(()=>{if(!rnf)rnf=requestAnimationFrame(()=>{rnf=0;renumber(ed.current||edEl.current);});});
     mo.observe(ed.current,{childList:true});
@@ -448,7 +464,14 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
       // שם ואז Tab, בפסקה שיש בה רק את השם: הדובר הזה לפסקה. שם חדש נוסף לרשימת הדוברים עם אות פנויה
       {
         const body=textBefore(p,n,o).replace(/\u00a0/g,' ').trim();
-        if(body.length>=2&&!textAfter(p,n,o).trim()&&body.length<=30&&body.split(/\s+/).length<=4&&!/[.,?!:;()]/.test(body)&&!spRef.current.some(x=>x.code===body)&&!spRef.current.some(x=>x.code&&x.code===body.split(/\s+/).pop())
+        // "סעיף 1" ואז Tab: זה סעיף, לא דובר. מוסיפים נקודתיים, וממשיכים לכתוב את שם הסעיף (Enter הופך לכותרת)
+        if(/^(?:ו?[בל]?)(?:סעיף|החלטה)(?:\s|$)/.test(body)&&!textAfter(p,n,o).trim()){
+          lastTab.current=0;
+          const tail=textBefore(p,n,o).replace(/\u00a0/g,' ');
+          document.execCommand('insertText',false,/:\s*$/.test(tail)?'':(/\s$/.test(tail)?': ':': '));
+          dirty();return;
+        }
+        if(body.length>=2&&!/\d/.test(body)&&!textAfter(p,n,o).trim()&&body.length<=30&&body.split(/\s+/).length<=4&&!/[.,?!:;()]/.test(body)&&!spRef.current.some(x=>x.code===body)&&!spRef.current.some(x=>x.code&&x.code===body.split(/\s+/).pop())
           &&!(navSnap.current&&navSnap.current.p===p&&p.textContent.length===navSnap.current.text.length+1&&spRef.current.some(x=>x.code===body.slice(-1)))){
           lastTab.current=0;navSnap.current=null;
           let sp=spRef.current.find(x=>x.name===body);let added=false;
