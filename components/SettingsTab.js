@@ -2,75 +2,11 @@
 import {OPTIONS} from '../lib/files.js';
 import {runPipeline,stripAll,DEFAULT_PARAMS} from '../lib/engine.js';
 import {useEffect,useState} from 'react';
-import {useAutocorrect,upsertAutocorrect,deleteAutocorrect,readAcFile} from '../lib/autocorrect.js';
-import {triggerDL} from '../lib/files.js';
 import {TYPING_RULES,typingOf,tagsOf,DEFAULT_TIME_EXCEPTIONS} from '../lib/typing.js';
 import {numStylesOf} from '../lib/numbers.js';
-import {forgetFields} from '../lib/fields.js';
-import {useTemplateFields} from './FieldsForm.js';
-import {listTemplates,addTemplate,renameTemplate,replaceTemplateFile,deleteTemplate,readDocxFile,MISSING} from '../lib/templates.js';
-import {PLACEHOLDERS} from '../lib/template.js';
 import {DEFAULT_PLAYER,ACTIONS,PEDAL_NAMES,connectPedal,autoConnectPedal,onPedal,onPedalStatus,pedalSupported} from '../lib/pedal.js';
 
 // החלפה אוטומטית בזמן הקלדה
-function AutoCorrectCard({settings,setSettings}){
-  const ac=useAutocorrect();
-  const on=settings.autocorrectOn!==false;
-  const [q,setQ]=useState('');
-  const [nf,setNf]=useState('');const [nt,setNt]=useState('');
-  const [msg,setMsg]=useState('');const [busy,setBusy]=useState(false);
-  const list=ac.list||[];
-  const shown=(q?list.filter(r=>r.src.includes(q)||r.dst.includes(q)):list).slice(0,200);
-  async function add(){
-    if(!nf.trim()||!nt.trim())return;
-    try{await upsertAutocorrect([{src:nf,dst:nt}]);setNf('');setNt('');setMsg('');}catch(e){setMsg(e.message);}
-  }
-  async function imp(ev){
-    const f=ev.target.files[0];ev.target.value='';if(!f)return;
-    setBusy(true);setMsg('קוראת את הקובץ...');
-    try{
-      const rows=await readAcFile(f);
-      if(!rows.length){setMsg('לא נמצאו בקובץ זוגות של "מקלידים" ו"מוחלף ב-". כל שורה צריכה להיות קיצור, Tab והמילה המלאה, או טבלה עם שתי עמודות.');}
-      else{setMsg(`נמצאו ${rows.length.toLocaleString('he-IL')} ערכים, שומרת...`);const n=await upsertAutocorrect(rows);setMsg(`נשמרו ${n.toLocaleString('he-IL')} ערכים.`);}
-    }catch(e){setMsg('הייבוא נכשל: '+e.message);}
-    setBusy(false);
-  }
-  function exp(){
-    triggerDL(new Blob(['\uFEFF'+list.map(r=>r.src+'\t'+r.dst).join('\n')],{type:'text/plain;charset=utf-8'}),'החלפה-אוטומטית.txt');
-  }
-  async function del(src){try{await deleteAutocorrect(src);}catch(e){setMsg(e.message);}}
-  return (
-    <div className="card">
-      <h2>החלפה אוטומטית בזמן הקלדה</h2>
-      <p className="hint">כמו בוורד: קיצור ואחריו רווח או סימן פיסוק מוחלף לבד. כל ערך עובד גם עם תחיליות (הע'ד, כע'ד, וכשע'ד), בלי להוסיף אותן. Ctrl+Z מחזיר. אפשר להוסיף ערכים גם מתוך מסך העבודה, עם Ctrl+4.</p>
-      <label className="opt"><input type="checkbox" checked={on} onChange={e=>setSettings({autocorrectOn:e.target.checked})}/><span><b>החלפה אוטומטית פעילה</b> <small style={{display:'inline'}}>{ac.list?`${list.length.toLocaleString('he-IL')} ערכים`:'טוענת...'}</small></span></label>
-      {ac.err&&<p className="err">{ac.err}</p>}
-      <div className="row">
-        <input className="search" style={{minWidth:110,flex:1}} placeholder="מקלידים, למשל ע'ד" value={nf} onChange={e=>setNf(e.target.value)}/>
-        <input className="search" style={{minWidth:140,flex:2}} placeholder="מוחלף ב-, למשל עורך דין" value={nt} onChange={e=>setNt(e.target.value)} onKeyDown={e=>{if(e.key==='Enter')add();}}/>
-        <button className="btn btn-primary btn-sm" onClick={add}>הוספה</button>
-      </div>
-      <div className="row">
-        <label className="btn btn-ghost btn-sm">{busy?'מייבאת...':'ייבוא מקובץ (Word, Excel, JSON, TXT)'}<input type="file" accept=".txt,.tsv,.csv,.docx,.xlsx,.json" hidden disabled={busy} onChange={imp}/></label>
-        {list.length>0&&<button className="btn btn-ghost btn-sm" onClick={exp}>גיבוי לקובץ</button>}
-      </div>
-      <p className="hint" style={{marginTop:6}}>בקובץ: כל שורה היא קיצור, Tab והמילה המלאה. בוורד או באקסל: טבלה, עמודה ראשונה הקיצור ושנייה המילה המלאה. ערך שכבר קיים מתעדכן.</p>
-      {msg&&<p className="hint" style={{color:'var(--primary-dark)'}}>{msg}</p>}
-      {list.length>0&&<>
-        <input className="search" style={{width:'100%',margin:'6px 0'}} placeholder="חיפוש ברשימה" value={q} onChange={e=>setQ(e.target.value)}/>
-        <div style={{maxHeight:320,overflowY:'auto'}}>
-        <table><tbody>
-          {shown.map(r=>(
-            <tr key={r.src}><td style={{fontWeight:500}}>{r.src}</td><td>{r.dst}</td>
-              <td style={{width:40}}><button className="btn btn-danger btn-sm" onClick={()=>del(r.src)}>✕</button></td></tr>))}
-        </tbody></table></div>
-        {(q?list.filter(r=>r.src.includes(q)||r.dst.includes(q)).length:list.length)>200&&<p className="hint">מוצגים 200 ראשונים. אפשר לחפש.</p>}
-      </>}
-    </div>
-  );
-}
-
-// ערכת עיצוב
 export const THEMES=[['classic','מקורי','כחול כהה עם פס כתום'],['calm','שקט','בהיר ולבן, כחול אחד'],['brand','כחול הלוגו','פס כחול אחד, הנגן באותו כחול'],['night','לילה','כהה ורך לעיניים']];
 function ThemeCard({settings,setSettings}){
   const cur=settings.theme||'brand';
@@ -205,98 +141,8 @@ const PARAMS=[
 ];
 
 /* ---------- דפי ייצוא ---------- */
-function TplFields({settings,id,stamp}){
-  const f=useTemplateFields(settings,id,stamp);
-  if(!f.length)return null;
-  return <div className="tplfields">שדות למילוי: {f.map(x=>x.name).join(', ')}</div>;
-}
-function TemplatesCard({settings,setSettings}){
-  const [list,setList]=useState(null);
-  const [err,setErr]=useState('');
-  const [busy,setBusy]=useState(false);
-  const [name,setName]=useState('');
-  const [file,setFile]=useState(null);
-  const [edit,setEdit]=useState(null);
-  const load=()=>listTemplates().then(setList).catch(e=>{setList([]);setErr(e.message);});
-  useEffect(()=>{load();},[]);
-  // דף לוגו ישן שהועלה לפני שהיו כמה דפים: עובר לרשימה פעם אחת
-  useEffect(()=>{
-    if(!list||err||!settings.template||!settings.template.b64)return;
-    addTemplate('דף לוגו',settings.template.name,settings.template.b64)
-      .then(t=>{setSettings({template:null,defaultTemplate:settings.defaultTemplate||t.id});load();}).catch(e=>setErr(e.message));
-  // eslint-disable-next-line
-  },[list,err]);
-  async function add(){
-    if(!file)return;setBusy(true);setErr('');
-    try{
-      const b64=await readDocxFile(file);
-      const t=await addTemplate(name.trim()||file.name.replace(/\.[^.]+$/,''),file.name,b64);
-      if(!settings.defaultTemplate||!list.length)setSettings({defaultTemplate:t.id});
-      setName('');setFile(null);await load();
-    }catch(e){setErr(e.message);}
-    setBusy(false);
-  }
-  async function replace(t,f){
-    setErr('');try{await replaceTemplateFile(t.id,f.name,await readDocxFile(f));forgetFields(t.id);await load();}catch(e){setErr(e.message);}
-  }
-  async function del(t){
-    if(!confirm(`למחוק את הדף "${t.name}"?`))return;
-    try{await deleteTemplate(t.id);if(settings.defaultTemplate===t.id)setSettings({defaultTemplate:null});await load();}catch(e){setErr(e.message);}
-  }
-  async function rename(t,n){setEdit(null);if(!n.trim()||n===t.name)return;try{await renameTemplate(t.id,n.trim());await load();}catch(e){setErr(e.message);}}
-  const def=settings.defaultTemplate;
-  return (
-    <div className="card">
-      <h2>דפי ייצוא</h2>
-      <p className="hint">כאן מעלים את הדפים שהתמליל יוצא עליהם: דף לוגו, דף בית משפט וכל סוג אחר. כל דף הוא קובץ Word (docx). הכי פשוט להעלות תמליל גמור שכבר נראה כמו שצריך, והמערכת תלמד ממנו את העיצוב.</p>
-      <div className="upload-box">
-        <b>העלאת דף חדש</b>
-        <div className="row">
-          <input className="search" style={{flex:1,minWidth:180}} placeholder='שם הדף, למשל "דף לוגו" או "בית משפט"' value={name} onChange={e=>setName(e.target.value)}/>
-          <label className="btn btn-ghost">{file?file.name:'בחירת קובץ Word'}<input type="file" accept=".docx,.dotx" hidden onChange={e=>{const f=e.target.files[0];e.target.value='';if(f)setFile(f);}}/></label>
-          <button className="btn btn-primary" disabled={!file||busy} onClick={add}>{busy?'מעלה...':'העלאה'}</button>
-        </div>
-      </div>
-      {err&&<p className="err">{err===MISSING?<>{MISSING}</>:err}</p>}
-      {list===null?<p className="empty">טוענת...</p>:!list.length?<p className="empty">עוד לא הועלו דפים. בינתיים הייצוא יוצא בעיצוב הפשוט (בהגדרות שלמטה).</p>:
-      <table className="tpl-table"><thead><tr><th>שם</th><th>קובץ</th><th>ברירת מחדל</th><th></th></tr></thead><tbody>
-        {list.map(t=>(
-          <tr key={t.id}>
-            <td>{edit===t.id?<input type="text" defaultValue={t.name} autoFocus onBlur={e=>rename(t,e.target.value)} onKeyDown={e=>{if(e.key==='Enter')e.target.blur();}}/>
-              :<b style={{fontWeight:500}}>{t.name}</b>}<TplFields settings={settings} id={t.id} stamp={t.file_name}/></td>
-            <td className="cnt">{t.file_name}</td>
-            <td><label className="radio"><input type="radio" name="deftpl" checked={def===t.id} onChange={()=>setSettings({defaultTemplate:t.id})}/> {def===t.id?'כן':''}</label></td>
-            <td style={{whiteSpace:'nowrap'}}>
-              <button className="btn btn-ghost btn-sm" onClick={()=>setEdit(t.id)}>שינוי שם</button>{' '}
-              <label className="btn btn-ghost btn-sm">החלפת קובץ<input type="file" accept=".docx,.dotx" hidden onChange={e=>{const f=e.target.files[0];e.target.value='';if(f)replace(t,f);}}/></label>{' '}
-              <button className="btn btn-danger btn-sm" onClick={()=>del(t)}>מחיקה</button>
-            </td>
-          </tr>))}
-        <tr><td><span className="cnt">בלי דף (עיצוב פשוט)</span></td><td/><td><label className="radio"><input type="radio" name="deftpl" checked={!def} onChange={()=>setSettings({defaultTemplate:null})}/> {!def?'כן':''}</label></td><td/></tr>
-      </tbody></table>}
-      <details className="howto"><summary>איך זה עובד ואיך מכינים דף</summary>
-        <ul>
-          <li><b>תמליל לדוגמה:</b> אם בקובץ יש שורות בצורה "שם הדובר:" ואחריו Tab וטקסט, המערכת לוקחת מהן את העיצוב של הכותרת, שורות הפרטים, הדוברים והטקסט, ובונה את התמליל החדש בדיוק כך.</li>
-          <li><b>מקום מסומן:</b> אם כתוב בקובץ {'{{תמליל}}'}, התמליל נכנס בדיוק שם, וכל השאר נשאר כמו שהוא. זה מתאים לדף בית משפט עם כותרת קבועה.</li>
-          <li><b>צורת שורת הדובר:</b> "דובר:" ואחריו טאב או רווח ואז {'{{תמליל}}'} באותה שורה, או "דובר:" בשורה אחת ו-{'{{תמליל}}'} בשורה שמתחתיה (שם הדובר בשורה נפרדת). העיצוב של השורות האלה הוא העיצוב של התמליל. אם כותבים {'{{שם מלא}}'} במקום "דובר", בתמליל יופיע השם המלא עם התפקיד.</li>
-          <li><b>ברירת מחדל לשדה:</b> {'{{מקום|בית הידידות}}'} נכנס כשלא מילאת ערך. כמה שורות מפרידים ב-//. מי שרשום בשדה אחר (בעלי תפקידים, מוזמנים) לא נכנס שוב לרשימת הנוכחים, ושורה כמו "עדים:" בלי ערך יורדת.</li>
-          <li><b>עיצוב סעיף והחלטה:</b> פסקה עם {'{{סעיף}}'} ופסקה עם {'{{החלטה}}'}, בסגנון שרוצים לכותרות. הן לא מופיעות בקובץ שיוצא.</li>
-          <li><b>שדה של כמה שורות</b> (למשל {'{{נוכחים}}'}): בטופס השדות Enter מוסיף שורה, ובקובץ כל שורה יוצאת בפסקה משלה, באותו עיצוב (גם תבליטים).</li>
-          <li><b>שדות:</b> בכל מקום בקובץ, גם בכותרת העליונה והתחתונה, אפשר לכתוב {PLACEHOLDERS.map(p=>'{{'+p+'}}').join(', ')}, והם יתמלאו לבד.</li>
-          <li><b>תאריכים:</b> {'{{תאריך עברי}}'} ו-{'{{תאריך לועזי}}'} מחושבים לבד מתאריך אחד: כשהדף משתמש בהם, בטופס הייצוא מופיע שדה "תאריך ההקלטה" עם לוח תאריכים, ומיד לידו רואים את העברי והלועזי (למשל כ״ז בכסלו תשפ״ז ו-07.12.2026). אם לא בוחרים, נלקח התאריך שנשמר בעבודה, ואם אין, התאריך של היום.</li>
-          <li><b>יום בשבוע:</b> {'{{יום}}'} נותן את היום מאותו תאריך, למשל "ראשון". כך אפשר לכתוב בדף: מיום {'{{יום}}'}, {'{{תאריך עברי}}'}, {'{{תאריך לועזי}}'}.</li>
-          <li><b>סעיפים והחלטות:</b> בתמליל כותבים "סעיף 1: נושא" או "החלטה סעיף מס' 1: אושר פה אחד" ולוחצים Enter. השורה הופכת לכותרת, ובייצוא היא יוצאת בסגנון "כותרת 1" או "כותרת 2" של הדף, כך שגם תוכן העניינים מתעדכן.</li>
-          <li><b>שדות משלך:</b> כל שם אחר בסוגריים כפולים, כמו {'{{סוג ישיבה}}'} או {'{{מספר ישיבה}}'}, המערכת מוצאת לבד כשמעלים את הדף, ומציגה אותו למילוי בתיקייה, במסך העבודה ובסקירה. גם תווית ריקה, כמו "מספר תיק:" בלי כלום אחריה, נמצאת ומתמלאת. שדה שבשמו "תאריך" מקבל לוח תאריכים, ואם יש בשמו "עברי" הוא יוצא כתאריך עברי.</li>
-          <li>בכל עבודה אפשר לבחור דף אחר במסך הסקירה, ולכל תיקייה אפשר לקבוע דף משלה.</li>
-        </ul>
-      </details>
-    </div>
-  );
-}
-
 const SECTIONS=[
-  ['export','דפי ייצוא'],
-  ['typing','הקלדה והחלפה אוטומטית'],
+  ['typing','הקלדה'],
   ['player','נגן ופדל'],
   ['rules','כללי התיקון'],
   ['learn','למידה ומילים רגישות'],
@@ -304,16 +150,11 @@ const SECTIONS=[
 ];
 
 export default function SettingsTab({settings,setSettings}){
-  const [sec,setSec]=useState(()=>{try{return localStorage.getItem('timlul-settings-sec')||'export';}catch(e){return 'export';}});
+  const [sec0,setSec]=useState(()=>{try{return localStorage.getItem('timlul-settings-sec');}catch(e){return null;}});
+  const sec=SECTIONS.some(([k])=>k===sec0)?sec0:'typing';
   const go=k=>{setSec(k);try{localStorage.setItem('timlul-settings-sec',k);}catch(e){}window.scrollTo(0,0);};
   const opts=settings.opts||{};
   const setOpt=(id,v)=>setSettings({opts:{...opts,[id]:v}});
-  function loadLogo(ev){
-    const file=ev.target.files[0];ev.target.value='';if(!file)return;
-    const rd=new FileReader();
-    rd.onload=()=>{const img=new Image();img.onload=()=>setSettings({logo:{b64:rd.result.split(',')[1],ext:file.type==='image/png'?'png':'jpeg',w:img.naturalWidth,h:img.naturalHeight}});img.src=rd.result;};
-    rd.readAsDataURL(file);
-  }
   const pct=k=><input type="number" className="numin" min={0} max={100} value={Math.round((settings[k]||0)*100)}
     onChange={e=>setSettings({[k]:Math.max(0,Math.min(100,+e.target.value))/100})}/>;
   const prm={...DEFAULT_PARAMS,...(settings.params||{})};
@@ -327,26 +168,10 @@ export default function SettingsTab({settings,setSettings}){
     <div className="settings">
       <nav className="set-nav">
         {SECTIONS.map(([k,l])=><button key={k} className={sec===k?'on':''} onClick={()=>go(k)}>{l}</button>)}
-        <p className="tip">הכול נשמר לבד ומשותף לכל המחשבים שלך.</p>
+        <p className="tip">הכול נשמר לבד ומשותף לכל המחשבים שלך. דפי הייצוא וההחלפות האוטומטיות בעמודים משלהם בתפריט העליון.</p>
       </nav>
       <div className="set-body">
-        {sec==='export'&&<>
-          <TemplatesCard settings={settings} setSettings={setSettings}/>
-          <div className="card">
-            <h2>עיצוב פשוט (כשלא בוחרים דף)</h2>
-            <div className="full"><label className="lbl">כותרת עליונה</label><input type="text" value={settings.hdr} onChange={e=>setSettings({hdr:e.target.value})}/></div>
-            <div className="full"><label className="lbl">כותרת תחתונה (מספור העמודים מתווסף לבד)</label><input type="text" value={settings.ftr} onChange={e=>setSettings({ftr:e.target.value})}/></div>
-            <div className="row">
-              {settings.logo&&<img alt="לוגו" style={{maxHeight:48,maxWidth:160,border:'1px solid var(--line)',borderRadius:6,padding:3}} src={'data:image/'+settings.logo.ext+';base64,'+settings.logo.b64}/>}
-              <label className="btn btn-ghost btn-sm">העלאת לוגו<input type="file" accept="image/png,image/jpeg" hidden onChange={loadLogo}/></label>
-              {settings.logo&&<button className="btn btn-danger btn-sm" onClick={()=>setSettings({logo:null})}>הסרת לוגו</button>}
-            </div>
-          </div>
-        </>}
-        {sec==='typing'&&<>
-          <AutoCorrectCard settings={settings} setSettings={setSettings}/>
-          <TypingCard settings={settings} setSettings={setSettings}/>
-        </>}
+        {sec==='typing'&&<TypingCard settings={settings} setSettings={setSettings}/>}
         {sec==='player'&&<PlayerCard settings={settings} setSettings={setSettings}/>}
         {sec==='rules'&&<>
           <div className="card">

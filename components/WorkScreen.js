@@ -10,14 +10,10 @@ import {typingBeforeKey,typingAfterWord,numbersOnLeave,typingOf,tagsOf,insertTag
 import {numStylesOf} from '../lib/numbers.js';
 import {putDraft,getDraft,delDraft} from '../lib/draft.js';
 import {findAll,replaceRange,paint,clearPaint} from '../lib/findreplace.js';
-import {listTemplates,templateIdFor} from '../lib/templates.js';
-import {exportWord} from '../lib/export.js';
-import FieldsForm,{useTemplateFields} from './FieldsForm.js';
-import {varsFor} from '../lib/fields.js';
 import {updateRule} from '../lib/db.js';
 import {genderHits} from '../lib/gender.js';
-import {shortOf,kindOf,fullNamesFor} from '../lib/names.js';
-import {orderOf,folderOf,baseName} from '../lib/folders.js';
+import {shortOf,kindOf} from '../lib/names.js';
+import {folderOf} from '../lib/folders.js';
 import {onPedal,onPedalStatus,autoConnectPedal,connectPedal,pedalSupported,DEFAULT_PLAYER} from '../lib/pedal.js';
 
 const MARK_SEL='mark.lrn-a,mark.lrn-f,mark.kw,mark.gen';
@@ -116,7 +112,7 @@ function setSpeakerOn(p,sp){
   tidyLead(p);
 }
 
-export default function WorkScreen({work,rules,settings,setSettings,refreshRules,audioFile,onSave,goReview}){
+export default function WorkScreen({work,rules,settings,setSettings,refreshRules,audioFile,onSave,goReview,goExport}){
   const ed=useRef(null),au=useRef(null);
   const P={...DEFAULT_PLAYER,...(settings.player||{})};
   const Pref=useRef(P);Pref.current=P;
@@ -397,6 +393,8 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
     const t0=ts[i],t1=i+1<ts.length?ts[i+1]:(end||1e9);
     const now=src&&a()?a().currentTime:null;
     if(now!=null&&now>t0&&now<t1)return Math.round(now*10)/10;
+    // תמלול מההתחלה: אין טקסט להעריך ממנו, אז הזמן הוא המקום בהקלטה (לא לפני הפסקה הקודמת)
+    if(now!=null&&workR.current.meta&&workR.current.meta.scratch)return Math.round(Math.max(now,t0||0)*10)/10;
     const t=timeAt(p,container,offset);return t!=null?Math.round(t*10)/10:null;
   }
   function splitAt(p,container,offset){
@@ -691,7 +689,7 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
 
   /* ---------- החלפה אוטומטית: הוספה בלי לצאת מהמסך ---------- */
   const ac=useAutocorrect();
-  const [acOpen,setAcOpen]=useState(false);const [exOpen,setExOpen]=useState(false);
+  const [acOpen,setAcOpen]=useState(false);
   /* ---------- חיפוש והחלפה (Ctrl+H), כמו בוורד ---------- */
   const [fr,setFr]=useState(null); // {q,r,whole,mcase}
   const [frInfo,setFrInfo]=useState({n:0,cur:-1,msg:''});
@@ -978,27 +976,6 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
     updateNav(Math.min(nav.cur,left-1));
   }
 
-  /* ---------- ייצוא ישר ממסך העבודה ---------- */
-  const [tpls,setTpls]=useState([]);
-  useEffect(()=>{listTemplates().then(setTpls).catch(()=>setTpls([]));},[]);
-  const [tplOwn,setTplOwn]=useState(()=>(work.meta&&work.meta.template)||'');
-  const tplInherited=templateIdFor(settings,{...work,meta:{...(work.meta||{}),template:undefined}});
-  function chooseTpl(v){setTplOwn(v);onSave({meta:{...(work.meta||{}),template:v||undefined}}).catch(()=>{});}
-  const m0=work.meta||{};
-  // שם קובץ הקול ואורך ההקלטה: מההקלטה הפתוחה, אחרת ממה שנשמר
-  const exInfo={fName:(m0.fNameEdited&&m0.fName)||baseName(file?file.name:m0.audioName)||m0.fName||work.name,
-    fLen:dur?fmtTime(dur,true):(m0.fLen||(m0.duration?fmtTime(m0.duration,true):'')),fDate:m0.fDate||'',
-    order:orderOf(settings,work,m0.fOrder||''),workName:work.name,vars:varsFor(settings,work),fullNames:fullNamesFor(settings,work,speakers)};
-  const tplFields=useTemplateFields(settings,tplOwn||tplInherited);
-  const wFolder=folderOf(settings,work);
-  async function doExport(){
-    flush();
-    const warn=await exportWord({settings,paras:readParas(ed.current),templateId:tplOwn||tplInherited,info:exInfo});
-    setMsg(warn||'הקובץ ירד.');
-    // ייצוא = העבודה גמורה, אז המערכת לומדת מהתיקונים כבר עכשיו
-    finish(true);
-  }
-
   function restoreDraft(){
     const d=draft;if(!d)return;
     ed.current.innerHTML=d.html;
@@ -1044,6 +1021,7 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
     setBusy(false);
   }
 
+  const m0=work.meta||{};
   const pct=dur?Math.min(100,cur/dur*100):0;
   return (
     <div className="ws">
@@ -1214,11 +1192,11 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
           </div>
 
           <div className="side-card">
-            <button className="btn btn-primary" style={{width:'100%',marginBottom:6}} onClick={()=>{flush();setExOpen(true);}}>ייצוא ל-Word…</button>
+            <button className="btn btn-primary" style={{width:'100%',marginBottom:6}} onClick={()=>{flush();goExport&&goExport();}}>ייצוא ל-Word…</button>
             <button className="btn btn-run" onClick={()=>finish(false)} disabled={busy}>{busy?'לומדת...':'סיום ולמידה'}</button>
             {m0.lastLearn&&<p className="tip" style={{marginTop:4}}>למידה אחרונה: {new Date(m0.lastLearn.at).toLocaleString('he-IL',{day:'numeric',month:'numeric',hour:'2-digit',minute:'2-digit'})}. {m0.lastLearn.msg}</p>}
             {msg&&<div className="learnmsg">{msg}</div>}
-            <div className="row"><button className="btn btn-ghost btn-sm" onClick={()=>{flush();goReview();}}>לסקירה ולייצוא ←</button></div>
+            <div className="row"><button className="btn btn-ghost btn-sm" onClick={()=>{flush();goReview();}}>לסקירה ←</button></div>
             <p className="tip">שמירה אוטומטית תוך שתי שניות. לחיצה על מספר שורה, או Ctrl ולחיצה על מילה, מקפיצה את ההקלטה לשם.</p>
           </div>
         </aside>
@@ -1233,23 +1211,7 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
               {acF&&acT&&ac.map.has(acF.trim())&&<span className="ex">קיים: {ac.map.get(acF.trim())}. יעודכן.</span>}</div>
             {acMsg&&<p className="tip" style={{color:'var(--green)'}}>{acMsg}</p>}
             {ac.err&&<p className="err">{ac.err}</p>}
-            <p className="tip">Enter שומר וחוזר לתמליל, Esc סוגר. את הרשימה המלאה עורכים בהגדרות.</p>
-                    </div></div>}
-        {exOpen&&<div className="ws-modal-bg" onMouseDown={e=>{if(e.target===e.currentTarget)setExOpen(false);}}>
-          <div className="ws-modal"><button className="ws-modal-x" onClick={()=>setExOpen(false)} title="סגירה">✕</button><h3>ייצוא ל-Word</h3>
-            <select className="search" style={{width:'100%',minWidth:0}} value={tplOwn} onChange={e=>chooseTpl(e.target.value)}>
-              <option value="">{'דף: '+((tpls.find(t=>t.id===tplInherited)||{}).name||(!tplInherited||tplInherited==='plain'?'עיצוב פשוט':'ברירת המחדל'))}</option>
-              {tpls.map(t=><option key={t.id} value={t.id}>{t.name}</option>)}<option value="plain">עיצוב פשוט, בלי דף</option></select>
-            <div className="exinfo">
-              <div><span>שם הקובץ</span><b>{exInfo.fName||'—'}</b></div>
-              <div><span>אורך</span><b>{exInfo.fLen||'—'}</b></div>
-              <div><span>מספר הזמנה</span><b>{exInfo.order||'—'}</b></div>
-            </div>
-            {tplFields.length>0&&<FieldsForm compact fields={tplFields} own={m0.vars} inherited={(wFolder&&wFolder.vars)||{}} from={wFolder?'התיקייה':''} dateDefault={m0.fDate||''}
-              onCommit={v=>onSave({meta:{...(work.meta||{}),vars:v}}).catch(()=>{})}/>}
-            <button className="btn btn-primary" style={{width:'100%'}} onClick={doExport}>הורדת קובץ Word</button>
-            {!file&&!m0.fLen&&<p className="tip">כדי שהאורך יתמלא לבד, צריך לפתוח את ההקלטה פעם אחת במסך הזה.</p>}
-            <p className="tip">לשינוי השם או התאריך: במסך הסקירה.</p>
+            <p className="tip">Enter שומר וחוזר לתמליל, Esc סוגר. את הרשימה המלאה עורכים בעמוד "החלפות אוטומטיות".</p>
                     </div></div>}
     </div>
   );

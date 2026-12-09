@@ -4,7 +4,7 @@ import {listWorks,createWork,deleteWork,updateWork} from '../lib/db.js';
 import {readTextFile} from '../lib/files.js';
 import {parseLines} from '../lib/engine.js';
 import {assignKnown} from '../lib/speakers.js';
-import {processRaw,fmtTime,dateFromName,isoToHeb} from '../lib/doc.js';
+import {processRaw,fmtTime,dateFromName,isoToHeb,withCodes} from '../lib/doc.js';
 import {foldersOf,newFolderId,baseName} from '../lib/folders.js';
 import {listTemplates} from '../lib/templates.js';
 import FieldsForm,{useTemplateFields} from './FieldsForm.js';
@@ -104,11 +104,29 @@ function NewWork({rules,settings,setSettings,folderId,onCreated,onCancel}){
     setManual(m=>({...m,[orig]:{name:val,gender:c?c.gender:(rows.find(r=>r.orig===orig)||{}).gender||''}}));
   };
 
+  // תמלול מההתחלה: בלי פלט של תוכנה, רק הקלטה. נפתח מסך עבודה עם פסקה ריקה, והדוברים מהשלב השני מוכנים עם קודים
+  async function goScratch(year){
+    const speakers=withCodes(names.map(c=>{
+      const full=meeting&&(c.full||'').trim()?c.full.trim():'';
+      return {name:full?(shortOf(full)||c.name.trim()):c.name.trim(),gender:c.gender||'',...(full?{full}:{})};
+    }));
+    const meta={recDate,fDate:isoToHeb(recDate),fYear:year,fOrder:fo?'':order.trim(),folder:folder||undefined,
+      fName:baseName(audio.file.name),fLen:audio.duration?fmtTime(audio.duration,true):'',
+      audioName:audio.file.name,audioSize:audio.file.size,duration:audio.duration,
+      client:names,scratch:true,vars:Object.keys(wVars).length?wVars:undefined};
+    const w=await createWork({name:name.trim()||baseName(audio.file.name)||'עבודה ללא שם',raw:'',baseline:'',html:'<p data-t="0"><br></p>',speakers,meta});
+    if(audio.handle)await saveHandle(w.id,audio.handle);
+    if(fo&&names.length)setSettings({folders:folders.map(f=>f.id===fo.id?{...f,client:names}:f)});
+    onCreated(w,audio.file);
+  }
+
   async function go(){
-    if(!raw.trim()){setErr('צריך להדביק את הפלט של תוכנת התמלול.');return;}
+    const scratch=!raw.trim();
+    if(scratch&&!audio){setErr('צריך להדביק את הפלט של תוכנת התמלול, או לפתוח הקלטה (בשלב 3) כדי לתמלל מההתחלה.');return;}
     setBusy(true);setErr('');
     try{
       const year=recDate?recDate.slice(0,4):'';
+      if(scratch){await goScratch(year);setBusy(false);return;}
       // ישיבה: בתמליל השם המקוצר (עו"ד י. כהן), וברשימת המשתתפים השם המלא
       const fullBy=Object.fromEntries(names.filter(c=>meeting&&(c.full||'').trim()).map(c=>[c.name.trim(),c.full.trim()]));
       const rowsT=rows.map(r=>fullBy[r.name]?{...r,name:shortOf(fullBy[r.name])||r.name}:r);
@@ -137,6 +155,7 @@ function NewWork({rules,settings,setSettings,folderId,onCreated,onCancel}){
       <div className="col">
         <div className="card">
           <h2><span className="step">1</span> הפלט של תוכנת התמלול</h2>
+          <p className="hint">רוצה לתמלל מההתחלה, בלי תמלול AI? משאירים את התיבה ריקה, פותחים הקלטה בשלב 3, ומסך העבודה נפתח ריק עם הדוברים מוכנים.</p>
           <textarea id="rawInput" value={raw} onChange={e=>setRaw(e.target.value)}
             placeholder={'מדביקים כאן את הפלט של Timeless, למשל:\nSpeaker 1: (0:00) : טקסט...\nSpeaker 2: (0:15) : טקסט...'}/>
           <div className="row"><label className="btn btn-ghost">פתיחת קובץ (TXT / Word)<input type="file" accept=".txt,.docx" hidden onChange={onRawFile}/></label></div>
@@ -209,7 +228,7 @@ function NewWork({rules,settings,setSettings,folderId,onCreated,onCancel}){
               </tr>))}
           </tbody></table>}
           <div className="row">
-            <button className="btn btn-run" onClick={go} disabled={busy}>{busy?'מעבדת...':'עיבוד ופתיחת מסך העבודה'}</button>
+            <button className="btn btn-run" onClick={go} disabled={busy}>{busy?'מעבדת...':!raw.trim()&&audio?'פתיחת מסך העבודה לתמלול מההתחלה':'עיבוד ופתיחת מסך העבודה'}</button>
           </div>
           {onCancel&&<div className="row"><button className="btn btn-ghost btn-sm" onClick={onCancel}>חזרה לרשימת העבודות</button></div>}
           {err&&<p className="err">{err}</p>}

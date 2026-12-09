@@ -11,6 +11,8 @@ import MemoryTab from '../components/MemoryTab.js';
 import SettingsTab from '../components/SettingsTab.js';
 import WorksTab from '../components/WorksTab.js';
 import WorkScreen from '../components/WorkScreen.js';
+import ExportPage from '../components/ExportPage.js';
+import AutocorrectPage from '../components/AutocorrectPage.js';
 import {loadAutocorrect,upsertAutocorrect} from '../lib/autocorrect.js';
 
 const DEFAULT_SETTINGS={opts:{},hdr:'המרכז הישראלי לתמלול והקלטה',ftr:'מ.י. לתמלול והקלטה בע"מ | ח.פ. 516323953',
@@ -143,7 +145,7 @@ export default function Home(){
   if(!session)return (<><header className="top"><h1>מתקן תמלול לומד</h1><p>המרכז הישראלי לתמלול והקלטה</p></header><Login/></>);
 
   const T=[['works','עבודות'],['work','מסך עבודה'],['fix',work?'סקירה וייצוא':'תיקון תמליל'],
-    ['pair','למידה מזוג קבצים'],['memory','הזיכרון ('+rules.filter(r=>r.source!=='manual').length+')'],['settings','הגדרות']];
+    ['pair','למידה מזוג קבצים'],['export','ייצוא'],['ac','החלפות אוטומטיות'],['memory','הזיכרון ('+rules.filter(r=>r.source!=='manual').length+')'],['settings','הגדרות']];
   return (
     <>
       {tab!=='work'&&<header className="top">
@@ -168,11 +170,13 @@ export default function Home(){
         <div className="row" style={{justifyContent:'center'}}><button className="btn btn-primary" onClick={()=>setTab('works')}>לרשימת העבודות</button></div>
       </div></div>}
       {tab==='work'&&work&&<WorkScreen key={work.id+':'+rev} work={work} rules={rules} settings={settings} setSettings={setSettings}
-        refreshRules={refreshRules} audioFile={audioFile} onSave={saveWork} goReview={()=>setTab('fix')}/>}
+        refreshRules={refreshRules} audioFile={audioFile} onSave={saveWork} goReview={()=>setTab('fix')} goExport={()=>setTab('export')}/>}
       {work?(tab==='fix'&&<FixTab key={work.id+':'+rev} work={work} onSaveWork={saveWork} rules={rules} settings={settings} setSettings={setSettings} refreshRules={refreshRules}/>)
         :<div style={{display:tab==='fix'?'block':'none'}}><FixTab key="free" rules={rules} settings={settings} setSettings={setSettings} refreshRules={refreshRules}/></div>}
       {tab==='pair'&&<PairTab rules={rules} settings={settings} setSettings={setSettings} refreshRules={refreshRules}/>}
       {tab==='memory'&&<MemoryTab rules={rules} settings={settings} refreshRules={refreshRules}/>}
+      {tab==='export'&&<ExportPage key={work?work.id+':'+rev:'none'} work={work} settings={settings} setSettings={setSettings} rules={rules} refreshRules={refreshRules} onSaveWork={saveWork} goWork={()=>setTab('work')}/>}
+      {tab==='ac'&&<div className="wrap one"><AutocorrectPage settings={settings} setSettings={setSettings}/></div>}
       {tab==='settings'&&<SettingsTab settings={settings} setSettings={setSettings}/>}
     </>
   );
