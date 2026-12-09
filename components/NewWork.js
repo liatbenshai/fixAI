@@ -10,6 +10,8 @@ import {listTemplates} from '../lib/templates.js';
 import FieldsForm,{useTemplateFields} from './FieldsForm.js';
 import {canPick,pickAudio,audioDuration,saveHandle,mb} from '../lib/audio.js';
 import {parseFull,shortOf} from '../lib/names.js';
+import {ROLE_SUGGEST,genderOfRole,ordWord} from '../lib/speakerHints.js';
+import {ConvContext,RecorderSheetInput,SmartPanel} from './SpeakerExtras.js';
 
 /* ---------- עבודה חדשה: קליטה ועיבוד ראשוני ---------- */
 // בישיבה: "מר ירון סלמן- חבר מועצה" -> {name:'ירון סלמן', full:'מר ירון סלמן, חבר מועצה', gender:'m'}
@@ -39,6 +41,10 @@ export function NewWork({rules,settings,setSettings,folderId,onCreated,onCancel}
   const [order,setOrder]=useState('');
   const [audio,setAudio]=useState(null);   // {file, handle, duration}
   const [client,setClient]=useState(()=>{const f=folders.find(x=>x.id===folderId);return f&&f.client&&f.client.length?f.client.map(c=>({...c})):[{name:'',gender:''},{name:'',gender:''}];});
+  // סוג השיחה ורמזים, דף מקליט, וסיכום הזיהוי החכם
+  const [ctx,setCtx]=useState(()=>{const f=folders.find(x=>x.id===folderId);return {type:(f&&f.ctxType)||'',notes:''};});
+  const [sheet,setSheet]=useState(null);
+  const [smartSum,setSmartSum]=useState(null);
   function newFolder(){
     const n=prompt('שם התיקייה (למשל שם הלקוח):');if(!n||!n.trim())return;
     const o=prompt('מספר הזמנה לכל הקבצים בתיקייה (אפשר להשאיר ריק):')||'';
@@ -49,6 +55,7 @@ export function NewWork({rules,settings,setSettings,folderId,onCreated,onCancel}
   function chooseFolder(id){
     setFolder(id);const f=folders.find(x=>x.id===id);
     if(f&&f.client&&f.client.length&&!client.some(c=>c.name.trim()))setClient(f.client.map(c=>({...c})));
+    if(f&&f.ctxType&&!ctx.type)setCtx(x=>({...x,type:f.ctxType}));
   }
   const [manual,setManual]=useState({});   // שינויים ידניים בשיוך: orig -> {name, gender}
   const [busy,setBusy]=useState(false);
@@ -109,9 +116,10 @@ export function NewWork({rules,settings,setSettings,folderId,onCreated,onCancel}
     if(!fo)return;
     const lists=rememberLists(settings,fo.id,wVars,nwFields);
     const base=lists?lists.folders:folders;
-    if(!names.length&&!lists)return;
-    setSettings({folders:base.map(f=>f.id===fo.id?{...f,...(names.length?{client:names}:{})}:f)});
+    if(!names.length&&!lists&&!ctx.type.trim())return;
+    setSettings({folders:base.map(f=>f.id===fo.id?{...f,...(names.length?{client:names}:{}),...(ctx.type.trim()?{ctxType:ctx.type.trim()}:{})}:f)});
   }
+  const ctxMeta=()=>ctx.type.trim()||ctx.notes.trim()?{type:ctx.type.trim(),notes:ctx.notes.trim()}:undefined;
   // תמלול מההתחלה: בלי פלט של תוכנה, רק הקלטה. נפתח מסך עבודה עם פסקה ריקה, והדוברים מהשלב השני מוכנים עם קודים
   async function goScratch(year){
     const speakers=withCodes(names.map(c=>{
@@ -121,7 +129,7 @@ export function NewWork({rules,settings,setSettings,folderId,onCreated,onCancel}
     const meta={recDate,fDate:isoToHeb(recDate),fYear:year,fOrder:fo?'':order.trim(),folder:folder||undefined,
       fName:baseName(audio.file.name),fLen:audio.duration?fmtTime(audio.duration,true):'',
       audioName:audio.file.name,audioSize:audio.file.size,duration:audio.duration,
-      client:names,scratch:true,vars:Object.keys(wVars).length?wVars:undefined};
+      client:names,scratch:true,vars:Object.keys(wVars).length?wVars:undefined,ctx:ctxMeta()};
     const w=await createWork({name:name.trim()||baseName(audio.file.name)||'עבודה ללא שם',raw:'',baseline:'',html:'<p data-t="0"><br></p>',speakers,meta});
     if(audio.handle)await saveHandle(w.id,audio.handle);
     saveFolder();
@@ -146,7 +154,7 @@ export function NewWork({rules,settings,setSettings,folderId,onCreated,onCancel}
         fLen:audio&&audio.duration?fmtTime(audio.duration,true):'',
         audioName:audio?audio.file.name:'',audioSize:audio?audio.file.size:0,duration:audio?audio.duration:null,
         client:names,mapping:rows.map(({orig,name,gender,count})=>({orig,name,gender,count})),
-        report:res.report,foreign:res.foreign,vars:Object.keys(wVars).length?wVars:undefined};
+        report:res.report,foreign:res.foreign,vars:Object.keys(wVars).length?wVars:undefined,ctx:ctxMeta(),smart:smartSum||undefined};
       const w=await createWork({name:name.trim()||'עבודה ללא שם',raw,baseline:res.baseline,html:res.html,speakers:res.speakers,meta});
       if(audio&&audio.handle)await saveHandle(w.id,audio.handle);
       // הדוברים של הלקוח נשמרים בתיקייה לקבצים הבאים
@@ -170,7 +178,7 @@ export function NewWork({rules,settings,setSettings,folderId,onCreated,onCancel}
         </div>
         <div className="card">
           <h2><span className="step">2</span> הדוברים, כפי שקיבלת מהלקוח</h2>
-          <p className="hint">כשהמערכת יודעת את השמות, היא רק צריכה לשייך: לפי הצגה עצמית, פנייה בשם, תואר ולשון זכר או נקבה. כדאי למלא לפני העיבוד. אפשר גם להשאיר ריק.</p>
+          <p className="hint">כשהמערכת יודעת את השמות, היא רק צריכה לשייך: לפי הצגה עצמית, פנייה בשם, תואר ולשון זכר או נקבה. גם התפקיד או הקשר (היו"ר, השופט, אבא, הבת) וסדר הדיבור (מי מדבר ראשון) עוזרים. כדאי למלא לפני העיבוד. אפשר גם להשאיר ריק.</p>
           {meeting&&<p className="hint" style={{marginTop:0}}>ישיבה: כותבים שם מלא ותפקיד (מר ירון סלמן, חבר מועצה). בתמליל יופיע "מר י. סלמן", וברשימת הנוכחים השם המלא. נשמר בתיקייה לישיבה הבאה.</p>}
           {client.map((c,i)=>(
             <div key={i} className="row" style={{marginTop:6}}>
@@ -179,16 +187,23 @@ export function NewWork({rules,settings,setSettings,folderId,onCreated,onCancel}
               <input type="text" className="search" style={{flex:1,minWidth:150}} placeholder={'שם, למשל '+(i?'ירון':'אורית')} value={c.name}
                 onChange={e=>setC(i,{name:e.target.value,autoName:false})}
                 onKeyDown={e=>{if(e.key==='Enter'){e.preventDefault();setClient(cs=>[...cs,{name:'',gender:''}]);}}}/>
+              {!meeting&&<input type="text" className="search" list="roleSuggest" style={{flex:1,minWidth:120}} placeholder="תפקיד או קשר, למשל אבא" value={c.role||''}
+                onChange={e=>{const v=e.target.value;const g=genderOfRole(v);setC(i,{role:v,...(g&&!c.gender?{gender:g}:{})});}}/>}
+              <select value={c.order||''} onChange={e=>setC(i,{order:e.target.value})} className="search" style={{minWidth:92}} title="מי מדבר ראשון בהקלטה, מי שני...">
+                <option value="">סדר</option>{client.map((x,k)=><option key={k} value={k+1}>{ordWord(k+1,c.gender)}</option>)}</select>
               <select value={c.gender} onChange={e=>setC(i,{gender:e.target.value})} className="search" style={{minWidth:90}}>
                 <option value="">מין</option><option value="f">אישה</option><option value="m">גבר</option></select>
               {client.length>1&&<button className="btn btn-ghost btn-sm" onClick={()=>setClient(cs=>cs.filter((x,j)=>j!==i))}>✕</button>}
             </div>))}
           <div className="row"><button className="btn btn-ghost btn-sm" onClick={()=>setClient(cs=>[...cs,{name:'',gender:''}])}>+ דובר נוסף</button>
             <button className="btn btn-ghost btn-sm" onClick={()=>setPaste(paste==null?'':null)} title="מדביקים רשימת נוכחים מפרוטוקול קודם, שורה לכל אחד">הדבקת רשימה</button></div>
+          <datalist id="roleSuggest">{ROLE_SUGGEST.map(r=><option key={r} value={r}/>)}</datalist>
           {paste!=null&&<div style={{marginTop:6}}>
             <textarea rows={6} style={{width:'100%'}} value={paste} onChange={e=>setPaste(e.target.value)} autoFocus
               placeholder={'שורה לכל משתתף, למשל:\nמר אלי דוקורסקי- ראש העיר\nעו"ד מימון פאר- חבר מועצה'}/>
             <div className="row"><button className="btn btn-primary btn-sm" onClick={addPasted}>הוספה לרשימה</button></div></div>}
+          <ConvContext ctx={ctx} setCtx={setCtx}/>
+          <RecorderSheetInput sheet={sheet} setSheet={setSheet} client={client}/>
         </div>
       </div>
       <div className="col">
@@ -216,6 +231,8 @@ export function NewWork({rules,settings,setSettings,folderId,onCreated,onCancel}
         </div>
         <div className="card">
           <h2><span className="step">4</span> שיוך הדוברים</h2>
+          {raw.trim()&&<SmartPanel raw={raw} client={client} ctx={ctx} sheet={sheet} folder={fo}
+            onApply={(r,m,sum)=>{setRaw(r);setManual(m);setSmartSum(sum);}} onUndo={o=>{setRaw(o);setManual({});setSmartSum(null);}}/>}
           {!rows.length?<p className="empty">אחרי שתדביקי את הפלט, יופיעו כאן הדוברים שזוהו בו.</p>:
           <table><thead><tr><th>בפלט</th><th>מה נאמר</th><th>שם בתמליל</th><th>מין</th></tr></thead><tbody>
             {rows.map(r=>(
