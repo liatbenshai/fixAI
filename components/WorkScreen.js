@@ -745,6 +745,11 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
     relabel({[old]:name},speakers.map((s,k)=>k===i?{...s,name}:s));
   }
   const [swA,setSwA]=useState('');const [swB,setSwB]=useState('');
+  // דובר שכל הפרטים שלו מולאו מוצג בשורה אחת (שם בלבד). לחיצה על השם פותחת את הפרטים
+  const [spOpenSet,setSpOpenSet]=useState(()=>new Set());
+  const spDone=s=>!!s.gender&&(kind!=='meeting'||!!(s.full||'').trim());
+  const spOpen=s=>!spDone(s)||spOpenSet.has(s.name);
+  const toggleSp=(n,on)=>setSpOpenSet(x=>{const y=new Set(x);if(on)y.add(n);else y.delete(n);return y;});
   function swapSpeaker(i,j){
     const a=speakers[i],b=speakers[j];
     relabel({[a.name]:b.name,[b.name]:a.name},speakers,`החלפה בין ${a.name} ל${b.name}`);
@@ -1044,9 +1049,11 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
               {speakers.map((s,i)=>([
                 <tr key={i}>
                   <td><button className="code" style={{color:s.color}} onClick={()=>codeClick(s)} title={'הקלדת '+s.code+' ואז Tab, או לחיצה כאן'}>{s.code}</button></td>
-                  <td><input type="text" key={s.name} defaultValue={s.name} style={{color:s.color}} list="clientNames" title="שינוי השם משנה אותו בכל הפסקאות"
+                  <td>{!spOpen(s)?<button className="sp-nm" style={{color:s.color}} title={(s.full?s.full+'. ':'')+'לחיצה לפתיחת הפרטים'} onClick={()=>toggleSp(s.name,true)}>{s.name}</button>:<>
+                    <input type="text" key={s.name} defaultValue={s.name} style={{color:s.color}} list="clientNames" title="שינוי השם משנה אותו בכל הפסקאות"
                       onBlur={e=>renameSpeaker(i,e.target.value)} onKeyDown={e=>{if(e.key==='Enter'){e.preventDefault();e.target.blur();}if(e.key==='Escape'){e.target.value=s.name;e.target.blur();}}}/>
-                    <select value={s.gender||''} onChange={e=>setGender(i,e.target.value)}><option value="">זכר/נקבה?</option><option value="m">זכר</option><option value="f">נקבה</option></select></td>
+                    <select value={s.gender||''} onChange={e=>setGender(i,e.target.value)}><option value="">זכר/נקבה?</option><option value="m">זכר</option><option value="f">נקבה</option></select>
+                    {spDone(s)&&<button className="lnk sp-close" onClick={()=>toggleSp(s.name,false)}>סגירה ▴</button>}</>}</td>
                   <td className="cnt">({counts[s.name]||0})
                     <select className="spact" value="" onChange={e=>spAction(i,e.target.value)} title="החלפה או איחוד עם דובר אחר">
                       <option value="">⋯</option>
@@ -1057,7 +1064,7 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
                       {!counts[s.name]&&<option value="del">מחיקת הדובר</option>}
                     </select></td>
                 </tr>,
-                kind==='meeting'&&<tr key={'f'+i} className="fullrow"><td/><td colSpan={2}>
+                kind==='meeting'&&spOpen(s)&&<tr key={'f'+i} className="fullrow"><td/><td colSpan={2}>
                   <input type="text" key={'full'+s.name+(s.full||'')} defaultValue={s.full||''} placeholder={'שם מלא ותפקיד, למשל עו"ד יוסי כהן, יו"ר'}
                     onBlur={e=>setFull(i,e.target.value)} onKeyDown={e=>{if(e.key==='Enter'){e.preventDefault();e.target.blur();}}}/></td></tr>]))}
             </tbody></table>
@@ -1065,7 +1072,7 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
             <button className="btn btn-ghost btn-sm" onClick={addSpeaker}>+ דובר</button>{' '}
             <button className="btn btn-ghost btn-sm" onClick={()=>checkGender(speakers)} title="מסמן מקומות כמו &quot;אני יודע&quot; אצל דוברת">בדיקת זכר/נקבה</button>
             <datalist id="clientNames">{roster.map(c=><option key={c.name} value={c.name}>{c.full||''}</option>)}</datalist>
-            <p className="tip">לחיצה על שם משנה אותו בכל התמליל. ב-⋯ אפשר להחליף בין שני דוברים, לאחד דובר לתוך אחר, או לתת דובר לכל הפסקאות שסימנת בעכבר. להחלפת דובר בפסקה אחת: מקלידים את הקוד ואז Tab. בתחילת פסקה זה מחליף את הדובר שלה, ובאמצע פסקה זה פותח פסקה חדשה לדובר הזה.</p>
+            <p className="tip">דובר שמילאת את הפרטים שלו מוצג בשורה אחת. לחיצה על השם פותחת את הפרטים, ושינוי השם משנה אותו בכל התמליל. ב-⋯ אפשר להחליף בין שני דוברים, לאחד דובר לתוך אחר, או לתת דובר לכל הפסקאות שסימנת בעכבר. להחלפת דובר בפסקה אחת: מקלידים את הקוד ואז Tab. בתחילת פסקה זה מחליף את הדובר שלה, ובאמצע פסקה זה פותח פסקה חדשה לדובר הזה.</p>
           </div>
 
           <div className="side-card">

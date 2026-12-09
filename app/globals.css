@@ -276,3 +276,6 @@ span.tm:hover{background:#ffe48a}
 .pl-clock b{font-size:2.2rem;font-weight:700;color:#fff;letter-spacing:.5px}
 .pl-clock span{font-size:1.1rem;color:#bfe3df}
 .pl-clock small{font-size:.9rem;color:#8fc9c3}
+.sptable .sp-nm{background:none;border:none;padding:2px 5px;font:inherit;font-weight:600;cursor:pointer;text-align:right;width:100%;border-radius:5px}
+.sptable .sp-nm:hover{background:#fff;outline:1px solid var(--line)}
+.sptable .sp-close{font-size:.75rem;color:var(--muted);background:none;border:none;cursor:pointer}
