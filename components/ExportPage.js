@@ -1,7 +1,7 @@
 'use client';
 import {useEffect,useMemo,useState} from 'react';
 import {readParas,learnEdits,fmtTime} from '../lib/doc.js';
-import {listTemplates,addTemplate,renameTemplate,replaceTemplateFile,deleteTemplate,readDocxFile,MISSING,templateIdFor} from '../lib/templates.js';
+import {listTemplates,addTemplate,renameTemplate,replaceTemplateFile,deleteTemplate,readDocxFile,MISSING,templateIdFor,templateB64} from '../lib/templates.js';
 import {PLACEHOLDERS} from '../lib/template.js';
 import {exportWord} from '../lib/export.js';
 import {forgetFields,varsFor} from '../lib/fields.js';
@@ -137,6 +137,16 @@ function TemplatesCard({settings,setSettings}){
     if(!confirm(`למחוק את הדף "${t.name}"?`))return;
     try{await deleteTemplate(t.id);if(settings.defaultTemplate===t.id)setSettings({defaultTemplate:null});await load();}catch(e){setErr(e.message);}
   }
+  // הורדת הקובץ שהועלה, כמו שהוא שמור במערכת
+  async function download(t){
+    setErr('');
+    try{
+      const b=atob(await templateB64(t.id));const u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);
+      const url=URL.createObjectURL(new Blob([u],{type:'application/vnd.openxmlformats-officedocument.wordprocessingml.document'}));
+      const a=document.createElement('a');a.href=url;a.download=t.file_name||(t.name+'.docx');document.body.appendChild(a);a.click();a.remove();
+      setTimeout(()=>URL.revokeObjectURL(url),5000);
+    }catch(e){setErr(e.message);}
+  }
   async function rename(t,n){setEdit(null);if(!n.trim()||n===t.name)return;try{await renameTemplate(t.id,n.trim());await load();}catch(e){setErr(e.message);}}
   const def=settings.defaultTemplate;
   return (
@@ -162,6 +172,7 @@ function TemplatesCard({settings,setSettings}){
             <td><label className="radio"><input type="radio" name="deftpl" checked={def===t.id} onChange={()=>setSettings({defaultTemplate:t.id})}/> {def===t.id?'כן':''}</label></td>
             <td style={{whiteSpace:'nowrap'}}>
               <button className="btn btn-ghost btn-sm" onClick={()=>setEdit(t.id)}>שינוי שם</button>{' '}
+              <button className="btn btn-ghost btn-sm" onClick={()=>download(t)}>הורדה</button>{' '}
               <label className="btn btn-ghost btn-sm">החלפת קובץ<input type="file" accept=".docx,.dotx" hidden onChange={e=>{const f=e.target.files[0];e.target.value='';if(f)replace(t,f);}}/></label>{' '}
               <button className="btn btn-danger btn-sm" onClick={()=>del(t)}>מחיקה</button>
             </td>
