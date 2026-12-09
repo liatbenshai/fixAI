@@ -16,104 +16,11 @@ import {updateRule} from '../lib/db.js';
 import {genderHits} from '../lib/gender.js';
 import {shortOf,kindOf,missingAttendees} from '../lib/names.js';
 import {folderOf} from '../lib/folders.js';
+import {renumber,cleanHtml,paraOf,spOf,textBefore,textAfter,bodyText,tidyLead,caretToStart,tidyInner,caretOffsetIn,caretAtOffset,setSpeakerOn} from './work/dom.js';
+import {handleTab,handleEnter,handleBackspace} from './work/editorKeys.js';
 import {onPedal,onPedalStatus,autoConnectPedal,connectPedal,DEFAULT_PLAYER} from '../lib/pedal.js';
 
 const MARK_SEL='mark.lrn-a,mark.lrn-f,mark.kw,mark.gen';
-// מספרי השורות: נכתבים ב-data-n ולא במונה של CSS, כי המונה מאט כל הקשה בתמליל של כמה שעות
-function renumber(root){
-  if(!root)return;let n=0;
-  for(let el=root.firstElementChild;el;el=el.nextElementSibling){
-    if(el.nodeName!=='P')continue;const v=String(++n);
-    if(el.getAttribute('data-n')!==v)el.setAttribute('data-n',v);
-  }
-}
-const cleanHtml=h=>h.replace(/ data-n="\d*"/g,'').replace(/ class="now"/g,'').replace(/ cur"/g,'"').replace(/ class="cur"/g,'');
-
-/* ---------- עזרים לעריכה ---------- */
-function paraOf(node,root){
-  while(node&&node!==root){if(node.nodeName==='P')return node;node=node.parentNode;}
-  return null;
-}
-function spOf(p){return p.querySelector('b.sp');}
-function textBefore(p,container,offset){
-  const r=document.createRange();r.selectNodeContents(p);r.setEnd(container,offset);
-  const s=r.toString(),b=spOf(p);
-  return b&&s.startsWith(b.textContent)?s.slice(b.textContent.length):s;
-}
-function textAfter(p,container,offset){
-  const r=document.createRange();r.selectNodeContents(p);r.setStart(container,offset);return r.toString();
-}
-function bodyText(p){const b=spOf(p);const s=p.textContent;return b?s.slice(b.textContent.length):s;}
-// מנקה רווחים בתחילת הפסקה (שם הדובר עומד בעמודה משלו, כך שאין צורך ברווח)
-function tidyLead(p){
-  p.normalize();
-  const b=spOf(p);
-  let n=b?b.nextSibling:p.firstChild;
-  while(n){
-    if(n.nodeType===3){
-      const t=n.data.replace(/^[\s ]+/,'');
-      if(t){n.data=t;break;}
-      const nx=n.nextSibling;n.remove();n=nx;continue;
-    }
-    break;
-  }
-  p.normalize();
-}
-function caretToStart(p){
-  const b=spOf(p);
-  const n=b?b.nextSibling:p.firstChild;
-  const r=document.createRange();
-  if(n&&n.nodeType===3&&(n.data.length||n.nextSibling))r.setStart(n,0);
-  else{
-    // פסקה בלי טקסט: הסמן נכנס לפני <br>, אחרת הדפדפן מקפיץ אותו לפסקה הקודמת
-    let br=[...p.childNodes].find(x=>x.nodeName==='BR');
-    if(!br){br=document.createElement('br');p.appendChild(br);}
-    r.setStart(p,[...p.childNodes].indexOf(br));
-  }
-  r.collapse(true);
-  const s=getSelection();s.removeAllRanges();s.addRange(r);
-}
-// מאחד רווחים כפולים שנוצרו בחיבור פסקאות
-function tidyInner(p){
-  p.normalize();
-  const w=document.createTreeWalker(p,NodeFilter.SHOW_TEXT);let n,prevSpace=false;
-  while((n=w.nextNode())){
-    let t=n.data.replace(/[  ]{2,}/g,' ');
-    if(prevSpace)t=t.replace(/^ /,'');
-    n.data=t;if(t)prevSpace=/ $/.test(t);
-  }
-}
-// כמה תווים יש מתחילת הפסקה עד הסמן (כולל שם הדובר)
-function caretOffsetIn(p){
-  const sel=getSelection();if(!sel.rangeCount)return 0;
-  const r=document.createRange();r.setStart(p,0);
-  try{r.setEnd(sel.getRangeAt(0).startContainer,sel.getRangeAt(0).startOffset);}catch(e){return 0;}
-  return r.toString().length;
-}
-// מציב את הסמן אחרי k תווים מתחילת הפסקה (כולל שם הדובר)
-function caretAtOffset(p,k){
-  const w=document.createTreeWalker(p,NodeFilter.SHOW_TEXT);let n,left=k,last=null;
-  while((n=w.nextNode())){
-    last=n;
-    if(left<=n.data.length&&!(n.parentNode&&n.parentNode.classList&&n.parentNode.classList.contains('sp'))){
-      const r=document.createRange();r.setStart(n,Math.max(0,left));r.collapse(true);
-      const s=getSelection();s.removeAllRanges();s.addRange(r);return;
-    }
-    left-=n.data.length;
-  }
-  if(last){const r=document.createRange();r.setStart(last,last.data.length);r.collapse(true);const s=getSelection();s.removeAllRanges();s.addRange(r);}
-}
-function setSpeakerOn(p,sp){
-  const old=spOf(p);if(old)old.remove();
-  p.classList.remove('tagline','h1','h2');
-  if(sp){
-    const b=document.createElement('b');
-    b.className='sp';b.contentEditable='false';b.style.color=sp.color||'';b.textContent=sp.name+':';
-    p.insertBefore(b,p.firstChild);
-  }
-  tidyLead(p);
-}
-
 export default function WorkScreen({work,rules,settings,setSettings,refreshRules,audioFile,onSave,goReview,goExport}){
   const ed=useRef(null),au=useRef(null);
   const P={...DEFAULT_PLAYER,...(settings.player||{})};
@@ -455,114 +362,10 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
     const sel=getSelection();if(!sel.rangeCount)return;
     const r=sel.getRangeAt(0);
     const p=paraOf(r.startContainer,ed.current);
-    if(e.key==='Tab'){
-      e.preventDefault();
-      if(!p||!r.collapsed)return;
-      // Tab פעמיים: פסקה חדשה של אותו דובר (המשך)
-      const now=Date.now();
-      if(now-lastTab.current<700){lastTab.current=0;splitCont(p,r.startContainer,r.startOffset);return;}
-      const n=r.startContainer,o=r.startOffset;
-      // שם ואז Tab, בפסקה שיש בה רק את השם: הדובר הזה לפסקה. שם חדש נוסף לרשימת הדוברים עם אות פנויה
-      {
-        const body=textBefore(p,n,o).replace(/\u00a0/g,' ').trim();
-        // "סעיף 1" ואז Tab: זה סעיף, לא דובר. מוסיפים נקודתיים, וממשיכים לכתוב את שם הסעיף (Enter הופך לכותרת)
-        if(/^(?:ו?[בל]?)(?:סעיף|החלטה)(?:\s|$)/.test(body)&&!textAfter(p,n,o).trim()){
-          lastTab.current=0;
-          const tail=textBefore(p,n,o).replace(/\u00a0/g,' ');
-          document.execCommand('insertText',false,/:\s*$/.test(tail)?'':(/\s$/.test(tail)?': ':': '));
-          dirty();return;
-        }
-        if(body.length>=2&&!/\d/.test(body)&&!textAfter(p,n,o).trim()&&body.length<=30&&body.split(/\s+/).length<=4&&!/[.,?!:;()]/.test(body)&&!spRef.current.some(x=>x.code===body)&&!spRef.current.some(x=>x.code&&x.code===body.split(/\s+/).pop())
-          &&!(navSnap.current&&navSnap.current.p===p&&p.textContent.length===navSnap.current.text.length+1&&spRef.current.some(x=>x.code===body.slice(-1)))){
-          lastTab.current=0;navSnap.current=null;
-          let sp=spRef.current.find(x=>x.name===body);let added=false;
-          if(!sp){
-            const list=spRef.current;
-            sp={name:body,gender:'',code:codeFor({name:body},new Set(list.map(x=>x.code))),color:colorOf(list.length)};
-            spRef.current=[...list,sp];setSpeakers(spRef.current);added=true;
-          }
-          const b=spOf(p);[...p.childNodes].forEach(c=>{if(c!==b)c.remove();});
-          p.classList.remove('tagline','h1','h2');
-          setSpeakerOn(p,sp);p.appendChild(document.createElement('br'));caretToStart(p);recount();dirty();
-          if(added)setMsg(`נוסף דובר חדש: "${sp.name}"${sp.code?`, האות שלו ${sp.code}`:''}.`);
-          return;
-        }
-      }
-      // הדובר לפי האות שלו (אפשר לשנות אותה בלוח הדוברים)
-      const ch=n.nodeType===3&&o>=1?n.data[o-1]:'',prev=n.nodeType===3&&o>=2?n.data[o-2]:'';
-      const sp=ch&&spRef.current.find(x=>x.code===ch);
-      const ns0=navSnap.current;
-      const navCase=!!(sp&&ns0&&ns0.p===p&&p.textContent.length===ns0.text.length+1&&spOf(p));
-      if(!sp||(!navCase&&prev&&!/[\s\u00a0]/.test(prev))){lastTab.current=now;return;}
-      lastTab.current=0;
-      const ns=navSnap.current;navSnap.current=null;
-      n.deleteData(o-1,1);
-      if(navCase&&p.textContent===ns.text){
-        // אחרי החלפת הדובר הסמן עומד בתחילת הטקסט של הפסקה, ליד השם (כך ליאת עובדת)
-        setSpeakerOn(p,sp);caretToStart(p);recount();dirty();
-        setMsg('הדובר של הפסקה הוחלף ל"'+sp.name+'".');return;
-      }
-      applyCode(sp,p,n,o-1);
-      return;
-    }
-    if(e.key==='Enter'&&p){
-      e.preventDefault();
-      if(!r.collapsed)r.deleteContents();
-      // "סעיף 1: ..." או "החלטה סעיף 1: ..." בסוף פסקה: הופך לכותרת, והדובר עובר לפסקה הבאה
-      let headSp=null;
-      if(!p.classList.contains('h1')&&!p.classList.contains('h2')&&!textAfter(p,r.startContainer,r.startOffset).trim()){
-        const b0=spOf(p);const body=p.textContent.slice(b0?b0.textContent.length:0);
-        const h=headingOf(body);
-        if(h){
-          const was=b0?b0.textContent.replace(/:\s*$/,''):null;
-          let n=h.n;
-          if(h.lvl===1&&n==null){const all=[...ed.current.querySelectorAll('p')];n=all.slice(0,all.indexOf(p)).filter(x=>x.classList.contains('h1')).length+1;}
-          p.textContent=h.lvl===1?n+'. '+h.title:h.title;
-          p.classList.remove('tagline');p.classList.add('h'+h.lvl);
-          const c=document.createRange();c.setStart(p.firstChild,p.firstChild.length);c.collapse(true);sel.removeAllRanges();sel.addRange(c);
-          headSp=(was&&spRef.current.find(x=>x.name===was))||null;
-          const r3=sel.getRangeAt(0);const np=splitAt(p,r3.startContainer,r3.startOffset);
-          if(headSp){setSpeakerOn(np,headSp);if(!np.querySelector('br'))np.appendChild(document.createElement('br'));}
-          recount();caretToStart(np);dirty();return;
-        }
-      }
-      // כמו ב-YB: לא יורדים שורה אם הפסקה לא נגמרת בסימן פיסוק
-      if(tr.blockNoPunct){
-        const bt=textBefore(p,r.startContainer,r.startOffset);
-        if(bt.trim()&&!endsWithMark(bt)){
-          if(tr.autoPeriod){
-            const n=r.startContainer,o=r.startOffset;
-            let k=o;if(n.nodeType===3)while(k>0&&/[\s\u00a0]/.test(n.data[k-1]))k--;
-            if(n.nodeType===3){n.insertData(k,'.');const c=document.createRange();c.setStart(n,o+1);c.collapse(true);sel.removeAllRanges();sel.addRange(c);}
-          }else{setMsg('אי אפשר לרדת שורה: הפסקה לא נגמרת בסימן פיסוק.');p.classList.add('nopunct');setTimeout(()=>p.classList.remove('nopunct'),900);return;}
-        }
-      }
-      const r2=sel.getRangeAt(0);
-      if((e.shiftKey||tr.dialog===false)&&atTextStart(p,r2.startContainer,r2.startOffset))return;
-      const np=splitAt(p,r2.startContainer,r2.startOffset);
-      // דיאלוג: Enter עובר לדובר שדיבר לפני הנוכחי (ליאת, לודה, ליאת...). Tab פעמיים או Shift+Enter ממשיכים את אותו דובר
-      if(!e.shiftKey&&tr.dialog!==false){
-        const nameOf=x=>{const b=spOf(x);return b?b.textContent.replace(/:\s*$/,''):null;};
-        let q=p,cur=null;while(q&&!(cur=nameOf(q)))q=q.previousElementSibling;
-        let other=null;if(q)for(let x=q.previousElementSibling;x;x=x.previousElementSibling){const n=nameOf(x);if(n&&n!==cur){other=n;break;}}
-        const sp=other&&spRef.current.find(x=>x.name===other);
-        if(sp){setSpeakerOn(np,sp);if(!np.textContent.replace(sp.name+':','').trim()&&!np.querySelector('br'))np.appendChild(document.createElement('br'));recount();}
-      }
-      caretToStart(np);dirty();setMsg(m=>m.startsWith('אי אפשר לרדת')?'':m);
-      return;
-    }
-    if(e.key==='Backspace'&&p&&r.collapsed&&!textBefore(p,r.startContainer,r.startOffset).replace(/[\s ]/g,'')){
-      const prevP=p.previousElementSibling;
-      if(!prevP||prevP.nodeName!=='P')return;
-      e.preventDefault();
-      const b=spOf(p);if(b)b.remove();
-      const k=prevP.textContent.replace(/[\s ]+$/,'').length;
-      prevP.appendChild(document.createTextNode(' '));
-      while(p.firstChild)prevP.appendChild(p.firstChild);
-      p.remove();tidyInner(prevP);
-      caretAtOffset(prevP,k);
-      recount();dirty();
-    }
+    const kctx={ed,spRef,setSpeakers,navSnap,lastTab,recount,dirty,setMsg,splitAt,splitCont,applyCode,atTextStart,tr};
+    if(e.key==='Tab'){handleTab(kctx,e,sel,r,p);return;}
+    if(e.key==='Enter'&&p){handleEnter(kctx,e,sel,r,p);return;}
+    if(e.key==='Backspace'&&p&&r.collapsed)handleBackspace(kctx,e,sel,r,p);
   }
   // הדבקה: תמיד כטקסט נקי (בלי צבעים וגופנים מוורד או מאתרים). כמה שורות נכנסות כפסקאות
   function onPaste(e){
