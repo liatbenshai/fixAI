@@ -702,19 +702,34 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
     const b=spOf(p);
     setNameAsk({p,range,cur:b?b.textContent.replace(/:\s*$/,''):''});
   }
+  // "+ דובר": שואלים מיד את השם, במקום "דובר 3"
+  function askNew(){
+    const sel=getSelection();const range=sel.rangeCount&&ed.current&&ed.current.contains(sel.anchorNode)?sel.getRangeAt(0).cloneRange():null;
+    setNameAsk({add:true,range});
+  }
   function closeName(){
     const a=nameAsk;setNameAsk(null);
     if(a&&a.range)setTimeout(()=>{ed.current.focus();const s=getSelection();s.removeAllRanges();s.addRange(a.range);},0);
   }
-  function nameAll(n){
+  function nameAll(n,g){
     const i=speakers.findIndex(s=>s.name===nameAsk.cur);
-    if(i>=0)renameSpeaker(i,n);
+    if(i>=0){renameSpeaker(i,n);if(g&&!speakers[i].gender)setTimeout(()=>setSpeakers(sp=>sp.map(x=>x.name===n&&!x.gender?{...x,gender:g}:x)),0);}
     closeName();
   }
-  function nameThis(n){
+  // דובר חדש לרשימה (או הקיים בשם הזה). מחזיר אותו
+  function ensureSpeaker(n,g){
     let sp=speakers.find(s=>s.name===n);
-    if(!sp){const used=new Set(speakers.map(x=>x.code));sp={name:n,gender:'',color:colorOf(speakers.length)};sp.code=codeFor(sp,used);
-      const list=[...speakers,sp];spRef.current=list;setSpeakers(list);}
+    if(!sp){const used=new Set(speakers.map(x=>x.code));sp={name:n,gender:g||'',color:colorOf(speakers.length)};sp.code=codeFor(sp,used);
+      const list=[...speakers,sp];spRef.current=list;setSpeakers(list);dirty();}
+    return sp;
+  }
+  function nameAdd(n,g){
+    const had=speakers.some(s=>s.name===n);const sp=ensureSpeaker(n,g);
+    setMsg(had?`"${n}" כבר ברשימה. האות שלו: ${sp.code}.`:`"${n}" נוסף לדוברים. מקלידים ${sp.code} ואז Tab בפסקה שלו.`);
+    closeName();
+  }
+  function nameThis(n,g){
+    const sp=ensureSpeaker(n,g);
     setSpeakerOn(nameAsk.p,sp);recount();dirty();
     setMsg(`הפסקה עברה ל"${n}".`);
     closeName();
@@ -894,7 +909,7 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
 
         <aside className="ws-side">
           <SpeakersCard speakers={speakers} kind={kind} setKind={setKind} counts={counts} roster={roster} canUndoSp={canUndoSp}
-            act={{swapSpeaker,setCode,renameSpeaker,setGender,spAction,setFull,undoSp,addSpeaker,checkGender,openSmart:()=>{flush();setSmartOpen(true);},clearSpChecks,askName}}/>
+            act={{swapSpeaker,setCode,renameSpeaker,setGender,spAction,setFull,undoSp,checkGender,openSmart:()=>{flush();setSmartOpen(true);},clearSpChecks,askName,addSpeaker:askNew}}/>
           <TimeMarksCard tms={tms} goMark={goMark} delMark={delMark}/>
           <ReviewCard nav={nav} np={np} markNav={markNav} nextUnpunct={nextUnpunct} resolveMark={resolveMark} ruleOff={ruleOff} rulesAct={{open:openRules,undo:undoRules,canUndo:canUndoRules}}/>
           <TagsCard allTags={allTags} blockCount={tags.block.length} tagClick={tagClick}/>
@@ -905,7 +920,7 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
         </aside>
       </div>
         {acPop.el}
-        {nameAsk&&<NameSpeaker cur={nameAsk.cur} speakers={speakers} roster={roster} onAll={nameAll} onThis={nameThis} onClose={closeName}/>}
+        {nameAsk&&<NameSpeaker cur={nameAsk.cur} add={nameAsk.add} speakers={speakers} roster={roster} onAll={nameAll} onThis={nameThis} onAdd={nameAdd} onClose={closeName}/>}
         {rulesPlan&&<ApplyRules plan={rulesPlan} onApply={applyRules} onClose={()=>setRulesPlan(null)}/>}
         {smartOpen&&<SmartRedo work={work} settings={settings} folder={folderOf(settings,work)} speakers={speakers} kind={kind}
           getLines={smartLines} onApply={applySmart} onSavePeople={saveSmartPeople} onClose={()=>setSmartOpen(false)}/>}
