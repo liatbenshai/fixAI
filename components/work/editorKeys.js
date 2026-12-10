@@ -2,7 +2,7 @@
 /* מקשי העורך במסך העבודה: Tab (דובר לפי אות, שם ו-Tab, Tab פעמיים), Enter (דיאלוג, כותרות סעיף והחלטה,
    חסימה בלי סימן פיסוק), Backspace בתחילת פסקה (איחוד עם הקודמת).
    ctx מגיע מ-WorkScreen: ההפניות (ed, spRef, navSnap, lastTab) והפעולות (splitAt, recount, dirty...) */
-import {headingOf} from '../../lib/doc.js';
+import {headingOf,subNumber} from '../../lib/doc.js';
 import {codeFor,colorOf} from '../../lib/speakers.js';
 import {endsWithMark} from '../../lib/typing.js';
 import {spOf,textBefore,textAfter,caretToStart,tidyInner,caretAtOffset,setSpeakerOn} from './dom.js';
@@ -19,7 +19,7 @@ export function handleTab(ctx,e,sel,r,p){
     {
       const body=textBefore(p,n,o).replace(/\u00a0/g,' ').trim();
       // "סעיף 1" ואז Tab: זה סעיף, לא דובר. מוסיפים נקודתיים, וממשיכים לכתוב את שם הסעיף (Enter הופך לכותרת)
-      if(/^(?:ו?[בל]?)(?:סעיף|החלטה)(?:\s|$)/.test(body)&&!textAfter(p,n,o).trim()){
+      if(/^(?:ו?[בל]?)(?:תת[\s-]*סעיף|סעיף|החלטה)(?:\s|$)/.test(body)&&!textAfter(p,n,o).trim()){
         lastTab.current=0;
         const tail=textBefore(p,n,o).replace(/\u00a0/g,' ');
         document.execCommand('insertText',false,/:\s*$/.test(tail)?'':(/\s$/.test(tail)?': ':': '));
@@ -35,7 +35,7 @@ export function handleTab(ctx,e,sel,r,p){
           spRef.current=[...list,sp];setSpeakers(spRef.current);added=true;
         }
         const b=spOf(p);[...p.childNodes].forEach(c=>{if(c!==b)c.remove();});
-        p.classList.remove('tagline','h1','h2');
+        p.classList.remove('tagline','h1','h2','h3');
         setSpeakerOn(p,sp);p.appendChild(document.createElement('br'));caretToStart(p);recount();dirty();
         if(added)setMsg(`נוסף דובר חדש: "${sp.name}"${sp.code?`, האות שלו ${sp.code}`:''}.`);
         return;
@@ -65,14 +65,15 @@ export function handleEnter(ctx,e,sel,r,p){
     if(!r.collapsed)r.deleteContents();
     // "סעיף 1: ..." או "החלטה סעיף 1: ..." בסוף פסקה: הופך לכותרת, והדובר עובר לפסקה הבאה
     let headSp=null;
-    if(!p.classList.contains('h1')&&!p.classList.contains('h2')&&!textAfter(p,r.startContainer,r.startOffset).trim()){
+    if(!p.classList.contains('h1')&&!p.classList.contains('h2')&&!p.classList.contains('h3')&&!textAfter(p,r.startContainer,r.startOffset).trim()){
       const b0=spOf(p);const body=p.textContent.slice(b0?b0.textContent.length:0);
       const h=headingOf(body);
       if(h){
         const was=b0?b0.textContent.replace(/:\s*$/,''):null;
         let n=h.n;
         if(h.lvl===1&&n==null){const all=[...ed.current.querySelectorAll('p')];n=all.slice(0,all.indexOf(p)).filter(x=>x.classList.contains('h1')).length+1;}
-        p.textContent=h.lvl===1?n+'. '+h.title:h.title;
+        if(h.lvl===3&&n==null){const all=[...ed.current.querySelectorAll('p')];n=subNumber(all.slice(0,all.indexOf(p)).filter(x=>/\bh[13]\b/.test(x.className)).map(x=>({h:x.classList.contains('h1')?1:3,text:x.textContent})));}
+        p.textContent=h.lvl===1?n+'. '+h.title:h.lvl===3?n+' '+h.title:h.title;
         p.classList.remove('tagline');p.classList.add('h'+h.lvl);
         const c=document.createRange();c.setStart(p.firstChild,p.firstChild.length);c.collapse(true);sel.removeAllRanges();sel.addRange(c);
         headSp=(was&&spRef.current.find(x=>x.name===was))||null;

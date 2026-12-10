@@ -88,7 +88,7 @@ export function caretAtOffset(p,k){
 export function setSpeakerOn(p,sp){
   const old=spOf(p);if(old)old.remove();
   if(p.dataset.spchk){p.removeAttribute('data-spchk');p.removeAttribute('title');}   // דובר שנבחר ידנית: הסימון לבדיקה כבר לא רלוונטי
-  p.classList.remove('tagline','h1','h2');
+  p.classList.remove('tagline','h1','h2','h3');
   if(sp){
     const b=document.createElement('b');
     b.className='sp';b.contentEditable='false';b.style.color=sp.color||'';b.textContent=sp.name+':';

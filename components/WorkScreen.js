@@ -578,7 +578,7 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
   function assignSelected(i){
     const r=selRange.current;const sp=speakers[i];
     if(!r||!ed.current.contains(r.commonAncestorContainer)){setMsg('קודם מסמנים בתמליל את הפסקאות (גוררים עם העכבר), ואז בוחרים כאן.');return;}
-    const ps=[...ed.current.querySelectorAll('p')].filter(p=>r.intersectsNode(p)&&!p.classList.contains('h1')&&!p.classList.contains('h2')&&!p.classList.contains('tagline'));
+    const ps=[...ed.current.querySelectorAll('p')].filter(p=>r.intersectsNode(p)&&!p.classList.contains('h1')&&!p.classList.contains('h2')&&!p.classList.contains('h3')&&!p.classList.contains('tagline'));
     if(!ps.length)return;
     snapSp(`${ps.length} פסקאות ל${sp.name}`);
     ps.forEach(p=>setSpeakerOn(p,sp));

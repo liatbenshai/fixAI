@@ -188,3 +188,13 @@ test('כותרת: סוף ההודעה / הסרטון / ההקלטה, ודובר/
   assert.strictEqual(subjectOf('תמליל הקלטת שיחה'),'ההקלטה');
   assert.deepStrictEqual([speakerLabel(1,'f'),speakerLabel(1,''),speakerLabel(3,'')],['דוברת','דובר','דוברים']);
 });
+
+test('sub-sections (תת סעיף)',async()=>{
+  const {headingOf}=await import('../lib/doc.js');
+  const {tidyParas}=await import('../lib/export.js');
+  assert.deepStrictEqual(headingOf('סעיף 3.1: תקציב'),{lvl:3,n:'3.1',title:'תקציב'});
+  assert.deepStrictEqual(headingOf('תת סעיף: חינוך'),{lvl:3,n:null,title:'חינוך'});
+  assert.strictEqual(headingOf('סעיף 3: תקציב').lvl,1);
+  const out=tidyParas([{speaker:null,text:'סעיף 2: תקציב'},{speaker:'א',text:'שלום.'},{speaker:null,text:'תת סעיף: חינוך'},{speaker:null,text:'סעיף משנה: רווחה'},{speaker:null,text:'סעיף 2.7: ספורט'}]);
+  assert.deepStrictEqual(out.filter(p=>p.h).map(p=>[p.h,p.text]),[[1,'2. תקציב'],[3,'2.1 חינוך'],[3,'2.2 רווחה'],[3,'2.7 ספורט']]);
+});

@@ -210,7 +210,7 @@ export default function FixTab({rules,settings,setSettings,refreshRules,work=nul
       if(b){
         const name=b.textContent.replace(/:$/,'');
         out.push({speaker:name,text:fixTm(p,p.textContent.slice(b.textContent.length).replace(/^[\s ]+/,''))});
-      }else out.push({speaker:null,text:fixTm(p,p.textContent),tag:p.classList.contains('tagline'),h:p.classList.contains('h1')?1:p.classList.contains('h2')?2:0});
+      }else out.push({speaker:null,text:fixTm(p,p.textContent),tag:p.classList.contains('tagline'),h:p.classList.contains('h1')?1:p.classList.contains('h2')?2:p.classList.contains('h3')?3:0});
     });
     return out;
   }
