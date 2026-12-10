@@ -34,7 +34,8 @@ async function shrink(file){
     return {media:'image/jpeg',data:c.toDataURL('image/jpeg',0.85).split(',')[1]};
   }finally{URL.revokeObjectURL(url);}
 }
-export function RecorderSheetInput({sheet,setSheet,client}){
+const b64=file=>new Promise((ok,bad)=>{const r=new FileReader();r.onload=()=>ok(String(r.result).split(',')[1]);r.onerror=bad;r.readAsDataURL(file);});
+export function RecorderSheetInput({sheet,setSheet,client,onPeople}){
   const [busy,setBusy]=useState('');const [err,setErr]=useState('');
   async function onFiles(e){
     const files=Array.from(e.target.files||[]);e.target.value='';if(!files.length)return;
@@ -46,13 +47,17 @@ export function RecorderSheetInput({sheet,setSheet,client}){
         if(!s.rows.length)throw new Error('לא נמצאו שורות בגיליון "מי דיבר".');
         setSheet({...s,source:'xlsx'});
       }else{
-        setBusy('Claude קורא את הדף בכתב יד...');
-        const images=[];for(const f of files.slice(0,8))images.push(await shrink(f));
+        setBusy('Claude קורא את הדף בכתב יד... (עד דקה)');
+        const images=[],pdfs=[];
+        for(const f of files.slice(0,8)){if(/pdf$/i.test(f.type)||/\.pdf$/i.test(f.name))pdfs.push(await b64(f));else images.push(await shrink(f));}
         const res=await fetch('/api/speakers',{method:'POST',headers:{'Content-Type':'application/json'},
-          body:JSON.stringify({mode:'sheetImage',images,people:peopleOf(client,null)})});
+          body:JSON.stringify({mode:'sheetImage',images,pdfs,people:peopleOf(client,null)})});
         let j={};try{j=await res.json();}catch(x){}
         if(!res.ok)throw new Error(j.error||'שגיאה בשרת ('+res.status+')');
-        setSheet({start:j.start||'',people:[],rows:(j.rows||[]).filter(r=>r.name||r.words),source:'image'});
+        const seats=j.seats||[];
+        const byNum=Object.fromEntries(seats.map(x=>[String(x.num).trim(),x.name]));
+        const rows=(j.rows||[]).map(r=>({...r,name:r.name||byNum[String(r.num||'').trim()]||''})).filter(r=>r.name||r.words);
+        setSheet({start:j.start||'',timeKind:j.timeKind||'',seats,people:seats.filter(x=>!x.absent).map(x=>({name:x.name,role:'',addr:''})),rows,source:'image'});
       }
     }catch(x){setErr(x.message);}
     setBusy('');
@@ -62,14 +67,16 @@ export function RecorderSheetInput({sheet,setSheet,client}){
       <label style={{display:'block'}}>דף מקליט (לא חובה)</label>
       <div className="row" style={{marginTop:4}}>
         <label className="btn btn-ghost btn-sm">{sheet?'החלפת הדף':'צירוף דף מקליט (אקסל או צילום)'}
-          <input type="file" accept=".xlsx,image/*" multiple hidden onChange={onFiles}/></label>
+          <input type="file" accept=".xlsx,image/*,application/pdf,.pdf" multiple hidden onChange={onFiles}/></label>
         {sheet&&<button className="btn btn-ghost btn-sm" onClick={()=>setSheet(null)}>הסרה</button>}
         {busy&&<span className="hint" style={{margin:0}}>{busy}</span>}
       </div>
       {sheet&&<p className="hint" style={{margin:'4px 0 0'}}>נקלטו {sheet.rows.length} שורות{sheet.start?' · ההקלטה התחילה ב-'+sheet.start:''}
         {sheet.source==='image'?' · נקרא מתמונה, כדאי להציץ':''}. הדף ישמש בזיהוי החכם (שלב 4).</p>}
+      {sheet&&sheet.seats&&sheet.seats.length>0&&<p className="hint" style={{margin:'4px 0 0'}}>במפת המושבים: {sheet.seats.filter(x=>!x.absent).length} נוכחים{sheet.seats.some(x=>x.absent)?', חסרים: '+sheet.seats.filter(x=>x.absent).map(x=>x.name).join(', '):''}.
+        {onPeople&&<button className="lnk" style={{marginRight:6}} onClick={()=>onPeople(sheet.seats.filter(x=>!x.absent).map(x=>x.name))}>להוסיף את הנוכחים לרשימת הדוברים</button>}</p>}
       {sheet&&sheet.source==='image'&&<details style={{marginTop:4}}><summary className="hint" style={{margin:0,cursor:'pointer'}}>מה נקרא מהדף</summary>
-        <div style={{maxHeight:180,overflow:'auto',fontSize:13}}>{sheet.rows.map((r,i)=><div key={i}>{r.time?<b>{r.time} </b>:null}{r.name}: {r.words}</div>)}</div></details>}
+        <div style={{maxHeight:220,overflow:'auto',fontSize:13}}>{sheet.rows.map((r,i)=><div key={i} style={r.sure===false?{color:'#a06a00'}:null}>{r.num?<span>({r.num}) </span>:null}{r.name}: {r.words}{r.sure===false?' (?)':''}{r.time?<b> · {r.time}</b>:null}</div>)}</div></details>}
       {err&&<p className="err">{err}</p>}
     </div>
   );

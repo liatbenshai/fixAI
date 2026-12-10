@@ -213,7 +213,8 @@ export function NewWork({rules,settings,setSettings,folderId,onCreated,onCancel}
               placeholder={'שורה לכל משתתף, למשל:\nמר אלי דוקורסקי- ראש העיר\nעו"ד מימון פאר- חבר מועצה'}/>
             <div className="row"><button className="btn btn-primary btn-sm" onClick={addPasted}>הוספה לרשימה</button></div></div>}
           <ConvContext ctx={ctx} setCtx={setCtx}/>
-          <RecorderSheetInput sheet={sheet} setSheet={setSheet} client={client}/>
+          <RecorderSheetInput sheet={sheet} setSheet={setSheet} client={client}
+            onPeople={list=>{const cur=client.filter(c=>c.name.trim()||(c.full||'').trim());const add=list.filter(n=>!cur.some(c=>c.name.trim()===n||(c.full||'').includes(n))).map(n=>meeting?{...(personOf(n)||{name:n}),full:n,autoName:true}:{name:n,gender:''});setClient([...cur,...add]);}}/>
         </div>
       </div>
       <div className="col">

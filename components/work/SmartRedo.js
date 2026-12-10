@@ -88,7 +88,8 @@ export default function SmartRedo({work,settings,folder,speakers,kind,getLines,o
         <datalist id="roleSuggest2">{ROLE_SUGGEST.map(r=><option key={r} value={r}/>)}</datalist>
         <button className="btn btn-ghost btn-sm" onClick={()=>setPeople(ps=>[...ps,{name:'',role:'',label:'',gender:'',order:''}])}>+ משתתף</button>
         <ConvContext ctx={ctx} setCtx={setCtx}/>
-        <RecorderSheetInput sheet={sheet} setSheet={setSheet} client={named}/>
+        <RecorderSheetInput sheet={sheet} setSheet={setSheet} client={named}
+          onPeople={list=>setPeople(ps=>{const cur=ps.filter(p=>p.name.trim());return [...cur,...list.filter(n=>!cur.some(p=>p.name.trim()===n||(p.full||'').includes(n))).map(n=>({name:n,full:'',role:'',label:'',gender:'',order:''}))];})}/>
         <div className="row" style={{marginTop:10}}>
           <button className="btn btn-primary" onClick={run} disabled={!!busy||named.length<2}>{busy||(res?'זיהוי מחדש':'זיהוי (Claude)')}</button>
           {res&&<button className="btn btn-run" onClick={apply}>החלה על התמליל</button>}

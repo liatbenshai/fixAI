@@ -1,5 +1,5 @@
 // זיהוי דוברים עם Claude. רץ בשרת (Vercel), המפתח במשתנה הסביבה ANTHROPIC_API_KEY.
-// mode 'identify': שיוך כל פסקה לדובר. mode 'sheetImage': קריאת דף מקליט בכתב יד מצילום.
+// mode 'identify': שיוך כל פסקה לדובר. mode 'sheetImage': קריאת דף מקליט בכתב יד מצילום או מ-PDF.
 import Anthropic from '@anthropic-ai/sdk';
 
 export const runtime='nodejs';
@@ -19,10 +19,15 @@ const IDENTIFY_SCHEMA={
     }}}}
 };
 const SHEET_SCHEMA={
-  type:'object',additionalProperties:false,required:['start','rows'],
-  properties:{start:{type:'string',description:'recording start clock time HH:MM if written, else empty'},
-    rows:{type:'array',items:{type:'object',additionalProperties:false,required:['time','name','words'],
-      properties:{time:{type:'string'},name:{type:'string'},words:{type:'string'}}}}}
+  type:'object',additionalProperties:false,required:['start','timeKind','seats','rows'],
+  properties:{
+    start:{type:'string',description:'recording start clock time HH:MM if written, else empty'},
+    timeKind:{type:'string',enum:['recording','clock','none'],description:'recording = time codes are positions inside the recording (mm:ss or h:mm:ss); clock = wall clock times'},
+    seats:{type:'array',description:'seating map or numbered participant list, if the sheet has one',items:{type:'object',additionalProperties:false,required:['num','name','absent','sure'],
+      properties:{num:{type:'string'},name:{type:'string'},absent:{type:'boolean',description:'marked as not present (for example with an X)'},sure:{type:'boolean'}}}},
+    rows:{type:'array',items:{type:'object',additionalProperties:false,required:['time','num','name','words','sure'],
+      properties:{time:{type:'string',description:'time code written right after this row (end of a block), else empty'},num:{type:'string',description:'speaker number as written, if numbers are used'},
+        name:{type:'string'},words:{type:'string'},sure:{type:'boolean',description:'false if the first words are hard to read'}}}}}
 };
 
 const SYSTEM=`You identify who is speaking in each paragraph of a Hebrew transcript.
@@ -49,15 +54,19 @@ export async function POST(req){
   const client=new Anthropic();
   try{
     if(body.mode==='sheetImage'){
-      const imgs=(body.images||[]).slice(0,8);
-      if(!imgs.length)return err('לא התקבלה תמונה');
-      const content=[...imgs.map(im=>({type:'image',source:{type:'base64',media_type:im.media||'image/jpeg',data:im.data}})),
-        {type:'text',text:`This is a handwritten recorder sheet (דף מקליט) from a recorded meeting. The recorder wrote, in order, who spoke and the first words they said, and a clock time roughly every quarter hour.
-Read it into rows in the order written. time: the clock time written next to that row, if any, else empty. name: the speaker as written; if it clearly matches one of these participants, use the participant's name exactly:
+      const imgs=(body.images||[]).slice(0,8),pdfs=(body.pdfs||[]).slice(0,2);
+      if(!imgs.length&&!pdfs.length)return err('לא התקבלה תמונה או PDF');
+      const content=[...pdfs.map(d=>({type:'document',source:{type:'base64',media_type:'application/pdf',data:d}})),
+        ...imgs.map(im=>({type:'image',source:{type:'base64',media_type:im.media||'image/jpeg',data:im.data}})),
+        {type:'text',text:`These are handwritten recorder sheets (דפי מקליט) from a recorded Hebrew meeting. The recorder wrote, in order, who spoke and the first words they said, with a time code every 10-15 minutes or so.
+Often the speakers are written as numbers, and another page has a seating map or a list that gives each number a name (an X next to a name usually means that person is absent). Read that map into seats.
+Then read the turns into rows in the order they happened. The form is in Hebrew: read the columns right to left, and each column top to bottom, block after block. In each row: num = the speaker number as written (or empty), name = the person's name (resolved through the seating map when numbers are used), words = the first words as written, sure=false when the words are hard to read (still give your best reading). An arrow next to a number usually means a quick back and forth between two people; just keep the rows as written.
+time: a time code written under or next to a block belongs to the last row of that block; leave time empty in other rows. timeKind: "recording" if the time codes are positions in the recording (טיים קוד), "clock" if they are wall clock times.
+When a name clearly matches one of these known participants, use the participant's name exactly as listed:
 ${peopleText(body.people||[])}
-words: the first words as written. start: the recording start time if it is written.`}];
-      const r=await client.messages.create({model:MODEL,max_tokens:16000,output_config:{effort:'medium',format:{type:'json_schema',schema:SHEET_SCHEMA}},
-        messages:[{role:'user',content}]});
+start: the recording start clock time if it is written.`}];
+      const r=await client.messages.stream({model:MODEL,max_tokens:32000,output_config:{effort:'high',format:{type:'json_schema',schema:SHEET_SCHEMA}},
+        messages:[{role:'user',content}]}).finalMessage();
       return Response.json(parseOut(r));
     }
     // identify
