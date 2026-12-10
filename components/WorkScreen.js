@@ -21,6 +21,7 @@ import {handleTab,handleEnter,handleBackspace} from './work/editorKeys.js';
 import PreCheckCard from './work/PreCheck.js';
 import SmartRedo from './work/SmartRedo.js';
 import ApplyRules from './work/ApplyRules.js';
+import NameSpeaker from './work/NameSpeaker.js';
 import {planRules,applyPlan} from '../lib/applyRules.js';
 import {findIssues} from '../lib/precheck.js';
 import {onPedal,onPedalStatus,autoConnectPedal,connectPedal,DEFAULT_PLAYER} from '../lib/pedal.js';
@@ -346,6 +347,7 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
   }
   function onKeyDown(e){
     lastType.current=Date.now();
+    if(e.key==='F9'){e.preventDefault();askName();return;}
     if(!e.ctrlKey&&!e.altKey&&!e.metaKey&&!e.shiftKey)numbersOnLeave(e,typingOf(settings));
     if(/^Arrow(Up|Down)$/.test(e.key)&&!e.shiftKey&&!e.ctrlKey&&!e.altKey&&!e.metaKey){
       // מעבר בחץ לפסקה אחרת: הסמן נוחת בתחילת הפסקה (ליד הדובר), לא בסוף השורה. בתוך פסקה ארוכה החצים זזים כרגיל
@@ -691,6 +693,32 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
     setSpeakers(list);dirty();
     checkGender(list,[speakers[i].name],false);
   }
+  /* ---------- F9: שם לדובר של הפסקה הנוכחית, תוך כדי עבודה ---------- */
+  const [nameAsk,setNameAsk]=useState(null);   // {p, cur, range}
+  function askName(){
+    const sel=getSelection();if(!sel.rangeCount||!ed.current)return;
+    const range=sel.getRangeAt(0).cloneRange();
+    const p=paraOf(range.startContainer,ed.current);if(!p)return;
+    const b=spOf(p);
+    setNameAsk({p,range,cur:b?b.textContent.replace(/:\s*$/,''):''});
+  }
+  function closeName(){
+    const a=nameAsk;setNameAsk(null);
+    if(a&&a.range)setTimeout(()=>{ed.current.focus();const s=getSelection();s.removeAllRanges();s.addRange(a.range);},0);
+  }
+  function nameAll(n){
+    const i=speakers.findIndex(s=>s.name===nameAsk.cur);
+    if(i>=0)renameSpeaker(i,n);
+    closeName();
+  }
+  function nameThis(n){
+    let sp=speakers.find(s=>s.name===n);
+    if(!sp){const used=new Set(speakers.map(x=>x.code));sp={name:n,gender:'',color:colorOf(speakers.length)};sp.code=codeFor(sp,used);
+      const list=[...speakers,sp];spRef.current=list;setSpeakers(list);}
+    setSpeakerOn(nameAsk.p,sp);recount();dirty();
+    setMsg(`הפסקה עברה ל"${n}".`);
+    closeName();
+  }
   function addSpeaker(){
     const i=speakers.length;
     setSpeakers(sp=>[...sp,{name:'דובר '+(i+1),gender:'',code:CODES.find(c=>!sp.some(x=>x.code===c))||'',color:colorOf(i)}]);dirty();
@@ -866,7 +894,7 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
 
         <aside className="ws-side">
           <SpeakersCard speakers={speakers} kind={kind} setKind={setKind} counts={counts} roster={roster} canUndoSp={canUndoSp}
-            act={{swapSpeaker,setCode,renameSpeaker,setGender,spAction,setFull,undoSp,addSpeaker,checkGender,openSmart:()=>{flush();setSmartOpen(true);},clearSpChecks}}/>
+            act={{swapSpeaker,setCode,renameSpeaker,setGender,spAction,setFull,undoSp,addSpeaker,checkGender,openSmart:()=>{flush();setSmartOpen(true);},clearSpChecks,askName}}/>
           <TimeMarksCard tms={tms} goMark={goMark} delMark={delMark}/>
           <ReviewCard nav={nav} np={np} markNav={markNav} nextUnpunct={nextUnpunct} resolveMark={resolveMark} ruleOff={ruleOff} rulesAct={{open:openRules,undo:undoRules,canUndo:canUndoRules}}/>
           <TagsCard allTags={allTags} blockCount={tags.block.length} tagClick={tagClick}/>
@@ -877,6 +905,7 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
         </aside>
       </div>
         {acPop.el}
+        {nameAsk&&<NameSpeaker cur={nameAsk.cur} speakers={speakers} roster={roster} onAll={nameAll} onThis={nameThis} onClose={closeName}/>}
         {rulesPlan&&<ApplyRules plan={rulesPlan} onApply={applyRules} onClose={()=>setRulesPlan(null)}/>}
         {smartOpen&&<SmartRedo work={work} settings={settings} folder={folderOf(settings,work)} speakers={speakers} kind={kind}
           getLines={smartLines} onApply={applySmart} onSavePeople={saveSmartPeople} onClose={()=>setSmartOpen(false)}/>}
