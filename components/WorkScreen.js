@@ -20,6 +20,8 @@ import {renumber,cleanHtml,paraOf,spOf,textBefore,textAfter,bodyText,tidyLead,ca
 import {handleTab,handleEnter,handleBackspace} from './work/editorKeys.js';
 import PreCheckCard from './work/PreCheck.js';
 import SmartRedo from './work/SmartRedo.js';
+import ApplyRules from './work/ApplyRules.js';
+import {planRules,applyPlan} from '../lib/applyRules.js';
 import {findIssues} from '../lib/precheck.js';
 import {onPedal,onPedalStatus,autoConnectPedal,connectPedal,DEFAULT_PLAYER} from '../lib/pedal.js';
 
@@ -609,6 +611,20 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
     spRef.current=next;setSpeakers(next);dirty();
   // eslint-disable-next-line
   },[settings.folders,work.meta&&work.meta.client,work.meta&&work.meta.vars,kind]);
+  /* ---------- החלת הכללים של היום על התמליל ---------- */
+  const [rulesPlan,setRulesPlan]=useState(null);
+  const rulesUndo=useRef(null);const [canUndoRules,setCanUndoRules]=useState(false);
+  function openRules(){flush();setRulesPlan(planRules(ed.current,{rules,settings}));}
+  function applyRules(ids){
+    rulesUndo.current=ed.current.innerHTML;
+    const n=applyPlan(rulesPlan,ids);
+    setRulesPlan(null);setCanUndoRules(true);recount();dirty();
+    setMsg(`הוחלו ${n} שינויים. הם מסומנים בתמליל, ואפשר לעבור עליהם ב"לבדיקה".`);
+  }
+  function undoRules(){
+    if(rulesUndo.current==null)return;
+    ed.current.innerHTML=rulesUndo.current;rulesUndo.current=null;setCanUndoRules(false);recount();dirty();setMsg('החלת הכללים בוטלה.');
+  }
   /* ---------- זיהוי דוברים מחדש (Claude) ---------- */
   const [smartOpen,setSmartOpen]=useState(false);
   const spParas=()=>[...ed.current.querySelectorAll('p')].filter(p=>spOf(p));
@@ -850,7 +866,7 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
           <SpeakersCard speakers={speakers} kind={kind} setKind={setKind} counts={counts} roster={roster} canUndoSp={canUndoSp}
             act={{swapSpeaker,setCode,renameSpeaker,setGender,spAction,setFull,undoSp,addSpeaker,checkGender,openSmart:()=>{flush();setSmartOpen(true);},clearSpChecks}}/>
           <TimeMarksCard tms={tms} goMark={goMark} delMark={delMark}/>
-          <ReviewCard nav={nav} np={np} markNav={markNav} nextUnpunct={nextUnpunct} resolveMark={resolveMark} ruleOff={ruleOff}/>
+          <ReviewCard nav={nav} np={np} markNav={markNav} nextUnpunct={nextUnpunct} resolveMark={resolveMark} ruleOff={ruleOff} rulesAct={{open:openRules,undo:undoRules,canUndo:canUndoRules}}/>
           <TagsCard allTags={allTags} blockCount={tags.block.length} tagClick={tagClick}/>
           {pre&&<PreCheckCard issues={pre.issues} fromExport={pre.fromExport} onJump={jumpIssue} onRecheck={()=>runPreCheck(pre.fromExport)}
             onExport={()=>{flush();setPre(null);goExport&&goExport();}} onClose={()=>setPre(null)}/>}
@@ -859,6 +875,7 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
         </aside>
       </div>
         {acPop.el}
+        {rulesPlan&&<ApplyRules plan={rulesPlan} onApply={applyRules} onClose={()=>setRulesPlan(null)}/>}
         {smartOpen&&<SmartRedo work={work} settings={settings} folder={folderOf(settings,work)} speakers={speakers} kind={kind}
           getLines={smartLines} onApply={applySmart} onSavePeople={saveSmartPeople} onClose={()=>setSmartOpen(false)}/>}
     </div>

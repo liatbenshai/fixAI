@@ -77,7 +77,7 @@ export function TimeMarksCard({tms,goMark,delMark}){
 }
 
 /* לבדיקה: מעבר בין סימונים ופסקאות בלי פיסוק */
-export function ReviewCard({nav,np,markNav,nextUnpunct,resolveMark,ruleOff}){
+export function ReviewCard({nav,np,markNav,nextUnpunct,resolveMark,ruleOff,rulesAct}){
   return (
           <div className="side-card">
             <h3>לבדיקה</h3>
@@ -106,6 +106,9 @@ export function ReviewCard({nav,np,markNav,nextUnpunct,resolveMark,ruleOff}){
               {nav.info&&nav.info.r&&!nav.info.auto&&nav.info.same>1&&<button className="btn btn-ghost btn-sm" style={{marginTop:4}} onClick={()=>ruleOff(nav.info.r)}>
                 "{nav.info.r.wrong}" תמיד תקין, לא לסמן יותר</button>}
             </div>}
+            {rulesAct&&<div className="row" style={{marginTop:8}}>
+              <button className="btn btn-ghost btn-sm" onClick={rulesAct.open} title="עובר על התמליל עם כל מה שהמערכת למדה עד היום, ומראה מה ישתנה לפני שמשנים">החלת הכללים של היום</button>
+              {rulesAct.canUndo&&<button className="btn btn-primary btn-sm" onClick={rulesAct.undo}>↶ ביטול החלת הכללים</button>}</div>}
           </div>
   );
 }
