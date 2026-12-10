@@ -19,7 +19,7 @@ export function handleTab(ctx,e,sel,r,p){
     {
       const body=textBefore(p,n,o).replace(/\u00a0/g,' ').trim();
       // "סעיף 1" ואז Tab: זה סעיף, לא דובר. מוסיפים נקודתיים, וממשיכים לכתוב את שם הסעיף (Enter הופך לכותרת)
-      if(/^(?:ו?[בל]?)(?:תת[\s-]*סעיף|סעיף|החלטה)(?:\s|$)/.test(body)&&!textAfter(p,n,o).trim()){
+      if(/^(?:ו?[בל]?)(?:תת[\s-]*סעיף|סעיף|החלט(?:ה|ות))(?:\s|$)/.test(body)&&!textAfter(p,n,o).trim()){
         lastTab.current=0;
         const tail=textBefore(p,n,o).replace(/\u00a0/g,' ');
         document.execCommand('insertText',false,/:\s*$/.test(tail)?'':(/\s$/.test(tail)?': ':': '));

@@ -198,3 +198,12 @@ test('sub-sections (תת סעיף)',async()=>{
   const out=tidyParas([{speaker:null,text:'סעיף 2: תקציב'},{speaker:'א',text:'שלום.'},{speaker:null,text:'תת סעיף: חינוך'},{speaker:null,text:'סעיף משנה: רווחה'},{speaker:null,text:'סעיף 2.7: ספורט'}]);
   assert.deepStrictEqual(out.filter(p=>p.h).map(p=>[p.h,p.text]),[[1,'2. תקציב'],[3,'2.1 חינוך'],[3,'2.2 רווחה'],[3,'2.7 ספורט']]);
 });
+
+test('decision line forms (החלטה מספר 5, החלטה סעיף מספר 1)',async()=>{
+  const {headingOf,headingAlone}=await import('../lib/doc.js');
+  for(const t of ['החלטה: אושר','החלטה מספר 5: אושר','החלטה סעיף מספר 1: אושר פה אחד','החלטה 5: אושר','החלטות: א','החלטה לסעיף 3.1: אושר',"החלטה מס' חמש: אושר"])
+    assert.deepStrictEqual(headingOf(t),{lvl:2,title:t},t);
+  assert.strictEqual(headingOf('החלטה שלי: לא'),null);
+  assert.deepStrictEqual(headingAlone('החלטה מספר 5:'),{lvl:2});
+  assert.deepStrictEqual(headingAlone('החלטה סעיף מספר 1:'),{lvl:2});
+});
