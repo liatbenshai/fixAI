@@ -148,3 +148,12 @@ for(const [inp,out] of [
 ["ח.פ חמש אחת שתיים","ח.פ 512"],
 ["היו שלוש ארבע חמש","היו שלוש ארבע חמש"],
 ])test('הקלדה: '+inp,()=>assert.strictEqual(typed(inp),out));
+
+import {subjectOf,speakerLabel} from '../lib/export.js';
+test('כותרת: סוף ההודעה / הסרטון / ההקלטה, ודובר/דוברת/דוברים',()=>{
+  assert.strictEqual(subjectOf('תמליל הודעת וואטסאפ'),'ההודעה');
+  assert.strictEqual(subjectOf('תמליל הודעה קולית'),'ההודעה');
+  assert.strictEqual(subjectOf('תמליל סרטון וידאו'),'הסרטון');
+  assert.strictEqual(subjectOf('תמליל הקלטת שיחה'),'ההקלטה');
+  assert.deepStrictEqual([speakerLabel(1,'f'),speakerLabel(1,''),speakerLabel(3,'')],['דוברת','דובר','דוברים']);
+});
