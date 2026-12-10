@@ -46,8 +46,9 @@ export function SpeakersCard({speakers,kind,setKind,counts,roster,canUndoSp,act}
                       {!counts[s.name]&&<option value="del">מחיקת הדובר</option>}
                     </select></td>
                 </tr>,
-                kind==='meeting'&&spOpen(s)&&<tr key={'f'+i} className="fullrow"><td/><td colSpan={2}>
-                  <input type="text" key={'full'+s.name+(s.full||'')} defaultValue={s.full||''} placeholder={'שם מלא ותפקיד, למשל עו"ד יוסי כהן, יו"ר'}
+                spOpen(s)&&<tr key={'f'+i} className="fullrow"><td/><td colSpan={2}>
+                  <input type="text" key={'full'+s.name+(s.full||'')} defaultValue={s.full||''} placeholder={kind==='meeting'?'שם מלא ותפקיד, למשל עו"ד יוסי כהן, יו"ר':'בראש התמליל (לא חובה), למשל אורית כהן'}
+                    title={kind==='meeting'?'':'כך יופיע הדובר בשורת "דוברים" בראש התמליל. בתוך התמליל השם לא משתנה'}
                     onBlur={e=>act.setFull(i,e.target.value)} onKeyDown={e=>{if(e.key==='Enter'){e.preventDefault();e.target.blur();}}}/></td></tr>]))}
             </tbody></table>
             {canUndoSp&&<div className="sp-undo"><button className="btn btn-primary btn-sm" onClick={act.undoSp}>↶ ביטול: {canUndoSp}</button></div>}

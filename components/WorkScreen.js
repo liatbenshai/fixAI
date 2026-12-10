@@ -592,6 +592,8 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
   // ישיבה: שם מלא ותפקיד לרשימת המשתתפים, ובתמליל הקיצור (עו"ד י. כהן)
   function setFull(i,v){
     v=v.trim();const s0=speakers[i];if((s0.full||'')===v)return;
+    // שיחה רגילה: השם ברשימת הדוברים בראש התמליל בלבד. בתמליל עצמו השם לא משתנה
+    if(kind!=='meeting'){setSpeakers(speakers.map((x,k)=>k===i?{...x,full:v||undefined}:x));dirty();return;}
     const short=shortOf(v);
     const clash=short&&speakers.some((x,k)=>k!==i&&x.name===short);
     const list=speakers.map((x,k)=>k===i?{...x,full:v,name:short&&!clash?short:x.name}:x);
