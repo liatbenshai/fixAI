@@ -24,6 +24,8 @@ import ApplyRules from './work/ApplyRules.js';
 import NameSpeaker from './work/NameSpeaker.js';
 import {planRules,applyPlan} from '../lib/applyRules.js';
 import {findIssues} from '../lib/precheck.js';
+import {loadDict,isWord} from '../lib/hebDict.js';
+import {checkSpelling} from '../lib/spell.js';
 import {onPedal,onPedalStatus,autoConnectPedal,connectPedal,DEFAULT_PLAYER} from '../lib/pedal.js';
 
 const MARK_SEL='mark.lrn-a,mark.lrn-f,mark.kw,mark.gen';
@@ -108,6 +110,14 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
     const loaded=cleanHtml(ed.current.innerHTML);
     getDraft(draftKey).then(d=>{if(d&&d.html&&d.html!==loaded)setDraft(d);else if(d)delDraft(draftKey);});
     recount();updateNav(-1);listMarks();restorePos();
+    // מילה עברית תקינה שסומנה כחשודה רק בגלל כלל כללי (בלי ההקשר שבו תיקנת אותה): הסימון יורד
+    loadDict().then(()=>{
+      if(!ed.current)return;
+      const bad=[...ed.current.querySelectorAll('mark.lrn-f')].filter(m=>!m.dataset.ctx&&!/\s/.test(m.textContent.trim())&&isWord(m.textContent)===true);
+      if(!bad.length)return;
+      bad.forEach(m=>m.replaceWith(document.createTextNode(m.textContent)));
+      ed.current.normalize();recount();listMarks();setTimeout(()=>flush(),0);
+    });
     autoConnectPedal();
     if(audioFile)loadFile(audioFile);
     else loadHandle(work.id).then(async h=>{
@@ -618,12 +628,30 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
   /* ---------- החלת הכללים של היום על התמליל ---------- */
   const [rulesPlan,setRulesPlan]=useState(null);
   const rulesUndo=useRef(null);const [canUndoRules,setCanUndoRules]=useState(false);
-  function openRules(){flush();setRulesPlan(planRules(ed.current,{rules,settings}));}
+  async function openRules(){flush();await loadDict();setRulesPlan(planRules(ed.current,{rules,settings,meeting:kind==='meeting'}));}
   function applyRules(ids){
     rulesUndo.current=ed.current.innerHTML;
     const n=applyPlan(rulesPlan,ids);
     setRulesPlan(null);setCanUndoRules(true);recount();dirty();
     setMsg(`הוחלו ${n} שינויים. הם מסומנים בתמליל, ואפשר לעבור עליהם ב"לבדיקה".`);
+  }
+  /* ---------- שגיאות כתיב ברורות (Claude) ---------- */
+  const [spellPlan,setSpellPlan]=useState(null);const [spellBusy,setSpellBusy]=useState('');
+  async function openSpell(){
+    flush();setSpellBusy('בודק...');
+    try{
+      const names=spRef.current.map(s=>s.full||s.name).filter(Boolean);
+      const ctx=[work.meta&&work.meta.ctx&&work.meta.ctx.type,work.meta&&work.meta.ctx&&work.meta.ctx.notes].filter(Boolean).join('. ');
+      const {plan}=await checkSpelling(ed.current,{ctx,names,onProgress:(a,b)=>setSpellBusy(`בודק ${a} מתוך ${b} פסקאות...`)});
+      setSpellPlan(plan);
+    }catch(e){setMsg('בדיקת הכתיב נכשלה: '+e.message);}
+    setSpellBusy('');
+  }
+  function applySpell(ids){
+    rulesUndo.current=ed.current.innerHTML;
+    const n=applyPlan(spellPlan,ids);
+    setSpellPlan(null);setCanUndoRules(true);recount();dirty();
+    setMsg(`תוקנו ${n} שגיאות כתיב. הן מסומנות בקו ירוק מנוקד, ואפשר לבטל הכול.`);
   }
   function undoRules(){
     if(rulesUndo.current==null)return;
@@ -911,7 +939,7 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
           <SpeakersCard speakers={speakers} kind={kind} setKind={setKind} counts={counts} roster={roster} canUndoSp={canUndoSp}
             act={{swapSpeaker,setCode,renameSpeaker,setGender,spAction,setFull,undoSp,checkGender,openSmart:()=>{flush();setSmartOpen(true);},clearSpChecks,askName,addSpeaker:askNew}}/>
           <TimeMarksCard tms={tms} goMark={goMark} delMark={delMark}/>
-          <ReviewCard nav={nav} np={np} markNav={markNav} nextUnpunct={nextUnpunct} resolveMark={resolveMark} ruleOff={ruleOff} rulesAct={{open:openRules,undo:undoRules,canUndo:canUndoRules}}/>
+          <ReviewCard nav={nav} np={np} markNav={markNav} nextUnpunct={nextUnpunct} resolveMark={resolveMark} ruleOff={ruleOff} rulesAct={{open:openRules,undo:undoRules,canUndo:canUndoRules,spell:openSpell,spellBusy}}/>
           <TagsCard allTags={allTags} blockCount={tags.block.length} tagClick={tagClick}/>
           {pre&&<PreCheckCard issues={pre.issues} fromExport={pre.fromExport} onJump={jumpIssue} onRecheck={()=>runPreCheck(pre.fromExport)}
             onExport={()=>{flush();setPre(null);goExport&&goExport();}} onClose={()=>setPre(null)}/>}
@@ -922,6 +950,7 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
         {acPop.el}
         {nameAsk&&<NameSpeaker cur={nameAsk.cur} add={nameAsk.add} speakers={speakers} roster={roster} onAll={nameAll} onThis={nameThis} onAdd={nameAdd} onClose={closeName}/>}
         {rulesPlan&&<ApplyRules plan={rulesPlan} onApply={applyRules} onClose={()=>setRulesPlan(null)}/>}
+        {spellPlan&&<ApplyRules plan={spellPlan} title="שגיאות כתיב ברורות (Claude)" onApply={applySpell} onClose={()=>setSpellPlan(null)}/>}
         {smartOpen&&<SmartRedo work={work} settings={settings} folder={folderOf(settings,work)} speakers={speakers} kind={kind}
           getLines={smartLines} onApply={applySmart} onSavePeople={saveSmartPeople} onClose={()=>setSmartOpen(false)}/>}
     </div>

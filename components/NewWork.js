@@ -2,6 +2,7 @@
 import {useEffect,useMemo,useState} from 'react';
 import {createWork} from '../lib/db.js';
 import {readTextFile} from '../lib/files.js';
+import {loadDict} from '../lib/hebDict.js';
 import {parseLines} from '../lib/engine.js';
 import {assignKnown} from '../lib/speakers.js';
 import {processRaw,fmtTime,dateFromName,isoToHeb,withCodes} from '../lib/doc.js';
@@ -151,7 +152,8 @@ export function NewWork({rules,settings,setSettings,folderId,onCreated,onCancel}
       // תפקיד במקום שם בתמליל (כמו בטכניון): "התובע", "השופט א'"
       const labelBy=useRole?Object.fromEntries(names.map(c=>[c.name.trim(),tnameOf(c,true,meeting)]).filter(([n,l])=>l&&l!==n)):{};
       const rowsT=rows.map(r=>labelBy[r.name]?{...r,name:labelBy[r.name]}:fullBy[r.name]?{...r,name:shortOf(fullBy[r.name])||r.name}:r);
-      const res=processRaw({raw,rows:rowsT,settings,rules,year});
+      await loadDict();   // מילון עברי: מילה תקינה לא תסומן כחשודה
+      const res=processRaw({raw,rows:rowsT,settings,rules,year,meeting});
       const fullByShort=Object.fromEntries(Object.values(fullBy).map(f=>[shortOf(f),f]));
       res.speakers=res.speakers.map(sp=>fullByShort[sp.name]?{...sp,full:fullByShort[sp.name]}:sp);
       const realBy=Object.fromEntries(names.filter(c=>labelBy[c.name.trim()]).map(c=>[labelBy[c.name.trim()],(c.full||'').trim()||c.name.trim()+', '+roleOfC(c)]));

@@ -207,3 +207,22 @@ test('decision line forms (החלטה מספר 5, החלטה סעיף מספר 1
   assert.deepStrictEqual(headingAlone('החלטה מספר 5:'),{lvl:2});
   assert.deepStrictEqual(headingAlone('החלטה סעיף מספר 1:'),{lvl:2});
 });
+
+test('meeting fillers, dictionary, learned flags (Dec 10)',async()=>{
+  const {dropFillers}=await import('../lib/engine.js');
+  assert.strictEqual(dropFillers('אני, אה, חושבת שזה טוב.'),'אני חושבת שזה טוב.');
+  assert.strictEqual(dropFillers('אה, כן, בסדר.'),'כן, בסדר.');
+  assert.strictEqual(dropFillers('אה אה אני מציע'),'אני מציע');
+  assert.strictEqual(dropFillers('אהבה זה אהה טוב'),'אהבה זה טוב');
+  assert.strictEqual(dropFillers('אה?'),'אה?');
+  const fs=await import('node:fs');const d=await import('../lib/hebDict.js');
+  d.setDict(fs.readFileSync(new URL('../public/he-words.txt',import.meta.url),'utf8'));
+  for(const w of ['כאן','נעשה','בעת','יושם','תוך','ובמועצת'])assert.strictEqual(d.isWord(w),true,w);
+  for(const w of ['מועץ','פרוטוקל','ראשהעיר'])assert.strictEqual(d.isWord(w),false,w);
+  const {makeLearnFn}=await import('../lib/learn.js');const {stripAll}=await import('../lib/engine.js');
+  const rules=[{id:'1',wrong:'כאן',right:'פה',fixed:1,kept:0},{id:'2',wrong:'מועץ',right:'מועצת',fixed:1,kept:0}];
+  const fn=makeLearnFn(rules,undefined,{isWord:d.isWord});
+  const out=fn('אמרו כאן חברי מועץ עיר',{auto:0,flag:0});
+  assert.ok(!/f1/.test(out),'valid word not flagged');
+  assert.strictEqual(stripAll(out),'אמרו כאן חברי מועצת עיר');
+});

@@ -142,6 +142,7 @@
   #editor p.now{background:#eefaf7;box-shadow:inset -3px 0 0 #4fe0c5}
   #editor mark{background:transparent;color:inherit;border-bottom:1px dotted #d9a25b;padding:0}
   #editor mark.lrn-a{background:transparent;color:inherit;border-bottom:2px solid #8fd3ae}
+  #editor mark.spf{background:transparent;color:inherit;border-bottom:2px dotted #4f9d6e}
   #editor mark.lrn-f{background:#f6f0fd;color:inherit;border-bottom:2px dotted #8a5cc4}
   #editor mark.kw{background:#fdf1ef;color:inherit;border-bottom:2px solid #d9776c}
   #editor mark.cur{outline:2px solid var(--primary);outline-offset:1px}
