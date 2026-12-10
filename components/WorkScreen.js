@@ -10,6 +10,7 @@ import {numStylesOf} from '../lib/numbers.js';
 import {putDraft,getDraft,delDraft} from '../lib/draft.js';
 import {useFindReplace} from './work/FindBar.js';
 import {useAcPopup} from './work/AcPopup.js';
+import {useTeachPopup} from './work/TeachPopup.js';
 import PlayerBar from './work/PlayerBar.js';
 import {SpeakersCard,TimeMarksCard,ReviewCard,TagsCard,FinishCard} from './work/SideCards.js';
 import {updateRule} from '../lib/db.js';
@@ -24,7 +25,7 @@ import ApplyRules from './work/ApplyRules.js';
 import NameSpeaker from './work/NameSpeaker.js';
 import {planRules,applyPlan} from '../lib/applyRules.js';
 import {findIssues} from '../lib/precheck.js';
-import {loadDict,isWord} from '../lib/hebDict.js';
+import {loadDict,isWord,addOkWords} from '../lib/hebDict.js';
 import {checkSpelling} from '../lib/spell.js';
 import {onPedal,onPedalStatus,autoConnectPedal,connectPedal,DEFAULT_PLAYER} from '../lib/pedal.js';
 
@@ -111,6 +112,7 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
     getDraft(draftKey).then(d=>{if(d&&d.html&&d.html!==loaded)setDraft(d);else if(d)delDraft(draftKey);});
     recount();updateNav(-1);listMarks();restorePos();
     // מילה עברית תקינה שסומנה כחשודה רק בגלל כלל כללי (בלי ההקשר שבו תיקנת אותה): הסימון יורד
+    addOkWords(settings.okWords);
     loadDict().then(()=>{
       if(!ed.current)return;
       const bad=[...ed.current.querySelectorAll('mark.lrn-f')].filter(m=>!m.dataset.ctx&&!/\s/.test(m.textContent.trim())&&isWord(m.textContent)===true);
@@ -371,6 +373,7 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
     }else if(/^(Arrow(Up|Down)|Page(Up|Down))$/.test(e.key))snapNav();
     // Ctrl+4 (או F8): הוספת ערך להחלפה האוטומטית מהמילה שלפני הסמן
     if(e.key==='F8'||(e.ctrlKey&&!e.altKey&&!e.shiftKey&&e.code==='Digit4')){e.preventDefault();acPop.start();return;}
+    if(e.ctrlKey&&!e.altKey&&!e.shiftKey&&e.code==='Digit5'){e.preventDefault();teach.start();return;}
     // Alt+1..9: תגית לפי המספר שלה ברשימה
     if(e.altKey&&!e.ctrlKey&&/^Digit[1-9]$/.test(e.code)){const t=allTags[+e.code.slice(5)-1];if(t){e.preventDefault();insertTag(t,tags.block.includes(t));recount();dirty();}return;}
     const tr=typingOf(settings);
@@ -528,6 +531,9 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
   /* ---------- חיפוש והחלפה (Ctrl+H): components/work/FindBar.js ---------- */
   const find=useFindReplace({ed,dirty,recount});
   const acPop=useAcPopup({ed,ac,setMsg});
+  // ללמד את המערכת (Ctrl+5): "צריך להיות..." או "המילה תקינה"
+  const teach=useTeachPopup({ed,rules,settings,setSettings,refreshRules,setMsg,dirty:()=>dirty(),recount:()=>recount(),
+    onUndoPoint:()=>{rulesUndo.current=ed.current.innerHTML;setCanUndoRules(true);}});
 
   /* ---------- דוברים ---------- */
   // שינוי שמות בכל הפסקאות לפי מיפוי {שם ישן: שם חדש}, עם הצבע של הדובר החדש
@@ -642,7 +648,8 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
     try{
       const names=spRef.current.map(s=>s.full||s.name).filter(Boolean);
       const ctx=[work.meta&&work.meta.ctx&&work.meta.ctx.type,work.meta&&work.meta.ctx&&work.meta.ctx.notes].filter(Boolean).join('. ');
-      const {plan}=await checkSpelling(ed.current,{ctx,names,onProgress:(a,b)=>setSpellBusy(`בודק ${a} מתוך ${b} פסקאות...`)});
+      const taught=rules.filter(r=>r.right&&r.mode!=='off'&&(r.source==='manual'||r.mode==='always'||(r.fixed||0)>=2)).sort((a,b)=>(b.source==='manual')-(a.source==='manual')||(b.fixed||0)-(a.fixed||0)).slice(0,120).map(r=>r.wrong+' -> '+r.right);
+      const {plan}=await checkSpelling(ed.current,{ctx,names,ok:settings.okWords||[],taught,onProgress:(a,b)=>setSpellBusy(`בודק ${a} מתוך ${b} פסקאות...`)});
       setSpellPlan(plan);
     }catch(e){setMsg('בדיקת הכתיב נכשלה: '+e.message);}
     setSpellBusy('');
@@ -939,7 +946,7 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
           <SpeakersCard speakers={speakers} kind={kind} setKind={setKind} counts={counts} roster={roster} canUndoSp={canUndoSp}
             act={{swapSpeaker,setCode,renameSpeaker,setGender,spAction,setFull,undoSp,checkGender,openSmart:()=>{flush();setSmartOpen(true);},clearSpChecks,askName,addSpeaker:askNew}}/>
           <TimeMarksCard tms={tms} goMark={goMark} delMark={delMark}/>
-          <ReviewCard nav={nav} np={np} markNav={markNav} nextUnpunct={nextUnpunct} resolveMark={resolveMark} ruleOff={ruleOff} rulesAct={{open:openRules,undo:undoRules,canUndo:canUndoRules,spell:openSpell,spellBusy}}/>
+          <ReviewCard nav={nav} np={np} markNav={markNav} nextUnpunct={nextUnpunct} resolveMark={resolveMark} ruleOff={ruleOff} rulesAct={{open:openRules,undo:undoRules,canUndo:canUndoRules,spell:openSpell,spellBusy,teach:teach.start}}/>
           <TagsCard allTags={allTags} blockCount={tags.block.length} tagClick={tagClick}/>
           {pre&&<PreCheckCard issues={pre.issues} fromExport={pre.fromExport} onJump={jumpIssue} onRecheck={()=>runPreCheck(pre.fromExport)}
             onExport={()=>{flush();setPre(null);goExport&&goExport();}} onClose={()=>setPre(null)}/>}
@@ -947,7 +954,7 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
             onFinish={()=>finish(false)} onReview={()=>{flush();goReview();}}/>
         </aside>
       </div>
-        {acPop.el}
+        {acPop.el}{teach.el}
         {nameAsk&&<NameSpeaker cur={nameAsk.cur} add={nameAsk.add} speakers={speakers} roster={roster} onAll={nameAll} onThis={nameThis} onAdd={nameAdd} onClose={closeName}/>}
         {rulesPlan&&<ApplyRules plan={rulesPlan} onApply={applyRules} onClose={()=>setRulesPlan(null)}/>}
         {spellPlan&&<ApplyRules plan={spellPlan} title="שגיאות כתיב ברורות (Claude)" onApply={applySpell} onClose={()=>setSpellPlan(null)}/>}

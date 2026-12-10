@@ -2,7 +2,7 @@
 import {useState,useRef,useEffect} from 'react';
 import {runPipeline,analyzeSpeakers,parseLines,escHtml,DEFAULT_PARAMS,isForeignGlitch} from '../lib/engine.js';
 import {makeLearnFn,learnFromPair,contentOfLines,confidence,ctxLabel} from '../lib/learn.js';
-import {isWord,loadDict} from '../lib/hebDict.js';
+import {isWord,isOk,loadDict} from '../lib/hebDict.js';
 import {saveLearning,saveJob} from '../lib/db.js';
 import {buildDocx} from '../lib/docx.js';
 import {buildDocxFromTemplate} from '../lib/template.js';
@@ -133,7 +133,7 @@ export default function FixTab({rules,settings,setSettings,refreshRules,work=nul
     const res=runPipeline(raw2,{
       opts,params:settings.params,year:meta.fYear,kwText:settings.kw,speakerMap,genderMap,
       alwaysRules:rules.filter(r=>r.source==='manual'&&r.mode!=='off').map(r=>({find:r.wrong,replace:r.right,word:r.word})),
-      learnFn:on('optLearn')?makeLearnFn(learned,th,{isWord}):null
+      learnFn:on('optLearn')?makeLearnFn(learned,th,{isWord,isOk}):null
     });
     run.current={baselineContent:contentOfLines(res.baseline),rulesById:new Map(rules.map(r=>[r.id,r])),learnedFrom:null};
     setReport(res.report);setForeign(res.foreign);setMsg('');
