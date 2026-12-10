@@ -3,7 +3,7 @@ import {useEffect,useMemo,useState} from 'react';
 import {readParas,learnEdits,fmtTime} from '../lib/doc.js';
 import {listTemplates,addTemplate,renameTemplate,replaceTemplateFile,deleteTemplate,readDocxFile,MISSING,templateIdFor,templateB64} from '../lib/templates.js';
 import {PLACEHOLDERS} from '../lib/template.js';
-import {exportWord} from '../lib/export.js';
+import {exportWord,DEFAULT_TITLE,TITLE_PRESETS,speakerLabel} from '../lib/export.js';
 import {forgetFields,varsFor} from '../lib/fields.js';
 import {fullNamesFor} from '../lib/names.js';
 import {orderOf,folderOf,baseName,rememberLists} from '../lib/folders.js';
@@ -37,7 +37,8 @@ function ExportWorkCard({work,settings,setSettings,rules,refreshRules,onSaveWork
   // הפסקאות של התמליל, מתוך מה שנשמר במסך העבודה
   const paras=useMemo(()=>{const d=document.createElement('div');d.innerHTML=work.html||'';return readParas(d);},[work.html]);
   const info={fName:(m0.fNameEdited&&m0.fName)||baseName(m0.audioName)||m0.fName||work.name,fLen:m0.fLen||(m0.duration?fmtTime(m0.duration,true):''),fDate:m0.fDate||'',
-    order:orderOf(settings,work,m0.fOrder||''),workName:work.name,vars:varsFor(settings,work),fullNames:fullNamesFor(settings,work,speakers)};
+    order:orderOf(settings,work,m0.fOrder||''),workName:work.name,vars:varsFor(settings,work),fullNames:fullNamesFor(settings,work,speakers),
+    docTitle:m0.docTitle||(wFolder&&wFolder.docTitle)||'',genders:Object.fromEntries(speakers.map(s=>[s.name,s.gender||'']))};
   function chooseTpl(v){setTplOwn(v);onSaveWork({meta:{...m0,template:v||undefined}}).catch(()=>{});}
   async function doExport(){
     if(busy)return;setBusy(true);setMsg('');
@@ -58,6 +59,9 @@ function ExportWorkCard({work,settings,setSettings,rules,refreshRules,onSaveWork
     setBusy(false);
   }
   const issues=useMemo(()=>findIssues(paras.map(p=>({body:p.text,spName:p.speaker||'',cls:p.tag?'tagline':p.h?'h'+p.h:''}))),[paras]);
+  const spNames=[...new Set(paras.filter(p=>p.speaker).map(p=>p.speaker))];
+  const spCount=spNames.length,spGender=spCount===1?(info.genders[spNames[0]]||''):'';
+  const spLine=speakerLabel(spCount,spGender);
   const words=paras.reduce((n,p)=>n+(p.text.trim()?p.text.trim().split(/\s+/).length:0),0);
   return (
     <div className="card">
@@ -67,6 +71,12 @@ function ExportWorkCard({work,settings,setSettings,rules,refreshRules,onSaveWork
       <select className="search" style={{width:'100%',minWidth:0}} value={tplOwn} onChange={e=>chooseTpl(e.target.value)}>
         <option value="">{'דף: '+((tpls.find(t=>t.id===tplInherited)||{}).name||(!tplInherited||tplInherited==='plain'?'עיצוב פשוט':'ברירת המחדל'))}</option>
         {tpls.map(t=><option key={t.id} value={t.id}>{t.name}</option>)}<option value="plain">עיצוב פשוט, בלי דף</option></select>
+      <label className="lbl">כותרת המסמך</label>
+      <input className="search" style={{width:'100%',minWidth:0}} list="doc-titles" key={work.id+'|'+(m0.docTitle||'')} defaultValue={info.docTitle||DEFAULT_TITLE}
+        onBlur={e=>{const v=e.target.value.trim();const nv=v===DEFAULT_TITLE?'':v;if(nv!==(m0.docTitle||''))onSaveWork({meta:{...(work.meta||{}),docTitle:nv||undefined}}).catch(()=>{});}}
+        onKeyDown={e=>{if(e.key==='Enter')e.target.blur();}}/>
+      <datalist id="doc-titles">{TITLE_PRESETS.map(t=><option key={t} value={t}/>)}</datalist>
+      <p className="tip" style={{marginTop:2}}>אפשר לבחור מהרשימה או לכתוב כותרת אחרת. שורת הדוברים תהיה "{spLine}:"{spCount===1&&!spGender?' (כדי שיהיה "דוברת", מסמנים נקבה בלוח הדוברים במסך העבודה)':''}.</p>
       <div className="exinfo">
         <div><span>שם הקובץ</span><b>{info.fName||'—'}</b></div>
         <div><span>אורך</span><b>{info.fLen||'—'}</b></div>
