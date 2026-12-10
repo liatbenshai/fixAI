@@ -12,6 +12,7 @@ import {canPick,pickAudio,audioDuration,saveHandle,mb} from '../lib/audio.js';
 import {parseFull,shortOf} from '../lib/names.js';
 import {ROLE_SUGGEST,genderOfRole,ordWord} from '../lib/speakerHints.js';
 import {ConvContext,RecorderSheetInput,SmartPanel} from './SpeakerExtras.js';
+import {tnameOf,roleOfC} from './work/SmartRedo.js';
 
 /* ---------- עבודה חדשה: קליטה ועיבוד ראשוני ---------- */
 // בישיבה: "מר ירון סלמן- חבר מועצה" -> {name:'ירון סלמן', full:'מר ירון סלמן, חבר מועצה', gender:'m'}
@@ -95,6 +96,7 @@ export function NewWork({rules,settings,setSettings,folderId,onCreated,onCancel}
   const setC=(i,patch)=>setClient(cs=>cs.map((c,j)=>j===i?{...c,...patch}:c));
   // ישיבה: שם מלא ותפקיד לכל משתתף. השם לזיהוי נגזר ממנו, והמין מהתואר (מר, גב')
   const meeting=!!(fo&&fo.kind==='meeting');
+  const useRole=!!(fo&&fo.roleLabels);
   const setFullC=(i,v)=>setClient(cs=>cs.map((c,j)=>{
     if(j!==i)return c;const p=personOf(v);
     const auto=!c.name.trim()||c.autoName;
@@ -123,6 +125,7 @@ export function NewWork({rules,settings,setSettings,folderId,onCreated,onCancel}
   // תמלול מההתחלה: בלי פלט של תוכנה, רק הקלטה. נפתח מסך עבודה עם פסקה ריקה, והדוברים מהשלב השני מוכנים עם קודים
   async function goScratch(year){
     const speakers=withCodes(names.map(c=>{
+      if(useRole&&tnameOf(c,true,meeting)!==c.name.trim())return {name:tnameOf(c,true,meeting),gender:c.gender||'',full:(c.full||'').trim()||c.name.trim()+', '+roleOfC(c)};
       const full=meeting&&(c.full||'').trim()?c.full.trim():'';
       return {name:full?(shortOf(full)||c.name.trim()):c.name.trim(),gender:c.gender||'',...(full?{full}:{})};
     }));
@@ -145,10 +148,14 @@ export function NewWork({rules,settings,setSettings,folderId,onCreated,onCancel}
       if(scratch){await goScratch(year);setBusy(false);return;}
       // ישיבה: בתמליל השם המקוצר (עו"ד י. כהן), וברשימת המשתתפים השם המלא
       const fullBy=Object.fromEntries(names.filter(c=>meeting&&(c.full||'').trim()).map(c=>[c.name.trim(),c.full.trim()]));
-      const rowsT=rows.map(r=>fullBy[r.name]?{...r,name:shortOf(fullBy[r.name])||r.name}:r);
+      // תפקיד במקום שם בתמליל (כמו בטכניון): "התובע", "השופט א'"
+      const labelBy=useRole?Object.fromEntries(names.map(c=>[c.name.trim(),tnameOf(c,true,meeting)]).filter(([n,l])=>l&&l!==n)):{};
+      const rowsT=rows.map(r=>labelBy[r.name]?{...r,name:labelBy[r.name]}:fullBy[r.name]?{...r,name:shortOf(fullBy[r.name])||r.name}:r);
       const res=processRaw({raw,rows:rowsT,settings,rules,year});
       const fullByShort=Object.fromEntries(Object.values(fullBy).map(f=>[shortOf(f),f]));
       res.speakers=res.speakers.map(sp=>fullByShort[sp.name]?{...sp,full:fullByShort[sp.name]}:sp);
+      const realBy=Object.fromEntries(names.filter(c=>labelBy[c.name.trim()]).map(c=>[labelBy[c.name.trim()],(c.full||'').trim()||c.name.trim()+', '+roleOfC(c)]));
+      res.speakers=res.speakers.map(sp=>realBy[sp.name]?{...sp,full:realBy[sp.name]}:sp);
       const meta={recDate,fDate:isoToHeb(recDate),fYear:year,fOrder:fo?'':order.trim(),folder:folder||undefined,
         fName:audio?baseName(audio.file.name):'',
         fLen:audio&&audio.duration?fmtTime(audio.duration,true):'',
@@ -179,6 +186,7 @@ export function NewWork({rules,settings,setSettings,folderId,onCreated,onCancel}
         <div className="card">
           <h2><span className="step">2</span> הדוברים, כפי שקיבלת מהלקוח</h2>
           <p className="hint">כשהמערכת יודעת את השמות, היא רק צריכה לשייך: לפי הצגה עצמית, פנייה בשם, תואר ולשון זכר או נקבה. גם התפקיד או הקשר (היו"ר, השופט, אבא, הבת) וסדר הדיבור (מי מדבר ראשון) עוזרים. כדאי למלא לפני העיבוד. אפשר גם להשאיר ריק.</p>
+          {useRole&&<p className="hint" style={{marginTop:0}}>בתיקייה הזו מופיע בתמליל התפקיד ולא השם (התובע, ב"כ התובע, השופט א'). אם לא כותבים אחרת, נלקח התפקיד.</p>}
           {meeting&&<p className="hint" style={{marginTop:0}}>ישיבה: כותבים שם מלא ותפקיד (מר ירון סלמן, חבר מועצה). בתמליל יופיע "מר י. סלמן", וברשימת הנוכחים השם המלא. נשמר בתיקייה לישיבה הבאה.</p>}
           {client.map((c,i)=>(
             <div key={i} className="row" style={{marginTop:6}}>
@@ -189,6 +197,8 @@ export function NewWork({rules,settings,setSettings,folderId,onCreated,onCancel}
                 onKeyDown={e=>{if(e.key==='Enter'){e.preventDefault();setClient(cs=>[...cs,{name:'',gender:''}]);}}}/>
               {!meeting&&<input type="text" className="search" list="roleSuggest" style={{flex:1,minWidth:120}} placeholder="תפקיד או קשר, למשל אבא" value={c.role||''}
                 onChange={e=>{const v=e.target.value;const g=genderOfRole(v);setC(i,{role:v,...(g&&!c.gender?{gender:g}:{})});}}/>}
+              {useRole&&<input type="text" className="search" style={{flex:1,minWidth:110}} placeholder={'בתמליל: '+(roleOfC(c)||'למשל השופט א\'')} value={c.label||''}
+                title="איך הדובר יופיע לאורך התמליל" onChange={e=>setC(i,{label:e.target.value})}/>}
               <select value={c.order||''} onChange={e=>setC(i,{order:e.target.value})} className="search" style={{minWidth:92}} title="מי מדבר ראשון בהקלטה, מי שני...">
                 <option value="">סדר</option>{client.map((x,k)=><option key={k} value={k+1}>{ordWord(k+1,c.gender)}</option>)}</select>
               <select value={c.gender} onChange={e=>setC(i,{gender:e.target.value})} className="search" style={{minWidth:90}}>
@@ -282,7 +292,8 @@ export function FolderForm({init,onSave,onCancel,settings}){
   const fields=useTemplateFields(settings,tpl||settings.defaultTemplate||null);
   const [kind,setKind]=useState(init&&init.kind||'');
   const [due,setDue]=useState(init&&init.due||'');
-  const save=()=>onSave({name:name.trim(),order:order.trim(),template:tpl||undefined,vars,kind:kind||undefined,due:due||undefined});
+  const [roleLabels,setRoleLabels]=useState(!!(init&&init.roleLabels));
+  const save=()=>onSave({name:name.trim(),order:order.trim(),template:tpl||undefined,vars,kind:kind||undefined,due:due||undefined,roleLabels:roleLabels||undefined});
   return (
     <div className="row folder-form">
       <input className="search" style={{flex:2,minWidth:160}} placeholder="שם התיקייה, למשל שם הלקוח" value={name} autoFocus onChange={e=>setName(e.target.value)}/>
@@ -292,6 +303,7 @@ export function FolderForm({init,onSave,onCancel,settings}){
         <option value="">דף ייצוא: ברירת המחדל</option>{tpls.map(t=><option key={t.id} value={t.id}>{t.name}</option>)}</select>}
       <select className="search" style={{minWidth:120}} value={kind} onChange={e=>setKind(e.target.value)} title="סוג התמלול לעבודות בתיקייה">
         <option value="">שיחה רגילה</option><option value="meeting">ישיבות</option></select>
+      <label className="due-in" title="בתמליל יופיע התפקיד (התובע, השופט א') ולא השם"><input type="checkbox" checked={roleLabels} onChange={e=>setRoleLabels(e.target.checked)}/> תפקיד במקום שם</label>
       <label className="due-in" title="תאריך יעד למסירה (לא חובה)">יעד <input type="date" value={due} onChange={e=>setDue(e.target.value)}/></label>
       <button className="btn btn-primary btn-sm" disabled={!name.trim()} onClick={save}>שמירה</button>
       <button className="btn btn-ghost btn-sm" onClick={onCancel}>ביטול</button>

@@ -19,6 +19,7 @@ import {folderOf} from '../lib/folders.js';
 import {renumber,cleanHtml,paraOf,spOf,textBefore,textAfter,bodyText,tidyLead,caretToStart,tidyInner,caretOffsetIn,caretAtOffset,setSpeakerOn} from './work/dom.js';
 import {handleTab,handleEnter,handleBackspace} from './work/editorKeys.js';
 import PreCheckCard from './work/PreCheck.js';
+import SmartRedo from './work/SmartRedo.js';
 import {findIssues} from '../lib/precheck.js';
 import {onPedal,onPedalStatus,autoConnectPedal,connectPedal,DEFAULT_PLAYER} from '../lib/pedal.js';
 
@@ -608,6 +609,39 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
     spRef.current=next;setSpeakers(next);dirty();
   // eslint-disable-next-line
   },[settings.folders,work.meta&&work.meta.client,work.meta&&work.meta.vars,kind]);
+  /* ---------- זיהוי דוברים מחדש (Claude) ---------- */
+  const [smartOpen,setSmartOpen]=useState(false);
+  const spParas=()=>[...ed.current.querySelectorAll('p')].filter(p=>spOf(p));
+  const smartLines=()=>spParas().map(p=>({speaker:spOf(p).textContent.replace(/:\s*$/,''),content:bodyText(p).trim(),t:p.dataset.t!=null&&p.dataset.t!==''?+p.dataset.t:null}));
+  function applySmart(assign,people){
+    snapSp('זיהוי דוברים חכם');
+    const ps=spParas();
+    const list=spRef.current.map(x=>({...x}));const used=new Set(list.map(x=>x.code));
+    const spFor=pp=>{
+      let o=list.find(x=>x.name===pp.tname);
+      if(!o){o={name:pp.tname,gender:pp.gender||'',...(pp.fullText?{full:pp.fullText}:{}),color:colorOf(list.length)};o.code=codeFor(o,used);used.add(o.code);list.push(o);}
+      else if(!o.gender&&pp.gender)o.gender=pp.gender;
+      return o;
+    };
+    let n=0,chk=0;
+    assign.forEach((a,k)=>{
+      const p=ps[k];if(!p)return;
+      p.removeAttribute('data-spchk');p.removeAttribute('title');
+      if(a.p>=0){const o=spFor(people[a.p]);if(o.name!==a.from)n++;setSpeakerOn(p,o);}
+      if((a.p>=0&&!a.sure)||a.mixed){p.dataset.spchk=((a.mixed?'נראה שמדברים כאן שניים. ':'')+(a.why||'לא בטוח')).trim();p.title='לבדיקה: '+p.dataset.spchk;chk++;}
+    });
+    // דוברים כלליים מהתוכנה (Speaker 1) שכבר לא נשארה להם אף פסקה יוצאים מהרשימה
+    const inUse=new Set(ps.map(p=>spOf(p)&&spOf(p).textContent.replace(/:\s*$/,'')));
+    const keep=list.filter(x=>inUse.has(x.name)||!/^(?:speaker|דובר|דוברת)\s*\d*$/i.test(x.name));
+    spRef.current=keep;setSpeakers(keep);recount();dirty();
+    setMsg(`זיהוי הדוברים הוחל: ${n} פסקאות קיבלו דובר אחר${chk?`, ${chk} מסומנות בפס צהוב לבדיקה`:''}. אפשר לבטל בכרטיס הדוברים.`);
+  }
+  function clearSpChecks(){ed.current.querySelectorAll('p[data-spchk]').forEach(p=>{p.removeAttribute('data-spchk');p.removeAttribute('title');});dirty();}
+  function saveSmartPeople(named,ctx,useRole){
+    onSave({meta:{...(work.meta||{}),client:named,ctx:ctx.type||ctx.notes?ctx:undefined}}).catch(()=>{});
+    const f=folderOf(settings,work);
+    if(f&&setSettings)setSettings({folders:(settings.folders||[]).map(x=>x.id===f.id?{...x,roleLabels:useRole||undefined,...(ctx.type?{ctxType:ctx.type}:{})}:x)});
+  }
   function setKind(v){onSave({meta:{...(work.meta||{}),kind:v}}).catch(()=>{});}
   // בדיקת זכר/נקבה: מסמנת בתמליל "אני יודע" אצל דוברת וכו'. names: רק הדוברים האלה (ברירת מחדל: כולם)
   function checkGender(list,names,quiet){
@@ -814,7 +848,7 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
 
         <aside className="ws-side">
           <SpeakersCard speakers={speakers} kind={kind} setKind={setKind} counts={counts} roster={roster} canUndoSp={canUndoSp}
-            act={{swapSpeaker,setCode,renameSpeaker,setGender,spAction,setFull,undoSp,addSpeaker,checkGender}}/>
+            act={{swapSpeaker,setCode,renameSpeaker,setGender,spAction,setFull,undoSp,addSpeaker,checkGender,openSmart:()=>{flush();setSmartOpen(true);},clearSpChecks}}/>
           <TimeMarksCard tms={tms} goMark={goMark} delMark={delMark}/>
           <ReviewCard nav={nav} np={np} markNav={markNav} nextUnpunct={nextUnpunct} resolveMark={resolveMark} ruleOff={ruleOff}/>
           <TagsCard allTags={allTags} blockCount={tags.block.length} tagClick={tagClick}/>
@@ -825,6 +859,8 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
         </aside>
       </div>
         {acPop.el}
+        {smartOpen&&<SmartRedo work={work} settings={settings} folder={folderOf(settings,work)} speakers={speakers} kind={kind}
+          getLines={smartLines} onApply={applySmart} onSavePeople={saveSmartPeople} onClose={()=>setSmartOpen(false)}/>}
     </div>
   );
 }

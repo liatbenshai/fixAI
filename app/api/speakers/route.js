@@ -40,7 +40,7 @@ Return one item for every paragraph number you are asked about. Use p=-1 only if
 const err=(msg,status=400)=>Response.json({error:msg},{status});
 
 function peopleText(people){
-  return people.map((p,i)=>`${i}. ${p.name}${p.full&&p.full!==p.name?' ('+p.full+')':''}${p.role?' - '+p.role:''}${p.gender==='f'?' [אישה]':p.gender==='m'?' [גבר]':''}${p.order?' [מדבר/ת '+p.order+' בסדר]':''}${p.addr?' [פונים אליו/ה: '+p.addr+']':''}`).join('\n');
+  return people.map((p,i)=>`${i}. ${p.name}${p.full&&p.full!==p.name?' ('+p.full+')':''}${p.role?' - '+p.role:''}${p.gender==='f'?' [אישה]':p.gender==='m'?' [גבר]':''}${p.order?' [מדבר/ת '+p.order+' בסדר]':''}${p.addr?' [פונים אליו/ה: '+p.addr+']':''}${p.label&&p.label!==p.name?' [בתמליל: '+p.label+']':''}`).join('\n');
 }
 
 export async function POST(req){
@@ -82,6 +82,7 @@ words: the first words as written. start: the recording start time if it is writ
   }catch(e){
     if(e instanceof Anthropic.AuthenticationError)return err('המפתח של Claude לא תקין. כדאי לבדוק אותו ב-Vercel.',502);
     if(e instanceof Anthropic.RateLimitError)return err('Claude עמוס כרגע. כדאי לנסות שוב בעוד דקה.',503);
+    if(e instanceof Anthropic.APIConnectionError)return err('אין חיבור ל-Claude כרגע. כדאי לנסות שוב בעוד רגע.',503);
     if(e instanceof Anthropic.APIError)return err('שגיאה מ-Claude ('+e.status+'): '+e.message,502);
     return err('שגיאה: '+e.message,500);
   }
