@@ -49,6 +49,7 @@ function ExportWorkCard({work,settings,setSettings,rules,refreshRules,onSaveWork
       try{
         const res=await learnEdits({rules,settings,baseline:work.baseline,learnedFrom:work.learned_from,paras,name:work.name,raw:work.raw});
         if(res.numStyles)setSettings(res.numStyles.patch);
+        if(res.settingsPatch)setSettings(res.settingsPatch);
         if(!res.none){
           await onSaveWork({learned_from:res.learnedFrom,meta:{...m0,lastLearn:{at:new Date().toISOString(),msg:res.msg,items:(res.items||[]).slice(0,60)}}});
           await refreshRules();out+=' '+res.msg;setLearned(res.items||[]);

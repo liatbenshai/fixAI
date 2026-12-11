@@ -112,6 +112,7 @@ export function ReviewCard({nav,np,markNav,nextUnpunct,resolveMark,ruleOff,rules
             {rulesAct&&<div className="row" style={{marginTop:8}}>
               <button className="btn btn-ghost btn-sm" onClick={rulesAct.open} title="עובר על התמליל עם כל מה שהמערכת למדה עד היום, ומראה מה ישתנה לפני שמשנים">החלת הכללים של היום</button>
               {rulesAct.teach&&<button className="btn btn-ghost btn-sm" onMouseDown={e=>e.preventDefault()} onClick={rulesAct.teach} title="מסמנים מילה בתמליל ולוחצים כאן (או Ctrl+5): מה היא צריכה להיות, או שהיא תקינה">ללמד מילה (Ctrl+5)</button>}
+              {rulesAct.punct&&<button className="btn btn-ghost btn-sm" onClick={rulesAct.punct} title="הצעות לפסיקים ונקודות לפי מה שתיקנת בעבודות קודמות. שום דבר לא משתנה לפני שמאשרים">הצעות פיסוק</button>}
               {rulesAct.spell&&<button className="btn btn-ghost btn-sm" disabled={!!rulesAct.spellBusy} onClick={rulesAct.spell} title="Claude עובר על התמליל ומציע תיקון לשגיאות כתיב ברורות בלבד (מועץ עיר ← מועצת עיר). שום דבר לא משתנה לפני שמאשרים">{rulesAct.spellBusy||'שגיאות כתיב (Claude)'}</button>}
               {rulesAct.canUndo&&<button className="btn btn-primary btn-sm" onClick={rulesAct.undo}>↶ ביטול</button>}</div>}
           </div>

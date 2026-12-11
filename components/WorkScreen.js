@@ -28,6 +28,7 @@ import {findIssues} from '../lib/precheck.js';
 import {loadDict,isWord,addOkWords} from '../lib/hebDict.js';
 import {ctxExample} from '../lib/learn.js';
 import {checkSpelling} from '../lib/spell.js';
+import {planPunct} from '../lib/punct.js';
 import {onPedal,onPedalStatus,autoConnectPedal,connectPedal,DEFAULT_PLAYER} from '../lib/pedal.js';
 
 const MARK_SEL='mark.lrn-a,mark.lrn-f,mark.kw,mark.gen';
@@ -662,6 +663,15 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
     }catch(e){setMsg('בדיקת הכתיב נכשלה: '+e.message);}
     setSpellBusy('');
   }
+  /* ---------- הצעות פיסוק (ממה שנלמד מהתיקונים) ---------- */
+  const [punctPlan,setPunctPlan]=useState(null);
+  function openPunct(){flush();setPunctPlan(planPunct(ed.current,settings.punct&&settings.punct.stats));}
+  function applyPunct(ids){
+    rulesUndo.current=ed.current.innerHTML;
+    const n=applyPlan(punctPlan,ids);
+    setPunctPlan(null);setCanUndoRules(true);recount();dirty();
+    setMsg(`הוחלו ${n} הצעות פיסוק. הן מסומנות בקו ירוק מנוקד, ואפשר לבטל הכול.`);
+  }
   function applySpell(ids){
     rulesUndo.current=ed.current.innerHTML;
     const n=applyPlan(spellPlan,ids);
@@ -905,6 +915,7 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
         paras:readParas(ed.current),name:work.name,raw:work.raw});
       clearTimeout(saveT.current);saveT.current=null;
       if(res.numStyles)setSettings(res.numStyles.patch);
+      if(res.settingsPatch)setSettings(res.settingsPatch);
       const prev=(workR.current.meta||{}).lastLearn;
       const lastLearn=res.none&&prev?{...prev,msg:res.msg}:{at:new Date().toISOString(),msg:res.msg,items:(res.items||[]).slice(0,60)};
       await onSave({html:cleanHtml(ed.current.innerHTML),speakers,learned_from:res.learnedFrom,meta:{...(workR.current.meta||{}),lastLearn,...(fromExport?{}:{doneAt:new Date().toISOString()})},...(fromExport?{}:{status:'done'})});
@@ -954,7 +965,7 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
           <SpeakersCard speakers={speakers} kind={kind} setKind={setKind} counts={counts} roster={roster} canUndoSp={canUndoSp}
             act={{swapSpeaker,setCode,renameSpeaker,setGender,spAction,setFull,undoSp,checkGender,openSmart:()=>{flush();setSmartOpen(true);},clearSpChecks,askName,addSpeaker:askNew}}/>
           <TimeMarksCard tms={tms} goMark={goMark} delMark={delMark}/>
-          <ReviewCard nav={nav} np={np} markNav={markNav} nextUnpunct={nextUnpunct} resolveMark={resolveMark} ruleOff={ruleOff} rulesAct={{open:openRules,undo:undoRules,canUndo:canUndoRules,spell:openSpell,spellBusy,teach:teach.start}}/>
+          <ReviewCard nav={nav} np={np} markNav={markNav} nextUnpunct={nextUnpunct} resolveMark={resolveMark} ruleOff={ruleOff} rulesAct={{open:openRules,undo:undoRules,canUndo:canUndoRules,spell:openSpell,spellBusy,teach:teach.start,punct:openPunct}}/>
           <TagsCard allTags={allTags} blockCount={tags.block.length} tagClick={tagClick}/>
           {pre&&<PreCheckCard issues={pre.issues} fromExport={pre.fromExport} onJump={jumpIssue} onRecheck={()=>runPreCheck(pre.fromExport)}
             onExport={()=>{flush();setPre(null);goExport&&goExport();}} onClose={()=>setPre(null)}/>}
@@ -965,6 +976,7 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
         {acPop.el}{teach.el}
         {nameAsk&&<NameSpeaker cur={nameAsk.cur} add={nameAsk.add} speakers={speakers} roster={roster} onAll={nameAll} onThis={nameThis} onAdd={nameAdd} onClose={closeName}/>}
         {rulesPlan&&<ApplyRules plan={rulesPlan} onApply={applyRules} onClose={()=>setRulesPlan(null)}/>}
+        {punctPlan&&<ApplyRules plan={punctPlan} title="הצעות פיסוק" hint={`${punctPlan.changes.length} מקומות שבהם, לפי מה שתיקנת בעבודות קודמות, חסר או מיותר פסיק או נקודה. אפשר להוריד את הסימון ממה שלא רוצים.`} emptyText="אין הצעות פיסוק: או שעוד לא נלמד מספיק, או שהכול כבר מתאים ✓" onApply={applyPunct} onClose={()=>setPunctPlan(null)}/>}
         {spellPlan&&<ApplyRules plan={spellPlan} title="שגיאות כתיב ברורות (Claude)" onApply={applySpell} onClose={()=>setSpellPlan(null)}/>}
         {smartOpen&&<SmartRedo work={work} settings={settings} folder={folderOf(settings,work)} speakers={speakers} kind={kind}
           getLines={smartLines} onApply={applySmart} onSavePeople={saveSmartPeople} onClose={()=>setSmartOpen(false)}/>}

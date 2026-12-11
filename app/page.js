@@ -184,7 +184,7 @@ export default function Home(){
       {work?(tab==='fix'&&<FixTab key={work.id+':'+rev} work={work} onSaveWork={saveWork} rules={rules} settings={settings} setSettings={setSettings} refreshRules={refreshRules}/>)
         :<div style={{display:tab==='fix'?'block':'none'}}><FixTab key="free" rules={rules} settings={settings} setSettings={setSettings} refreshRules={refreshRules}/></div>}
       {tab==='pair'&&<PairTab rules={rules} settings={settings} setSettings={setSettings} refreshRules={refreshRules}/>}
-      {tab==='memory'&&<MemoryTab rules={rules} settings={settings} refreshRules={refreshRules}/>}
+      {tab==='memory'&&<MemoryTab rules={rules} settings={settings} setSettings={setSettings} refreshRules={refreshRules}/>}
       {tab==='export'&&<ExportPage key={work?work.id+':'+rev:'none'} work={work} settings={settings} setSettings={setSettings} rules={rules} refreshRules={refreshRules} onSaveWork={saveWork} goWork={()=>setTab('work')}/>}
       {tab==='ac'&&<div className="wrap one"><AutocorrectPage settings={settings} setSettings={setSettings}/></div>}
       {tab==='settings'&&<SettingsTab settings={settings} setSettings={setSettings}/>}

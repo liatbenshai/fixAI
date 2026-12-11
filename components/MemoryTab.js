@@ -3,11 +3,33 @@ import {useState,useEffect,useMemo} from 'react';
 import {confidence,generalAction as ruleAction,ctxAction,ctxLabel,tokens} from '../lib/learn.js';
 import {updateRule,deleteRule,addRules,loadRules,countJobs} from '../lib/db.js';
 import {triggerDL} from '../lib/files.js';
+import {listPunct} from '../lib/punct.js';
 
 const ACT={ctx:['b-off','רק לפי הקשר'],auto:['b-auto','מתקן אוטומטית'],flag:['b-flag','מסמן לבדיקה'],off:['b-off','עוד לומד'],manual:['b-manual','מילון קבוע']};
 const SRC={edit:'עריכה',pair:'זוג קבצים',manual:'ידני',foreign:'שיבוש שפה',context:'ידני לפי הקשר'};
 
-export default function MemoryTab({rules,settings,refreshRules}){
+const SIGN={'':'בלי סימן',',':'פסיק','.':'נקודה',';':'נקודה ופסיק',':':'נקודתיים','?':'סימן שאלה'};
+// פיסוק שנלמד: אחרי איזו מילה הוספת או הסרת סימן. אפשר לשכוח פריט, או לבטל את התיקון האוטומטי
+function PunctCard({settings,setSettings}){
+  const pu=settings.punct||{};
+  const rows=useMemo(()=>listPunct(pu.stats),[pu.stats]);
+  if(!rows.length&&!pu.autoOff)return null;
+  const forget=r=>{
+    const stats={...pu.stats};const e={...stats[r.key]};delete e[r.c];
+    if(Object.keys(e).length)stats[r.key]=e;else delete stats[r.key];
+    setSettings({punct:{...pu,stats}});
+  };
+  return (<div className="card">
+    <h2>פיסוק שנלמד</h2>
+    <p className="hint" style={{marginTop:0}}>המערכת קלטה מהתיקונים שלך איפה מוסיפים או מורידים פסיק, נקודה ועוד. עד שנלמד טוב היא רק מציעה (בכפתור "הצעות פיסוק" במסך העבודה). רק פיסוק שתוקן בעקביות פעמים רבות מתוקן אוטומטית בעבודה חדשה. אפשר לשכוח כל פריט.</p>
+    <label className="opt" style={{padding:0}}><input type="checkbox" checked={!pu.autoOff} onChange={e=>setSettings({punct:{...pu,autoOff:!e.target.checked}})}/> תיקון אוטומטי של פיסוק שנלמד היטב</label>
+    <div style={{maxHeight:'40vh',overflow:'auto',marginTop:6}}><table className="memtable"><thead><tr><th>איפה</th><th>שינוי</th><th>פעמים</th><th/></tr></thead><tbody>
+      {rows.map(r=>(<tr key={r.key+r.c}><td className="w">{r.where}</td><td>{SIGN[r.from]||r.from} ← {SIGN[r.to]||r.to}</td>
+        <td className="cnt">{r.count} מתוך {r.total}</td><td><button className="btn btn-danger btn-sm" onClick={()=>forget(r)}>לשכוח</button></td></tr>))}
+    </tbody></table></div></div>);
+}
+
+export default function MemoryTab({rules,settings,setSettings,refreshRules}){
   const [q,setQ]=useState('');
   const [filter,setFilter]=useState('all');
   const [jobs,setJobs]=useState(0);
@@ -105,6 +127,7 @@ export default function MemoryTab({rules,settings,refreshRules}){
         </div>
       </div>
 
+      {setSettings&&<PunctCard settings={settings} setSettings={setSettings}/>}
       <div className="card">
         <table className="memtable">
           <thead><tr><th>התוכנה כותבת</th><th>נכון</th><th>תוקן</th><th>נשאר</th><th>ביטחון</th><th>מה קורה</th><th>הגדרה</th><th></th></tr></thead>

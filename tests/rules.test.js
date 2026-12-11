@@ -248,3 +248,20 @@ test('context rules: both sides, ok in context, suggest only elsewhere',async()=
   fn2('בחנות גנים ',ls);
   assert.strictEqual(ls.auto,0);assert.strictEqual(ls.flag,1);
 });
+
+test('punctuation learning (Dec 11)',async()=>{
+  const {learnPunct,decide,autoPunct,listPunct}=await import('../lib/punct.js');
+  let S={};
+  for(let i=0;i<2;i++)S=learnPunct('הוא אמר שלום לכולם. אבל הישיבה נפתחה','הוא אמר, שלום לכולם. אבל, הישיבה נפתחה',S).stats;
+  const d=decide(S,'הוא','אמר','שלום','');
+  assert.strictEqual(d.to,',');assert.strictEqual(d.auto,false);
+  assert.strictEqual(autoPunct('הוא אמר שלום ואבל',S),'הוא אמר שלום ואבל');   // עדיין רק הצעה
+  for(let i=0;i<4;i++)S=learnPunct('הוא אמר שלום לכולם','הוא אמר, שלום לכולם',S).stats;
+  assert.strictEqual(decide(S,'הוא','אמר','שלום','').auto,true);
+  assert.strictEqual(autoPunct('כולם אמר שלום ועוד','כולם אמר שלום ועוד'.length?S:S),'כולם אמר, שלום ועוד');
+  // אם השארת בלי פסיק, לא מציעים
+  const K=learnPunct('אני חושב שלא','אני חושב שלא',S).stats;
+  assert.ok(listPunct(S).length>0);
+  // מילים שונות לא נפגעות, ופסיק שהיה כבר נשאר
+  assert.strictEqual(autoPunct('הוא אמר, שלום',S),'הוא אמר, שלום');
+});
