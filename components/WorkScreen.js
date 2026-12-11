@@ -26,6 +26,7 @@ import NameSpeaker from './work/NameSpeaker.js';
 import {planRules,applyPlan} from '../lib/applyRules.js';
 import {findIssues} from '../lib/precheck.js';
 import {loadDict,isWord,addOkWords} from '../lib/hebDict.js';
+import {ctxExample} from '../lib/learn.js';
 import {checkSpelling} from '../lib/spell.js';
 import {onPedal,onPedalStatus,autoConnectPedal,connectPedal,DEFAULT_PLAYER} from '../lib/pedal.js';
 
@@ -648,7 +649,14 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
     try{
       const names=spRef.current.map(s=>s.full||s.name).filter(Boolean);
       const ctx=[work.meta&&work.meta.ctx&&work.meta.ctx.type,work.meta&&work.meta.ctx&&work.meta.ctx.notes].filter(Boolean).join('. ');
-      const taught=rules.filter(r=>r.right&&r.mode!=='off'&&(r.source==='manual'||r.mode==='always'||(r.fixed||0)>=2)).sort((a,b)=>(b.source==='manual')-(a.source==='manual')||(b.fixed||0)-(a.fixed||0)).slice(0,120).map(r=>r.wrong+' -> '+r.right);
+      // תיקונים לפי הקשר ומילים תקינות בהקשר: Claude מקבל אותם כדוגמאות, וכך מבין מה תלוי בהקשר
+      const ctxTaught=[];
+      rules.forEach(r=>Object.entries(r.contexts||{}).forEach(([k,c])=>{
+        if(r.right&&(c.mode==='always'||(c.fixed||0)>=1))ctxTaught.push('only in this context, change: '+ctxExample(k,r.wrong)+' -> '+r.right);
+      }));
+      (settings.okCtx||[]).forEach(x=>ctxTaught.push('this is CORRECT as written, do not change: '+ctxExample(x.k,x.w)));
+      const taught0=rules.filter(r=>r.right&&r.mode!=='off'&&(r.source==='manual'||r.mode==='always'||(r.fixed||0)>=2)).sort((a,b)=>(b.source==='manual')-(a.source==='manual')||(b.fixed||0)-(a.fixed||0)).slice(0,120).map(r=>r.wrong+' -> '+r.right);
+      const taught=[...ctxTaught.slice(0,80),...taught0];
       const {plan}=await checkSpelling(ed.current,{ctx,names,ok:settings.okWords||[],taught,onProgress:(a,b)=>setSpellBusy(`בודק ${a} מתוך ${b} פסקאות...`)});
       setSpellPlan(plan);
     }catch(e){setMsg('בדיקת הכתיב נכשלה: '+e.message);}

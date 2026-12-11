@@ -226,3 +226,25 @@ test('meeting fillers, dictionary, learned flags (Dec 10)',async()=>{
   assert.ok(!/f1/.test(out),'valid word not flagged');
   assert.strictEqual(stripAll(out),'אמרו כאן חברי מועצת עיר');
 });
+
+test('context rules: both sides, ok in context, suggest only elsewhere',async()=>{
+  const {ctxMatch,ctxLabel,ctxExample,makeLearnFn}=await import('../lib/learn.js');
+  const {stripAll}=await import('../lib/engine.js');
+  assert.ok(ctxMatch('c:שאין בו|בכלל',['מסחרי','שאין','בו'],['בכלל','x']));
+  assert.ok(!ctxMatch('c:שאין בו|בכלל',['מסחרי','שאין','בו'],['שם','x']));
+  assert.ok(ctxMatch('b:שאין בו',['מסחרי','שאין','בו'],[]));
+  assert.ok(!ctxMatch('b:שאין בו',['רחוב','יש','בו'],[]));
+  assert.strictEqual(ctxExample('b:שאין בו','גנים'),'שאין בו [גנים]');
+  // תיקון רק בהקשר: מרכז מסחרי ← עוגנים, רחוב נשאר גנים
+  const rules=[{id:'7',wrong:'גנים',right:'עוגנים',source:'context',mode:'learn',fixed:0,kept:0,contexts:{'b:מסחרי שאין בו':{fixed:0,kept:0,mode:'always'}}}];
+  const fn=makeLearnFn(rules);
+  assert.strictEqual(stripAll(fn('במרכז מסחרי שאין בו גנים ',{auto:0,flag:0})),'במרכז מסחרי שאין בו עוגנים ');
+  assert.strictEqual(stripAll(fn('ברחוב שאין בו גנים ',{auto:0,flag:0})),'ברחוב שאין בו גנים ');
+  // מילה תקינה בהקשר, ותיקון שנלמד שמחוץ להקשר רק מציעים (לא אוטומטי)
+  const r2=[{id:'8',wrong:'גנים',right:'עוגנים',source:'edit',mode:'learn',fixed:3,kept:0}];
+  const ls={auto:0,flag:0};
+  const fn2=makeLearnFn(r2,undefined,{okCtx:[{w:'גנים',k:'b:שאין בו'}]});
+  assert.strictEqual(fn2('ברחוב שאין בו גנים ',ls),'ברחוב שאין בו גנים ');
+  fn2('בחנות גנים ',ls);
+  assert.strictEqual(ls.auto,0);assert.strictEqual(ls.flag,1);
+});

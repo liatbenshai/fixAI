@@ -32,7 +32,7 @@ export async function POST(req){
     const parts=[];
     if(body.ctx)parts.push('About this recording: '+String(body.ctx).slice(0,1500));
     if(body.names&&body.names.length)parts.push('Participants (correct spelling of names): '+body.names.slice(0,60).join('; '));
-    if(body.taught&&body.taught.length)parts.push('Corrections this transcriber has taught (wrong -> right). Apply the same corrections and follow the same style:\n'+body.taught.slice(0,150).map(String).join('\n'));
+    if(body.taught&&body.taught.length)parts.push('Corrections this transcriber has taught (wrong -> right). Apply the same corrections and follow the same style. Lines that say "only in this context" or "CORRECT as written" are context-dependent: the word in square brackets is the one in question, and the same word may be right or wrong depending on the surrounding words, so decide by the meaning of the sentence and use these as examples, never as a blanket rule:\n'+body.taught.slice(0,150).map(String).join('\n'));
     if(body.ok&&body.ok.length)parts.push('Words the transcriber marked as correct. Never change these: '+body.ok.slice(0,300).map(String).join(', '));
     parts.push('Paragraphs (number | text):\n'+lines.map(l=>`${l.i} | ${l.text.slice(0,4000)}`).join('\n'));
     const stream=client.messages.stream({model:MODEL,max_tokens:32000,system:SYSTEM,
