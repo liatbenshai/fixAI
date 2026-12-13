@@ -53,6 +53,7 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
   const [err,setErr]=useState('');
   // צורת מספר שנלמדה עכשיו (סעיף 3): {word,n,undo}
   const [styleNote,setStyleNote]=useState(null);
+  const editedChk=useRef(new WeakSet());
   const saveT=useRef(null),lastType=useRef(0),nowP=useRef(null),timesCache=useRef(null);
 
   /* ---------- שמירה ---------- */
@@ -276,6 +277,11 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
     let i=-1;for(let k=0;k<ts.length;k++){if(ts[k]<=x.currentTime+0.05)i=k;else break;}
     const p=ps[i]||null;
     if(p!==nowP.current){
+      const old=nowP.current;
+      // השמעה עברה בטבעיות מפסקה צהובה (לבדיקת דובר) לפסקה הבאה בלי שנגעת בה: הדובר והטקסט אושרו, הסימון יורד
+      if(old&&old.dataset.spchk&&!x.paused&&ps[ps.indexOf(old)+1]===p&&!editedChk.current.has(old)){
+        old.removeAttribute('data-spchk');old.removeAttribute('title');dirty();
+      }
       if(nowP.current)nowP.current.classList.remove('now');
       if(p){
         p.classList.add('now');
@@ -524,7 +530,7 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
     idleNum.current=setTimeout(()=>{const s=getSelection();if(ed.current&&s.rangeCount&&s.isCollapsed&&ed.current.contains(s.anchorNode))numbersOnLeave({type:'idle'},typingOf(settings));},2500);
   }
   useEffect(()=>()=>clearTimeout(idleNum.current),[]);
-  function onInput(){find.onEditorInput();lastType.current=Date.now();armIdleNum();if(insertTimeMark())dirty();else if(ed.current.querySelectorAll('span.tm').length!==tmCount.current)listMarks();followCaret();
+  function onInput(){{const sl=getSelection(),n=sl&&sl.anchorNode,pp=n&&(n.nodeType===1?n:n.parentElement)&&(n.nodeType===1?n:n.parentElement).closest('p');if(pp&&pp.dataset.spchk)editedChk.current.add(pp);}find.onEditorInput();lastType.current=Date.now();armIdleNum();if(insertTimeMark())dirty();else if(ed.current.querySelectorAll('span.tm').length!==tmCount.current)listMarks();followCaret();
     if(!ed.current.querySelector('p')&&ed.current.textContent){const p=document.createElement('p');while(ed.current.firstChild)p.appendChild(ed.current.firstChild);ed.current.appendChild(p);}
     dirty();}
 
