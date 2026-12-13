@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert';
 import {runPipeline,stripAll,bigWord,mixDotted} from '../lib/engine.js';
-import {convertText,convertBefore,numStylesOf} from '../lib/numbers.js';
+import {convertText,convertBefore,numStylesOf,refWordOf} from '../lib/numbers.js';
 import {prePassOf} from '../lib/typing.js';
 
 // תמליל AI: אותה דרך כמו בהעלאה (מעבר מקדים ואז המנוע)
@@ -264,4 +264,16 @@ test('punctuation learning (Dec 11)',async()=>{
   assert.ok(listPunct(S).length>0);
   // מילים שונות לא נפגעות, ופסיק שהיה כבר נשאר
   assert.strictEqual(autoPunct('הוא אמר, שלום',S),'הוא אמר, שלום');
+});
+
+test('learning "after" words only from real reference words (not common words)',()=>{
+  // מילים רגילות לא נלמדות מהקלדת ספרה אחריהן, אחרת מספרים 1-10 הופכים לספרות בכל התמליל
+  for(const w of ['ויש','אחרי','הוא','אנשים','בערך','לפני','אבל','שלושה'])assert.strictEqual(refWordOf(w),null,w);
+  assert.strictEqual(refWordOf('סעיף'),'סעיף');
+  assert.strictEqual(refWordOf('בסעיף'),'סעיף');
+  assert.strictEqual(refWordOf('בחדר'),'חדר');
+  // ומספרים 1-10 ברוב הטקסט נשארים מילים
+  assert.strictEqual(typed('באו שלושה אנשים'),'באו שלושה אנשים');
+  assert.strictEqual(typed('ויש חמש'),'ויש חמש');
+  assert.strictEqual(typed('סעיף חמש'),'סעיף 5');
 });

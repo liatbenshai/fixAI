@@ -4,7 +4,7 @@ import {runPipeline,stripAll,DEFAULT_PARAMS} from '../lib/engine.js';
 import {useEffect,useState} from 'react';
 import {visualOf,DEFAULT_VISUAL} from '../lib/visual.js';
 import {TYPING_RULES,typingOf,tagsOf,DEFAULT_TIME_EXCEPTIONS} from '../lib/typing.js';
-import {numStylesOf} from '../lib/numbers.js';
+import {numStylesOf,REF_WORDS} from '../lib/numbers.js';
 import {DEFAULT_PLAYER,ACTIONS,PEDAL_NAMES,connectPedal,autoConnectPedal,onPedal,onPedalStatus,pedalSupported} from '../lib/pedal.js';
 
 // החלפה אוטומטית בזמן הקלדה
@@ -31,16 +31,19 @@ function NumStyles({settings,setSettings}){
   const save=patch=>setSettings({numStyles:{...(settings.numStyles||{}),...patch}});
   const remove=w=>save({after:st.after.filter(x=>x!==w),removed:[...(st.removed||[]).filter(x=>x!==w),w]});
   const addWord=()=>{const w=add.trim();if(!w||st.after.includes(w))return setAdd('');save({after:[...st.after,w],removed:(st.removed||[]).filter(x=>x!==w)});setAdd('');};
+  const odd=st.after.filter(w=>!REF_WORDS.includes(w));
+  const clean=()=>save({after:st.after.filter(w=>REF_WORDS.includes(w)),removed:[...new Set([...(st.removed||[]),...odd])]});
   return (<>
     <h3 style={{marginTop:14}}>צורות מספרים</h3>
     <p className="hint">המערכת לומדת מהתיקונים שלך: כשאת כותבת "סעיף 3" במקום "סעיף שלוש", מעכשיו כל מספר אחרי "סעיף" נכתב בספרות, גם בתמליל הפתוח וגם בקבצים הבאים.</p>
     <label className="opt"><input type="checkbox" checked={st.dotted!==false} onChange={e=>save({dotted:e.target.checked})}/><span>מספר עם נקודה: "שלוש נקודה שלוש" ← 3.3, "אחת נקודה ארבע" ← 1.4</span></label>
     <div><small>מספר אחרי המילים האלה נכתב תמיד בספרות (סעיף חמש ← סעיף 5):</small></div>
     <div className="numsty-list">
-      {st.after.map(w=><span key={w} className="chip">{w}<button title="הסרה" onClick={()=>remove(w)}>✕</button></span>)}
+      {st.after.map(w=><span key={w} className="chip" style={REF_WORDS.includes(w)?undefined:{background:'#fff3cd'}} title={REF_WORDS.includes(w)?undefined:'מילה לא רגילה. אם היא נלמדה בטעות, מספרים קטנים אחריה יהפכו לספרות'}>{w}<button title="הסרה" onClick={()=>remove(w)}>✕</button></span>)}
       <input type="text" value={add} placeholder="מילה נוספת" style={{width:110}} onChange={e=>setAdd(e.target.value)} onKeyDown={e=>{if(e.key==='Enter')addWord();}}/>
       <button className="btn btn-ghost btn-sm" onClick={addWord}>הוספה</button>
     </div>
+    {odd.length>0&&<div className="hint" style={{marginTop:6}}>מילים בצהוב אינן מילות הפניה רגילות ({odd.join(', ')}). אם לא הוספת אותן בכוונה, הן גורמות למספרים קטנים להפוך לספרות. <button className="btn btn-ghost btn-sm" onClick={clean}>הסרת כל המילים בצהוב</button></div>}
   </>);
 }
 
