@@ -3,22 +3,24 @@
 // ed: ה-ref של העורך. ac: רשימת ההחלפות (useAutocorrect). setMsg: הודעה במסך העבודה.
 import {useRef,useState} from 'react';
 import {upsertAutocorrect,wordAtCaret} from '../../lib/autocorrect.js';
+import {captureView,restoreView} from './dom.js';
 
-export function useAcPopup({ed,ac,setMsg}){
+export function useAcPopup({ed,ac,setMsg,pageRef}){
   const [acOpen,setAcOpen]=useState(false);
   const [acF,setAcF]=useState('');const [acT,setAcT]=useState('');const [acMsg,setAcMsg]=useState('');
-  const acRange=useRef(null),acToRef=useRef(null);
+  const acRange=useRef(null),acToRef=useRef(null),acView=useRef(null);
   // Ctrl+4 או F8: הקיצור נלקח מהמילה שלפני הסמן או מהטקסט המסומן, והסמן עובר לשדה "מוחלף ב-"
   function startAcAdd(){
     const sel=getSelection();
     acRange.current=sel.rangeCount?sel.getRangeAt(0).cloneRange():null;
+    acView.current=captureView(ed.current,pageRef&&pageRef.current);
     setAcF(wordAtCaret());setAcT('');setAcMsg('');setAcOpen(true);
     setTimeout(()=>acToRef.current&&acToRef.current.focus(),0);
   }
   function backToText(){
     setAcOpen(false);
-    ed.current.focus();
-    if(acRange.current){const s=getSelection();s.removeAllRanges();s.addRange(acRange.current);}
+    // בלי קפיצה לתחילת התמליל: הגלילה והסמן חוזרים בדיוק למקום שהיו בו
+    restoreView(ed.current,pageRef&&pageRef.current,acView.current);
   }
   async function addAc(){
     const f=acF.trim(),t=acT.trim();if(!f||!t)return;

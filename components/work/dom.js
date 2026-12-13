@@ -97,3 +97,41 @@ export function setSpeakerOn(p,sp){
   tidyLead(p);
 }
 
+
+/* ---------- שמירת מקום העבודה סביב פעולה שמחליפה טקסט (פופאפים של תיקון/למידה) ----------
+   captureView לפני הפעולה, restoreView אחריה: הגלילה, הפסקה והסמן/הסימון נשארים במקום, וההקלטה לא מאבדת את המקום */
+export function captureView(ed,pg){
+  const v={top:pg?pg.scrollTop:0,pi:-1,a:0,b:0,len:0};
+  const sel=getSelection();
+  if(sel.rangeCount&&ed.contains(sel.anchorNode)){
+    const r=sel.getRangeAt(0);const p=paraOf(r.startContainer,ed);
+    if(p){
+      v.pi=[...ed.querySelectorAll('p')].indexOf(p);v.len=p.textContent.length;
+      const m=document.createRange();m.setStart(p,0);
+      try{m.setEnd(r.startContainer,r.startOffset);v.a=m.toString().length;m.setEnd(r.endContainer,r.endOffset);v.b=m.toString().length;}catch(e){v.b=v.a;}
+    }
+  }
+  return v;
+}
+function selectOffsets(p,a,b){
+  const w=document.createTreeWalker(p,NodeFilter.SHOW_TEXT);let n,pos=0,sN=null,sO=0,eN=null,eO=0;
+  while((n=w.nextNode())){
+    const L=n.data.length;
+    if(!sN&&a<=pos+L){sN=n;sO=a-pos;}
+    if(!eN&&b<=pos+L){eN=n;eO=b-pos;}
+    pos+=L;
+  }
+  if(!sN)return false;
+  if(!eN){eN=sN;eO=sO;}
+  const r=document.createRange();r.setStart(sN,Math.max(0,sO));r.setEnd(eN,Math.max(0,eO));
+  const s=getSelection();s.removeAllRanges();s.addRange(r);return true;
+}
+export function restoreView(ed,pg,v){
+  if(!v)return;
+  ed.focus({preventScroll:true});
+  if(v.pi>=0){
+    const p=ed.querySelectorAll('p')[v.pi];
+    if(p){selectOffsets(p,v.a,v.b);}
+  }
+  if(pg){pg.scrollTop=v.top;requestAnimationFrame(()=>{pg.scrollTop=v.top;});}
+}

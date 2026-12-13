@@ -532,9 +532,18 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
   const ac=useAutocorrect();
   /* ---------- חיפוש והחלפה (Ctrl+H): components/work/FindBar.js ---------- */
   const find=useFindReplace({ed,dirty,recount});
-  const acPop=useAcPopup({ed,ac,setMsg});
+  const acPop=useAcPopup({ed,ac,setMsg,pageRef});
   // ללמד את המערכת (Ctrl+5): "צריך להיות..." או "המילה תקינה"
-  const teach=useTeachPopup({ed,rules,settings,setSettings,refreshRules,setMsg,dirty:()=>dirty(),recount:()=>recount(),
+  // אחרי תיקון: ההקלטה קופצת למקום של הסמן בטקסט (רק כשהיא עצורה, כדי לא להפריע להשמעה)
+  function syncAudioToCaret(){
+    timesCache.current=null;
+    const x=a();if(!x||!x.src||!x.paused)return;
+    const sel=getSelection();if(!sel.rangeCount)return;
+    const r=sel.getRangeAt(0);const p=paraOf(r.startContainer,ed.current);
+    if(!p)return;const t=timeAt(p,r.startContainer,r.startOffset);
+    if(t!=null)seekTo(Math.max(0,t-1));
+  }
+  const teach=useTeachPopup({ed,rules,settings,setSettings,refreshRules,setMsg,dirty:()=>dirty(),recount:()=>recount(),pageRef,onDone:syncAudioToCaret,
     onUndoPoint:()=>{rulesUndo.current=ed.current.innerHTML;setCanUndoRules(true);}});
 
   /* ---------- דוברים ---------- */
@@ -762,7 +771,7 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
   }
   function closeName(){
     const a=nameAsk;setNameAsk(null);
-    if(a&&a.range)setTimeout(()=>{ed.current.focus();const s=getSelection();s.removeAllRanges();s.addRange(a.range);},0);
+    if(a&&a.range)setTimeout(()=>{ed.current.focus({preventScroll:true});const s=getSelection();s.removeAllRanges();s.addRange(a.range);},0);
   }
   function nameAll(n,g){
     const i=speakers.findIndex(s=>s.name===nameAsk.cur);
