@@ -28,19 +28,19 @@ export default function PlayerBar({work,onRename,file,pedal,onConnectPedal,saved
             <input id="wsAudioIn" type="file" accept="audio/*,video/*" hidden onChange={e=>{const f=e.target.files[0];e.target.value='';if(f)onPickFile(f);}}/>
           </div>
           :<><div className="pl-clock" dir="ltr" title="איפה את בהקלטה"><b>{fmtTime(cur,dur>=3600)}</b><span> / {fmtTime(dur,dur>=3600)}</span>{dur?<small>{Math.round(pct)}%</small>:null}</div>
-          <div className="pl-btns" dir="ltr">
-            {[15,10,5].map(s=><button key={'b'+s} className="pbtn" onClick={()=>jump(-s)} title={'אחורה '+s+' שניות'}>⏪<small>{s}s</small></button>)}
+          <div className="pl-btns">
+            {[15,10,5].map(s=><button key={'b'+s} className="pbtn" onClick={()=>jump(-s)} title={'אחורה (ימינה) '+s+' שניות'}>»<small>{s}s</small></button>)}
             <button className="pbtn play" onClick={toggle} title="הפעלה ועצירה">{playing?'❚❚':'▶'}</button>
-            {[5,10,15].map(s=><button key={'f'+s} className="pbtn" onClick={()=>jump(s)} title={'קדימה '+s+' שניות'}>⏩<small>{s}s</small></button>)}
+            {[5,10,15].map(s=><button key={'f'+s} className="pbtn" onClick={()=>jump(s)} title={'קדימה (שמאלה) '+s+' שניות'}>«<small>{s}s</small></button>)}
             <select className="rate" value={String(rate)} onChange={e=>setRate(+e.target.value)} title="מהירות">
               {[0.5,0.6,0.7,0.8,0.9,1,1.1,1.2,1.3,1.5,1.75,2].map(v=><option key={v} value={String(v)}>×{v}</option>)}
             </select>
           </div></>}
         {src&&<div className="pl-range" style={{margin:'4px 0'}}>
-          <RangeInputs compact key={work.id+'|'+(rg?rg.start+'-'+rg.end:'')} range={rg} onChange={onRange}/>
+          <RangeInputs compact key={work.id+'|'+(rg?rg.start+'-'+rg.end:'')} getCur={()=>cur} range={rg} onChange={onRange}/>
           {rg&&<div className="pl-meta" style={{color:'#ffd27a',fontWeight:600}} dir="rtl">⚠ תמלול חלקי: ההשמעה מוגבלת ל-{clock(rg.start)} עד {rg.end!=null?clock(rg.end):'סוף ההקלטה'} ונעצרת בסיום הטווח</div>}
         </div>}
-        {src&&<input className="seek" type="range" min={0} max={dur||0} step={0.1} value={cur} dir="ltr"
+        {src&&<input className="seek" type="range" min={0} max={dur||0} step={0.1} value={cur} dir="rtl"
           onChange={e=>seekTo(+e.target.value)} style={{'--p':pct+'%'}}/>}
 
         {children}
