@@ -370,3 +370,9 @@ details.learned .ex{color:var(--muted,#777);font-size:12px}
 .precheck button.lnk:hover{color:var(--primary-dark)}
 /* זיהוי דוברים חכם: פסקה שכדאי לבדוק את הדובר שלה */
 #editor p[data-spchk]{background:rgba(242,194,0,.16);box-shadow:0 0 0 2px rgba(242,194,0,.16)}
+
+/* וידאו בנגן */
+.pl-video{display:block;margin:6px auto;border-radius:8px;background:#000;cursor:pointer;max-width:100%}
+.pl-video.vs-s{height:140px}.pl-video.vs-m{height:240px}.pl-video.vs-l{height:420px}
+.pl-video.off{display:none}
+.pl-meta select{font-family:inherit;font-size:.8rem}

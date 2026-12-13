@@ -13,7 +13,7 @@ import {useFindReplace} from './work/FindBar.js';
 import {useAcPopup} from './work/AcPopup.js';
 import {useTeachPopup} from './work/TeachPopup.js';
 import PlayerBar from './work/PlayerBar.js';
-import {SpeakersCard,TimeMarksCard,ReviewCard,TagsCard,FinishCard} from './work/SideCards.js';
+import {SpeakersCard,TimeMarksCard,ReviewCard,TagsCard,VisualCard,FinishCard} from './work/SideCards.js';
 import {updateRule} from '../lib/db.js';
 import {genderHits} from '../lib/gender.js';
 import {shortOf,kindOf,missingAttendees} from '../lib/names.js';
@@ -30,6 +30,7 @@ import {loadDict,isWord,addOkWords} from '../lib/hebDict.js';
 import {ctxExample} from '../lib/learn.js';
 import {checkSpelling} from '../lib/spell.js';
 import {planPunct} from '../lib/punct.js';
+import {isVideoFile,visualOf,formatVisual,insertAfterIndex} from '../lib/visual.js';
 import {onPedal,onPedalStatus,autoConnectPedal,connectPedal,DEFAULT_PLAYER} from '../lib/pedal.js';
 
 const MARK_SEL='mark.lrn-a,mark.lrn-f,mark.kw,mark.gen';
@@ -42,6 +43,9 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
   const [counts,setCounts]=useState({});
   const [src,setSrc]=useState(null);
   const [file,setFile]=useState(null);
+  const [noPic,setNoPic]=useState(false);   // קובץ וידאו בלי תמונה (למשל mp4 של קול בלבד): מנגנים בלי חלון וידאו
+  const [vnote,setVnote]=useState(null);       // {t, resume}: הערה חזותית פתוחה, והזמן שבו נלחץ הקיצור
+  const [vkey,setVkey]=useState(0);
   const [handle,setHandle]=useState(null);
   const [playing,setPlaying]=useState(false);
   const [cur,setCur]=useState(0);
@@ -152,7 +156,7 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
     onSave({meta:{...m,audioName:file.name,audioSize:file.size,duration:d,fLen:fmtTime(d,true)}}).catch(()=>{});
   }
   function loadFile(f){
-    setFile(f);setSrc(URL.createObjectURL(f));setErr('');
+    setFile(f);setNoPic(false);setSrc(URL.createObjectURL(f));setErr('');
   }
   async function openAudio(){
     try{
@@ -386,6 +390,7 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
         navSnap.current=p?{p,text:p.textContent}:null;
       },0);
     }else if(/^(Arrow(Up|Down)|Page(Up|Down))$/.test(e.key))snapNav();
+    if(e.key==='F7'){e.preventDefault();openVisual();return;}
     // Ctrl+4 (או F8): הוספת ערך להחלפה האוטומטית מהמילה שלפני הסמן
     if(e.key==='F8'||(e.ctrlKey&&!e.altKey&&!e.shiftKey&&e.code==='Digit4')){e.preventDefault();acPop.start();return;}
     if(e.ctrlKey&&!e.altKey&&!e.shiftKey&&e.code==='Digit5'){e.preventDefault();teach.start();return;}
@@ -816,6 +821,45 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
   // לחיצה על קוד בלוח: הפסקה שבה נמצא הסמן עוברת לדובר הזה
 
 
+  /* ---------- הערות תיאור חזותי (וידאו): פסקה בלי דובר במקום שבו ההשמעה נמצאת ---------- */
+  const VS=visualOf(settings);
+  function openVisual(){
+    const x=a();const t=x&&src?+x.currentTime.toFixed(1):null;
+    const resume=!!(x&&src&&!x.paused&&VS.pause);
+    if(resume)x.pause();
+    setVnote({t,resume});setVkey(k=>k+1);
+  }
+  function closeVisual(back){
+    const v=vnote;setVnote(null);
+    if(v&&v.resume&&a())a().play().catch(()=>{});
+    if(back&&ed.current)ed.current.focus({preventScroll:true});
+  }
+  function submitVisual(text){
+    const v=vnote;text=(text||'').trim();if(!v||!text||!ed.current)return;
+    const root=ed.current,ps=[...root.querySelectorAll('p')];
+    const txt=formatVisual(text,v.t,VS.format);
+    const sel=getSelection();
+    const cp=sel.rangeCount&&root.contains(sel.anchorNode)?paraOf(sel.getRangeAt(0).startContainer,root):null;
+    const timed=ps.map(p=>p.dataset.t!=null&&p.dataset.t!==''?+p.dataset.t:null);
+    let k=v.t!=null?insertAfterIndex(timed,v.t):-1;
+    let np=null,before=null;
+    if(v.t!=null&&k<0&&timed.some(t=>t!=null))before=ps[timed.findIndex(t=>t!=null)];   // לפני הדיבור הראשון
+    else if(k<0&&cp&&!cp.textContent.trim())np=cp;                                        // הסמן בפסקה ריקה: משתמשים בה
+    if(!np){
+      np=document.createElement('p');
+      if(before)before.before(np);
+      else if(k>=0)ps[k].after(np);
+      else if(cp)cp.after(np);
+      else root.appendChild(np);
+    }
+    np.className='tagline';np.removeAttribute('data-spchk');np.textContent=txt;
+    if(v.t!=null)np.dataset.t=String(v.t);
+    recount();dirty();
+    np.scrollIntoView({block:'nearest'});
+    setMsg('נוספה הערה חזותית.');
+    closeVisual(true);
+  }
+
   /* ---------- תגיות ופסקאות בלי פיסוק בסוף ---------- */
   const tags=tagsOf(settings);
   const allTags=[...tags.block,...tags.inline];
@@ -950,14 +994,19 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
   }
 
   const m0=work.meta||{};
+  const isVid=isVideoFile(file);
+  const Media=isVid?'video':'audio';
+  const vsize=P.videoSize||'m';
+  const vprops=isVid?{className:'pl-video vs-'+vsize+((noPic||P.hideVideo)?' off':''),playsInline:true,onClick:toggle,title:'לחיצה: הפעלה ועצירה'}:{};
   return (
     <div className="ws">
       <PlayerBar work={work} onRename={v=>onSave({name:v}).catch(()=>{})} file={file} pedal={pedal} onConnectPedal={()=>connectPedal().catch(e=>setErr(e.message))}
         saved={saved} src={src} handle={handle} reopen={reopen} openAudio={openAudio} onPickFile={loadFile}
         cur={cur} dur={dur} playing={playing} jump={jump} toggle={toggle} rate={P.rate||1}
-        setRate={v=>setSettings({player:{...(settings.player||{}),rate:v}})} seekTo={seekTo} err={err} onRange={setRange}>
-        <audio ref={au} src={src||undefined} preload="auto" onTimeUpdate={onTime} onPlay={()=>setPlaying(true)} onPause={()=>{setPlaying(false);setTimeout(()=>savePos(true),50);}}
-          onLoadedMetadata={e=>{if(isFinite(e.target.duration)){setDur(e.target.duration);audioMeta(e.target.duration);}e.target.playbackRate=+P.rate||1;timesCache.current=null;
+        setRate={v=>setSettings({player:{...(settings.player||{}),rate:v}})} isVideo={isVid&&!noPic} videoSize={vsize} hideVideo={!!P.hideVideo}
+        setVideo={patch=>setSettings({player:{...(settings.player||{}),...patch}})} seekTo={seekTo} err={err} onRange={setRange}>
+        <Media ref={au} src={src||undefined} preload="auto" {...vprops} onTimeUpdate={onTime} onPlay={()=>setPlaying(true)} onPause={()=>{setPlaying(false);setTimeout(()=>savePos(true),50);}}
+          onLoadedMetadata={e=>{if(e.target.videoWidth===0&&isVid)setNoPic(true);if(isFinite(e.target.duration)){setDur(e.target.duration);audioMeta(e.target.duration);}e.target.playbackRate=+P.rate||1;timesCache.current=null;
             if(!audioRestored.current){audioRestored.current=true;const lp=lastPosOf();if(lp&&lp.t&&lp.t<(e.target.duration||1e9))e.target.currentTime=lp.t;{const r=rangeNow();if(r&&(e.target.currentTime<r.start||(r.end!=null&&e.target.currentTime>r.end)))e.target.currentTime=r.start;}}}}
           onError={()=>src&&setErr('הדפדפן לא מצליח לנגן את הקובץ הזה. אם זה WMA, צריך להמיר אותו ל-MP3 או M4A.')}/>
       </PlayerBar>
@@ -989,6 +1038,7 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
           <TimeMarksCard tms={tms} goMark={goMark} delMark={delMark}/>
           <ReviewCard nav={nav} np={np} markNav={markNav} nextUnpunct={nextUnpunct} resolveMark={resolveMark} ruleOff={ruleOff} rulesAct={{open:openRules,undo:undoRules,canUndo:canUndoRules,spell:openSpell,spellBusy,teach:teach.start,punct:openPunct}}/>
           <TagsCard allTags={allTags} blockCount={tags.block.length} tagClick={tagClick}/>
+          <VisualCard key={vkey} open={!!vnote} t={vnote&&vnote.t} fmt={VS.format} isVideo={isVid} onOpen={openVisual} onSubmit={submitVisual} onCancel={()=>closeVisual(true)}/>
           {pre&&<PreCheckCard issues={pre.issues} fromExport={pre.fromExport} onJump={jumpIssue} onRecheck={()=>runPreCheck(pre.fromExport)}
             onExport={()=>{flush();setPre(null);goExport&&goExport();}} onClose={()=>setPre(null)}/>}
           <FinishCard busy={busy} msg={msg} lastLearn={m0.lastLearn} onExport={exportClick} onPreCheck={()=>runPreCheck(false)}

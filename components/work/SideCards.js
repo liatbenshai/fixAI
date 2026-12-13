@@ -1,7 +1,7 @@
 'use client';
 import LearnedList from '../LearnedList.js';
 // הכרטיסים שבצד מסך העבודה. רק תצוגה: הפעולות עצמן נשארות במסך העבודה ומגיעות כאן כ-props.
-import {useState} from 'react';
+import {useState,useEffect,useRef} from 'react';
 import {fmtTime} from '../../lib/doc.js';
 import {confidence,ctxLabel} from '../../lib/learn.js';
 
@@ -130,6 +130,28 @@ export function TagsCard({allTags,blockCount,tagClick}){
             </div>
             <p className="tip">לחיצה מכניסה את התגית בסוגריים במקום הסמן. Alt ומספר עושים את אותו דבר מהמקלדת. את הרשימה עורכים בהגדרות.</p>
           </div>
+  );
+}
+
+/* הערת תיאור חזותי (F7): נכנסת לתמליל כשורה בלי דובר, במקום שבו ההשמעה עומדת ברגע הלחיצה */
+export function VisualCard({open,t,fmt,isVideo,onOpen,onSubmit,onCancel}){
+  const [txt,setTxt]=useState('');
+  const ref=useRef(null);
+  useEffect(()=>{if(open&&ref.current)ref.current.focus();},[open]);
+  return (
+    <div className="side-card">
+      <h3>הערה חזותית{isVideo?'':' (לוידאו)'}</h3>
+      {!open?<button className="btn btn-ghost btn-sm" onMouseDown={e=>e.preventDefault()} onClick={onOpen} title="מקלדת: F7">הוספת הערה חזותית (F7)</button>
+        :<>
+          <textarea ref={ref} rows={3} style={{width:'100%'}} value={txt} placeholder="מה רואים? למשל: הדובר מצביע על המסך"
+            onChange={e=>setTxt(e.target.value)}
+            onKeyDown={e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();if(txt.trim()){onSubmit(txt);setTxt('');}}else if(e.key==='Escape'){e.preventDefault();onCancel();}}}/>
+          <div className="row"><button className="btn btn-run btn-sm" disabled={!txt.trim()} onClick={()=>{onSubmit(txt);setTxt('');}}>הוספה (Enter)</button>
+            <button className="btn btn-ghost btn-sm" onClick={onCancel}>ביטול (Esc)</button></div>
+          {t!=null&&<p className="tip">תיכנס בזמן ההשמעה שבו לחצת: {Math.floor(t/60)}:{String(Math.floor(t%60)).padStart(2,'0')}</p>}
+        </>}
+      <p className="tip">F7 עוצר את ההשמעה, ואחרי Enter ההשמעה ממשיכה. ההערה נכנסת כשורה נפרדת בלי דובר, בנוסח "{fmt}", וגם בייצוא. את הנוסח עורכים בהגדרות.</p>
+    </div>
   );
 }
 
