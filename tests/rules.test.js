@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert';
 import {runPipeline,stripAll,bigWord,mixDotted} from '../lib/engine.js';
-import {convertText,convertBefore,numStylesOf,refWordOf} from '../lib/numbers.js';
+import {convertText,convertBefore,numStylesOf,refWordOf,cleanLearnedAfter} from '../lib/numbers.js';
 import {prePassOf} from '../lib/typing.js';
 
 // תמליל AI: אותה דרך כמו בהעלאה (מעבר מקדים ואז המנוע)
@@ -276,4 +276,17 @@ test('learning "after" words only from real reference words (not common words)',
   assert.strictEqual(typed('באו שלושה אנשים'),'באו שלושה אנשים');
   assert.strictEqual(typed('ויש חמש'),'ויש חמש');
   assert.strictEqual(typed('סעיף חמש'),'סעיף 5');
+});
+
+test('שלושה כבאים stays in words; one-time cleanup of wrongly learned words',()=>{
+  assert.strictEqual(ai('הגיעו שלושה כבאים'),'הגיעו שלושה כבאים.');
+  assert.strictEqual(typed('הגיעו שלושה כבאים'),'הגיעו שלושה כבאים');
+  // מילה שנלמדה בטעות גורמת להמרה, והניקוי מסיר אותה
+  const bad={numStyles:{after:['סעיף','הגיעו','היו']}};
+  assert.strictEqual(convertBefore('הגיעו שלושה',true,{threshold:11,styles:numStylesOf(bad)}).text,'3');
+  const c=cleanLearnedAfter(bad);
+  assert.deepStrictEqual(c.numStyles.after,['סעיף']);
+  assert.deepStrictEqual(c.dropped,['הגיעו','היו']);
+  assert.strictEqual(convertBefore('הגיעו שלושה',true,{threshold:11,styles:numStylesOf({numStyles:c.numStyles})}),null);
+  assert.strictEqual(cleanLearnedAfter({numStyles:c.numStyles}),null);
 });
