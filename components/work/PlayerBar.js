@@ -7,6 +7,10 @@ import RangeInputs from './RangeInputs.js';
 import {rangeOf,clock} from '../../lib/range.js';
 import {pedalSupported} from '../../lib/pedal.js';
 
+// חצים כ-SVG, כדי שהדפדפן לא יהפוך אותם בכיוון ימין-לשמאל (» ו-« מתהפכים שם).
+// אחורה = חץ לימין, קדימה = חץ לשמאל, כמו הכיוון שבו הכפתור יושב על המסך.
+const Arrow=({right})=><svg width="18" height="10" viewBox="0 0 18 10" aria-hidden="true" style={{transform:right?'none':'scaleX(-1)'}}><path d="M1 1l4 4-4 4M8 1l4 4-4 4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/></svg>;
+
 export default function PlayerBar({work,onRename,file,pedal,onConnectPedal,saved,src,handle,reopen,openAudio,onPickFile,
   cur,dur,playing,jump,toggle,rate,setRate,seekTo,err,children,onRange,isVideo,videoSize,hideVideo,setVideo}){
   const rg=rangeOf(work.meta);
@@ -28,10 +32,10 @@ export default function PlayerBar({work,onRename,file,pedal,onConnectPedal,saved
             <input id="wsAudioIn" type="file" accept="audio/*,video/*" hidden onChange={e=>{const f=e.target.files[0];e.target.value='';if(f)onPickFile(f);}}/>
           </div>
           :<><div className="pl-clock" dir="ltr" title="איפה את בהקלטה"><b>{fmtTime(cur,dur>=3600)}</b><span> / {fmtTime(dur,dur>=3600)}</span>{dur?<small>{Math.round(pct)}%</small>:null}</div>
-          <div className="pl-btns">
-            {[15,10,5].map(s=><button key={'b'+s} className="pbtn" onClick={()=>jump(-s)} title={'אחורה (ימינה) '+s+' שניות'}>»<small>{s}s</small></button>)}
+          <div className="pl-btns" dir="rtl">
+            {[15,10,5].map(s=><button key={'b'+s} className="pbtn" onClick={()=>jump(-s)} title={'אחורה (ימינה) '+s+' שניות'}><Arrow right/><small>{s}s</small></button>)}
             <button className="pbtn play" onClick={toggle} title="הפעלה ועצירה">{playing?'❚❚':'▶'}</button>
-            {[5,10,15].map(s=><button key={'f'+s} className="pbtn" onClick={()=>jump(s)} title={'קדימה (שמאלה) '+s+' שניות'}>«<small>{s}s</small></button>)}
+            {[5,10,15].map(s=><button key={'f'+s} className="pbtn" onClick={()=>jump(s)} title={'קדימה (שמאלה) '+s+' שניות'}><Arrow/><small>{s}s</small></button>)}
             <select className="rate" value={String(rate)} onChange={e=>setRate(+e.target.value)} title="מהירות">
               {[0.5,0.6,0.7,0.8,0.9,1,1.1,1.2,1.3,1.5,1.75,2].map(v=><option key={v} value={String(v)}>×{v}</option>)}
             </select>
