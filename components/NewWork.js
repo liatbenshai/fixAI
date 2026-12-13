@@ -12,6 +12,8 @@ import FieldsForm,{useTemplateFields} from './FieldsForm.js';
 import {canPick,pickAudio,audioDuration,saveHandle,mb} from '../lib/audio.js';
 import {parseFull,shortOf} from '../lib/names.js';
 import {ROLE_SUGGEST,genderOfRole,ordWord} from '../lib/speakerHints.js';
+import RangeInputs from './work/RangeInputs.js';
+import {rangeOf,metaWithRange} from '../lib/range.js';
 import {ConvContext,RecorderSheetInput,SmartPanel} from './SpeakerExtras.js';
 import {tnameOf,roleOfC} from './work/SmartRedo.js';
 
@@ -46,6 +48,7 @@ export function NewWork({rules,settings,setSettings,folderId,onCreated,onCancel}
   // סוג השיחה ורמזים, דף מקליט, וסיכום הזיהוי החכם
   const [ctx,setCtx]=useState(()=>{const f=folders.find(x=>x.id===folderId);return {type:(f&&f.ctxType)||'',notes:''};});
   const [sheet,setSheet]=useState(null);
+  const [rng,setRng]=useState(['','']);   // תמלול חלקי: התחלה וסיום כפי שהוקלדו
   const [smartSum,setSmartSum]=useState(null);
   function newFolder(){
     const n=prompt('שם התיקייה (למשל שם הלקוח):');if(!n||!n.trim())return;
@@ -134,6 +137,7 @@ export function NewWork({rules,settings,setSettings,folderId,onCreated,onCancel}
       fName:baseName(audio.file.name),fLen:audio.duration?fmtTime(audio.duration,true):'',
       audioName:audio.file.name,audioSize:audio.file.size,duration:audio.duration,
       client:names,scratch:true,vars:Object.keys(wVars).length?wVars:undefined,ctx:ctxMeta()};
+    {const mr=metaWithRange(meta,rng[0],rng[1]);if(mr&&mr.range)meta.range=mr.range;}
     const w=await createWork({name:name.trim()||baseName(audio.file.name)||'עבודה ללא שם',raw:'',baseline:'',html:'<p data-t="0"><br></p>',speakers,meta});
     if(audio.handle)await saveHandle(w.id,audio.handle);
     saveFolder();
@@ -164,6 +168,7 @@ export function NewWork({rules,settings,setSettings,folderId,onCreated,onCancel}
         audioName:audio?audio.file.name:'',audioSize:audio?audio.file.size:0,duration:audio?audio.duration:null,
         client:names,mapping:rows.map(({orig,name,gender,count})=>({orig,name,gender,count})),
         report:res.report,foreign:res.foreign,vars:Object.keys(wVars).length?wVars:undefined,ctx:ctxMeta(),smart:smartSum||undefined};
+      {const mr=metaWithRange(meta,rng[0],rng[1]);if(mr&&mr.range)meta.range=mr.range;}
       const w=await createWork({name:name.trim()||'עבודה ללא שם',raw,baseline:res.baseline,html:res.html,speakers:res.speakers,meta});
       if(audio&&audio.handle)await saveHandle(w.id,audio.handle);
       // הדוברים של הלקוח נשמרים בתיקייה לקבצים הבאים
@@ -215,6 +220,7 @@ export function NewWork({rules,settings,setSettings,folderId,onCreated,onCancel}
               placeholder={'שורה לכל משתתף, למשל:\nמר אלי דוקורסקי- ראש העיר\nעו"ד מימון פאר- חבר מועצה'}/>
             <div className="row"><button className="btn btn-primary btn-sm" onClick={addPasted}>הוספה לרשימה</button></div></div>}
           <ConvContext ctx={ctx} setCtx={setCtx}/>
+          <div className="row" style={{marginTop:8}}><RangeInputs range={null} onChange={(a,b)=>setRng([a,b])}/></div>
           <RecorderSheetInput sheet={sheet} setSheet={setSheet} client={client}
             onPeople={list=>{const cur=client.filter(c=>c.name.trim()||(c.full||'').trim());const add=list.filter(n=>!cur.some(c=>c.name.trim()===n||(c.full||'').includes(n))).map(n=>meeting?{...(personOf(n)||{name:n}),full:n,autoName:true}:{name:n,gender:''});setClient([...cur,...add]);}}/>
         </div>
