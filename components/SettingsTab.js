@@ -2,6 +2,7 @@
 import {OPTIONS} from '../lib/files.js';
 import {runPipeline,stripAll,DEFAULT_PARAMS} from '../lib/engine.js';
 import {useEffect,useState} from 'react';
+import {visualOf,DEFAULT_VISUAL} from '../lib/visual.js';
 import {TYPING_RULES,typingOf,tagsOf,DEFAULT_TIME_EXCEPTIONS} from '../lib/typing.js';
 import {numStylesOf} from '../lib/numbers.js';
 import {DEFAULT_PLAYER,ACTIONS,PEDAL_NAMES,connectPedal,autoConnectPedal,onPedal,onPedalStatus,pedalSupported} from '../lib/pedal.js';
@@ -65,6 +66,12 @@ function TypingCard({settings,setSettings}){
         <label style={{flex:1}}><small>תגיות בתוך משפט (צוחק, נאנח)</small>
           <textarea rows={8} style={{width:'100%'}} defaultValue={tags.inline.join('\n')} onBlur={e=>setTags('inline',e.target.value)}/></label>
       </div>
+      <h3 style={{marginTop:14}}>הערות תיאור חזותי (וידאו)</h3>
+      <p className="hint">F7 במסך העבודה, או הכפתור בצד, מוסיף שורה בלי דובר במקום שבו ההשמעה נמצאת. {'{טקסט}'} הוא מה שמקלידים, ו-{'{זמן}'} (לא חובה) הוא מיקום ההשמעה, למשל 00:12:05.</p>
+      <label style={{display:'block'}}><small>נוסח ההערה</small>
+        <input type="text" dir="rtl" style={{width:'100%'}} defaultValue={visualOf(settings).format}
+          onBlur={e=>{const v=e.target.value.trim();setSettings({visual:{...visualOf(settings),format:v.includes('{טקסט}')?v:DEFAULT_VISUAL.format}});if(!v.includes('{טקסט}'))e.target.value=DEFAULT_VISUAL.format;}}/></label>
+      <label className="opt"><input type="checkbox" checked={visualOf(settings).pause} onChange={e=>setSettings({visual:{...visualOf(settings),pause:e.target.checked}})}/><span>לעצור את ההשמעה בזמן הקלדת ההערה ולהמשיך אחריה</span></label>
     </div>
   );
 }

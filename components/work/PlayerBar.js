@@ -8,7 +8,7 @@ import {rangeOf,clock} from '../../lib/range.js';
 import {pedalSupported} from '../../lib/pedal.js';
 
 export default function PlayerBar({work,onRename,file,pedal,onConnectPedal,saved,src,handle,reopen,openAudio,onPickFile,
-  cur,dur,playing,jump,toggle,rate,setRate,seekTo,err,children,onRange}){
+  cur,dur,playing,jump,toggle,rate,setRate,seekTo,err,children,onRange,isVideo,videoSize,hideVideo,setVideo}){
   const rg=rangeOf(work.meta);
   const pct=dur?Math.min(100,cur/dur*100):0;
   return (
@@ -44,6 +44,9 @@ export default function PlayerBar({work,onRename,file,pedal,onConnectPedal,saved
           onChange={e=>seekTo(+e.target.value)} style={{'--p':pct+'%'}}/>}
 
         {children}
+        {isVideo&&src&&<div className="pl-meta" style={{margin:'2px 0 6px'}}>
+          וידאו: <select value={videoSize} onChange={e=>setVideo({videoSize:e.target.value})} title="גודל החלון"><option value="s">קטן</option><option value="m">בינוני</option><option value="l">גדול</option></select>
+          {' '}<button className="lnk" onClick={()=>setVideo({hideVideo:!hideVideo})}>{hideVideo?'להציג את התמונה':'להסתיר את התמונה (הקול ממשיך)'}</button></div>}
         {err&&<div className="pl-err">{err}</div>}
       </div>
   );
