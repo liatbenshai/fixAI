@@ -19,6 +19,7 @@ import {followCaretWindow} from '../lib/typewriter.js';
 import {fmtTime} from '../lib/doc.js';
 import {convertText,numStylesOf,mergeNumStyles} from '../lib/numbers.js';
 import {typingBeforeKey,typingAfterWord,numbersOnLeave,typingOf,prePassOf} from '../lib/typing.js';
+import {rangeNote} from '../lib/range.js';
 
 // דובר בלי שם: מספור נפרד לכל מין, לפי סדר ההופעה
 function autoLabels(rows){
@@ -256,7 +257,7 @@ export default function FixTab({rules,settings,setSettings,refreshRules,work=nul
   }
   async function downloadDocx(){
     const warn=await exportWord({settings,paras:previewParas(),templateId:tplId,
-      info:{fName:meta.fName.trim(),fDate:meta.fDate.trim(),fLen:meta.fLen.trim(),order:orderOf(settings,work,(meta.fOrder||'').trim()).trim(),workName:work?work.name:'',vars:work?varsFor(settings,workR.current):looseVars,fullNames:work?fullNamesFor(settings,workR.current,workR.current.speakers):null}});
+      info:{fName:meta.fName.trim(),fDate:meta.fDate.trim(),fLen:meta.fLen.trim(),order:orderOf(settings,work,(meta.fOrder||'').trim()).trim(),workName:work?work.name:'',rangeNote:work?rangeNote(work.meta):'',vars:work?varsFor(settings,workR.current):looseVars,fullNames:work?fullNamesFor(settings,workR.current,workR.current.speakers):null}});
     if(warn)setMsg(warn);
     learnNow(true);
   }

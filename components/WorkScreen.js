@@ -3,6 +3,7 @@ import {useEffect,useRef,useState,useCallback,useMemo} from 'react';
 import {readParas,learnEdits,fmtTime,withCodes,headingOf} from '../lib/doc.js';
 import {parseLines,tsSeconds} from '../lib/engine.js';
 import {CODES,colorOf,codeFor} from '../lib/speakers.js';
+import {rangeOf,metaWithRange} from '../lib/range.js';
 import {canPick,pickAudio,reopenHandle,loadHandle,saveHandle} from '../lib/audio.js';
 import {autoCorrectAtCaret,isTrigger,useAutocorrect} from '../lib/autocorrect.js';
 import {typingBeforeKey,typingAfterWord,numbersOnLeave,typingOf,tagsOf,insertTag,endsWithMark,applyNumStyles,undoNumStyles} from '../lib/typing.js';
@@ -219,9 +220,14 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
   const a=()=>au.current;
   const play=()=>{const x=a();if(x&&x.src)x.play().catch(()=>{});};
   const pause=()=>{const x=a();if(!x||x.paused)return;x.pause();x.currentTime=Math.max(0,x.currentTime-(+Pref.current.backOnPause||0));};
-  const toggle=()=>{const x=a();if(!x||!x.src)return;x.paused?play():pause();};
-  const jump=s=>{const x=a();if(x&&x.src)x.currentTime=Math.max(0,Math.min(x.duration||1e9,x.currentTime+s));};
-  const seekTo=t=>{const x=a();if(x&&x.src&&t!=null)x.currentTime=Math.max(0,t);};
+  const toggle=()=>{const x=a();if(!x||!x.src)return;if(x.paused){const r=rangeNow();if(r&&(x.currentTime<r.start||(r.end!=null&&x.currentTime>=r.end-0.05)))x.currentTime=r.start;}x.paused?play():pause();};
+  // תמלול חלקי: ההשמעה נשארת בין תחילת הטווח לסופו
+  const rangeNow=()=>rangeOf(workR.current.meta);
+  const clampT=t=>{const r=rangeNow();if(!r)return Math.max(0,t);const x=a(),lim=r.end!=null?r.end:(x&&x.duration)||1e9;return Math.max(r.start,Math.min(lim,t));};
+  const jump=s=>{const x=a();if(x&&x.src)x.currentTime=clampT(Math.min(x.duration||1e9,x.currentTime+s));};
+  const seekTo=t=>{const x=a();if(x&&x.src&&t!=null)x.currentTime=clampT(t);};
+  const setRange=(sv,ev)=>{const nm=metaWithRange(workR.current.meta,sv,ev);if(!nm)return;onSave({meta:nm}).catch(()=>{});
+    const r=rangeOf(nm),x=a();if(r&&x&&x.src&&(x.currentTime<r.start||(r.end!=null&&x.currentTime>=r.end)))x.currentTime=r.start;};
 
   // פדל: לחיצה על רגל קדימה/אחורה קופצת, ורגל לחוצה ממשיכה לקפוץ
   useEffect(()=>{
@@ -272,6 +278,7 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
   }
   function onTime(){
     const x=a();if(!x)return;setCur(x.currentTime);
+    {const r=rangeNow();if(r&&!x.paused&&r.end!=null&&x.currentTime>=r.end){x.pause();x.currentTime=r.end;setMsg('ההשמעה נעצרה בסוף הטווח שהוגדר לתמלול');}}
     if(audioRestored.current&&here.current)here.current.t=+x.currentTime.toFixed(1);
     const {ps,ts}=times();
     let i=-1;for(let k=0;k<ts.length;k++){if(ts[k]<=x.currentTime+0.05)i=k;else break;}
@@ -948,10 +955,10 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
       <PlayerBar work={work} onRename={v=>onSave({name:v}).catch(()=>{})} file={file} pedal={pedal} onConnectPedal={()=>connectPedal().catch(e=>setErr(e.message))}
         saved={saved} src={src} handle={handle} reopen={reopen} openAudio={openAudio} onPickFile={loadFile}
         cur={cur} dur={dur} playing={playing} jump={jump} toggle={toggle} rate={P.rate||1}
-        setRate={v=>setSettings({player:{...(settings.player||{}),rate:v}})} seekTo={seekTo} err={err}>
+        setRate={v=>setSettings({player:{...(settings.player||{}),rate:v}})} seekTo={seekTo} err={err} onRange={setRange}>
         <audio ref={au} src={src||undefined} preload="auto" onTimeUpdate={onTime} onPlay={()=>setPlaying(true)} onPause={()=>{setPlaying(false);setTimeout(()=>savePos(true),50);}}
           onLoadedMetadata={e=>{if(isFinite(e.target.duration)){setDur(e.target.duration);audioMeta(e.target.duration);}e.target.playbackRate=+P.rate||1;timesCache.current=null;
-            if(!audioRestored.current){audioRestored.current=true;const lp=lastPosOf();if(lp&&lp.t&&lp.t<(e.target.duration||1e9))e.target.currentTime=lp.t;}}}
+            if(!audioRestored.current){audioRestored.current=true;const lp=lastPosOf();if(lp&&lp.t&&lp.t<(e.target.duration||1e9))e.target.currentTime=lp.t;{const r=rangeNow();if(r&&(e.target.currentTime<r.start||(r.end!=null&&e.target.currentTime>r.end)))e.target.currentTime=r.start;}}}}
           onError={()=>src&&setErr('הדפדפן לא מצליח לנגן את הקובץ הזה. אם זה WMA, צריך להמיר אותו ל-MP3 או M4A.')}/>
       </PlayerBar>
 

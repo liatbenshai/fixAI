@@ -3,10 +3,13 @@
 // רק תצוגה: כל הפעולות מגיעות ממסך העבודה. children = תגית ה-audio עצמה.
 import {fmtTime} from '../../lib/doc.js';
 import {mb} from '../../lib/audio.js';
+import RangeInputs from './RangeInputs.js';
+import {rangeOf,clock} from '../../lib/range.js';
 import {pedalSupported} from '../../lib/pedal.js';
 
 export default function PlayerBar({work,onRename,file,pedal,onConnectPedal,saved,src,handle,reopen,openAudio,onPickFile,
-  cur,dur,playing,jump,toggle,rate,setRate,seekTo,err,children}){
+  cur,dur,playing,jump,toggle,rate,setRate,seekTo,err,children,onRange}){
+  const rg=rangeOf(work.meta);
   const pct=dur?Math.min(100,cur/dur*100):0;
   return (
       <div className="player">
@@ -33,6 +36,10 @@ export default function PlayerBar({work,onRename,file,pedal,onConnectPedal,saved
               {[0.5,0.6,0.7,0.8,0.9,1,1.1,1.2,1.3,1.5,1.75,2].map(v=><option key={v} value={String(v)}>×{v}</option>)}
             </select>
           </div></>}
+        {src&&<div className="pl-range" style={{margin:'4px 0'}}>
+          <RangeInputs compact key={work.id+'|'+(rg?rg.start+'-'+rg.end:'')} range={rg} onChange={onRange}/>
+          {rg&&<div className="pl-meta" style={{color:'#ffd27a',fontWeight:600}} dir="rtl">⚠ תמלול חלקי: ההשמעה מוגבלת ל-{clock(rg.start)} עד {rg.end!=null?clock(rg.end):'סוף ההקלטה'} ונעצרת בסיום הטווח</div>}
+        </div>}
         {src&&<input className="seek" type="range" min={0} max={dur||0} step={0.1} value={cur} dir="ltr"
           onChange={e=>seekTo(+e.target.value)} style={{'--p':pct+'%'}}/>}
 
