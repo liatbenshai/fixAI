@@ -19,7 +19,7 @@ export function useFindReplace({ed,dirty,recount}){
   function closeFind(){
     const r=frRanges.current[frCur.current];
     clearPaint();setFr(null);frRanges.current=[];
-    ed.current.focus();
+    ed.current.focus({preventScroll:true});
     if(r){try{const c=r.cloneRange();c.collapse(false);const s=getSelection();s.removeAllRanges();s.addRange(c);}catch(e){}}
   }
   function refind(keep){

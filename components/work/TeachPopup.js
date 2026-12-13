@@ -7,6 +7,7 @@ import {addRules,updateRule} from '../../lib/db.js';
 import {tokens,ctxMatch,ctxLabel} from '../../lib/learn.js';
 import {textNodes} from '../../lib/applyRules.js';
 import {addOkWords,isWord} from '../../lib/hebDict.js';
+import {captureView,restoreView} from './dom.js';
 
 // הטקסט שלפני/אחרי צומת בפסקה שלו
 function textBeforeNode(n){const p=n.closest('p');const r=document.createRange();r.setStart(p,0);r.setEndBefore(n);return r.toString();}
@@ -31,26 +32,33 @@ function pickText(ed){
   return {text:text.replace(/^[,.;:!?"'()]+|[,.;:!?"'()]+$/g,''),prev,next,prevs:bt.slice(-4),nexts:at.slice(0,4)};
 }
 
-export function useTeachPopup({ed,rules,settings,setSettings,refreshRules,setMsg,dirty,recount,onUndoPoint}){
+export function useTeachPopup({ed,rules,settings,setSettings,refreshRules,setMsg,dirty,recount,onUndoPoint,pageRef,onDone}){
   const [open,setOpen]=useState(false);
   const [w,setW]=useState('');const [to,setTo]=useState('');const [scope,setScope]=useState('all');
-  const [pn,setPn]=useState({prev:'',next:'',prevs:[],nexts:[]});const [width,setWidth]=useState(3);const [err,setErr]=useState('');
-  const toRef=useRef(null),range=useRef(null);
+  const [pn,setPn]=useState({prev:'',next:'',prevs:[],nexts:[]});const [bef,setBef]=useState('');const [aft,setAft]=useState('');const [err,setErr]=useState('');
+  const toRef=useRef(null),range=useRef(null),view=useRef(null);
   function start(){
     const sel=getSelection();range.current=sel.rangeCount?sel.getRangeAt(0).cloneRange():null;
+    view.current=captureView(ed.current,pageRef&&pageRef.current);
     const p=pickText(ed.current);setW(p.text);setTo(p.text);setPn(p);
+    // תנאי הקשר ניתנים לעריכה: מילה לפני ומילה אחרי (אפשר כמה מילים, או להשאיר ריק)
+    setBef(p.prevs.slice(-1).join(' '));setAft(p.nexts.slice(0,1).join(' '));
     // מילה תקינה בעברית (עוגנים, גנים): ברירת המחדל היא רק בהקשר הזה. מילה שלא קיימת (מועץ): תמיד
     setScope(p.text&&isWord(p.text)===true?(p.prevs.length?'b':p.nexts.length?'a':'all'):'all');setErr('');setOpen(true);
     setTimeout(()=>{if(toRef.current){toRef.current.focus();toRef.current.select();}},0);
   }
-  function close(){
-    setOpen(false);ed.current.focus();
-    if(range.current){const s=getSelection();s.removeAllRanges();s.addRange(range.current);}
+  // סוגרים בלי לקפוץ לתחילת התמליל: הגלילה והסמן חוזרים למקום, וההקלטה מתיישרת למקום התיקון
+  function close(changed){
+    setOpen(false);
+    restoreView(ed.current,pageRef&&pageRef.current,view.current);
+    if(changed&&onDone)onDone();
   }
   // מתקן בכל התמליל הפתוח. מחזיר כמה מקומות
-  const ctxKey=(scope,pn,width=3)=>{
-    const pv=pn.prevs.slice(-width).join(' '),nx=pn.nexts.slice(0,width).join(' ');
-    return scope==='ctx'?'c:'+pv+'|'+nx:scope==='b'?'b:'+pv:scope==='a'?'a:'+nx:'';
+  // המפתח לפי מה שכתוב בשדות: לפני ואחרי (שניהם = שני הצדדים). ריק = בכל מקום
+  const ctxKey=(scope)=>{
+    if(scope==='all')return '';
+    const b=tokens(bef).join(' '),a=tokens(aft).join(' ');
+    return b&&a?'c:'+b+'|'+a:b?'b:'+b:a?'a:'+a:'';
   };
   function applyHere(wrong,right,key){
     const re=new RegExp('(?<!['+W+'])'+esc(wrong)+'(?!['+W+'])','g');let n=0;
@@ -78,8 +86,8 @@ export function useTeachPopup({ed,rules,settings,setSettings,refreshRules,setMsg
     if(!wrong||!right||wrong===right){setErr('צריך לכתוב מה המילה צריכה להיות.');return;}
     setErr('');
     try{
-      const key=ctxKey(scope,pn,width);
-      if(scope!=='all'&&key.length<=3)throw new Error('אין מילים סביב המילה, אז אי אפשר ללמוד לפי הקשר. כדאי לבחור "תמיד".');
+      const key=ctxKey(scope);
+      if(scope!=='all'&&!key)throw new Error('כדי ללמוד לפי הקשר צריך לכתוב מילה לפני או מילה אחרי. אחרת בחרי "תמיד".');
       if(!key){
         const ex=rules.find(r=>r.source==='manual'&&r.wrong===wrong);
         if(ex)await updateRule(ex.id,{right,mode:'always',word:true});
@@ -96,15 +104,15 @@ export function useTeachPopup({ed,rules,settings,setSettings,refreshRules,setMsg
       onUndoPoint&&onUndoPoint();
       const n=applyHere(wrong,right,key);
       refreshRules&&refreshRules();recount&&recount();dirty&&dirty();
-      close();
+      close(true);
       setMsg(`למדתי: "${wrong}" ← "${right}"${key?' ('+ctxLabel(key)+')':''}. תוקן ב-${n} מקומות בתמליל, ומעכשיו גם בכל עבודה חדשה${key?'. במקומות אחרים המילה לא תשתנה':''}.`);
     }catch(e){setErr('לא הצלחתי לשמור: '+e.message);}
   }
   async function teachOk(){
     const word=w.trim();if(!word)return;
     try{
-      const key=ctxKey(scope,pn,width);
-      if(scope!=='all'&&key.length<=3)throw new Error('אין מילים סביב המילה, אז אי אפשר ללמוד לפי הקשר. כדאי לבחור "תמיד".');
+      const key=ctxKey(scope);
+      if(scope!=='all'&&!key)throw new Error('כדי ללמוד לפי הקשר צריך לכתוב מילה לפני או מילה אחרי. אחרת בחרי "תמיד".');
       let n=0;
       if(!key){
         const ok=[...new Set([...(settings.okWords||[]),word])];
@@ -126,7 +134,7 @@ export function useTeachPopup({ed,rules,settings,setSettings,refreshRules,setMsg
         });
       }
       ed.current.normalize();refreshRules&&refreshRules();recount&&recount();dirty&&dirty();
-      close();setMsg(key?`"${word}" תקינה ${ctxLabel(key)}. במקומות אחרים המערכת תציע תיקון (סימון) ולא תחליף לבד${n?`. ירדו ${n} סימונים`:''}.`:`"${word}" תקינה: לא תסומן ולא תתוקן יותר${n?`. ירדו ${n} סימונים`:''}.`);
+      close(true);setMsg(key?`"${word}" תקינה ${ctxLabel(key)}. במקומות אחרים המערכת תציע תיקון (סימון) ולא תחליף לבד${n?`. ירדו ${n} סימונים`:''}.`:`"${word}" תקינה: לא תסומן ולא תתוקן יותר${n?`. ירדו ${n} סימונים`:''}.`);
     }catch(e){setErr('לא הצלחתי לשמור: '+e.message);}
   }
   const el=(open&&<div className="ws-modal-bg" onMouseDown={e=>{if(e.target===e.currentTarget)close();}}>
@@ -138,11 +146,12 @@ export function useTeachPopup({ed,rules,settings,setSettings,refreshRules,setMsg
         onKeyDown={e=>{if(e.key==='Enter'){e.preventDefault();teachFix();}if(e.key==='Escape')close();}}/>
       <div className="tip" style={{marginTop:6}}>
         <label><input type="radio" checked={scope==='all'} onChange={()=>setScope('all')}/> תמיד</label>
-        {pn.prevs.length>0&&<label style={{display:'block'}}><input type="radio" checked={scope==='b'} onChange={()=>setScope('b')}/> רק בהקשר: כשלפניה "{pn.prevs.slice(-width).join(' ')}"</label>}
-        {pn.nexts.length>0&&<label style={{display:'block'}}><input type="radio" checked={scope==='a'} onChange={()=>setScope('a')}/> רק בהקשר: כשאחריה "{pn.nexts.slice(0,width).join(' ')}"</label>}
-        {pn.prevs.length>0&&pn.nexts.length>0&&<label style={{display:'block'}}><input type="radio" checked={scope==='ctx'} onChange={()=>setScope('ctx')}/> רק בהקשר: משני הצדדים ("{pn.prevs.slice(-width).join(' ')} {w||'___'} {pn.nexts.slice(0,width).join(' ')}")</label>}
-        {scope!=='all'&&<label style={{display:'block'}}>כמה מילים בהקשר: <select value={width} onChange={e=>setWidth(+e.target.value)}>{[1,2,3,4].map(k=><option key={k} value={k}>{k}</option>)}</select>
-          <small> (יותר מילים = צר ומדויק יותר, למשל "מסחרי שאין בו" ולא רק "שאין בו")</small></label>}
+        <label style={{display:'block'}}><input type="radio" checked={scope!=='all'} onChange={()=>setScope(bef&&aft?'ctx':bef?'b':aft?'a':'a')}/> רק בהקשר: כשיש מילה לפני ו/או אחרי (התיקון רק על המילה שכתבת למעלה, לא על כל הצירוף)</label>
+        {scope!=='all'&&<div style={{display:'flex',gap:6,marginTop:4,alignItems:'center'}}>
+          <span>לפני:</span><input className="search" style={{flex:1}} placeholder="ריק = לא משנה" value={bef} onChange={e=>{const v=e.target.value;setBef(v);setScope(v.trim()&&aft.trim()?'ctx':v.trim()?'b':'a');}}/>
+          <span>אחרי:</span><input className="search" style={{flex:1}} placeholder="ריק = לא משנה" value={aft} onChange={e=>{const v=e.target.value;setAft(v);setScope(bef.trim()&&v.trim()?'ctx':v.trim()?'a':'b');}}/>
+        </div>}
+        {scope!=='all'&&<small>למשל: המילה "{w||'___'}" ← "{to||'___'}", כשאחריה "{aft||'___'}". אם מלאות שתי המילים, שתיהן חייבות להתאים.</small>}
       </div>
       <div className="row" style={{marginTop:8}}>
         <button className="btn btn-primary btn-sm" onClick={teachFix}>ללמד ולתקן בכל התמליל</button>

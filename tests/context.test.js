@@ -54,3 +54,13 @@ test('a word fixed only in one context is not flagged elsewhere',()=>{
   fn('ההצעה הושאר פה אחד. הכסף הושאר בבנק.',ls);
   assert.deepStrictEqual(ls,{auto:1,flag:0});
 });
+
+// כלל הקשר שהמשתמשת כותבת בעצמה: "תלש" ← "תלש" רק כשאחריה "דף"
+import {ctxMatch as _cm,tokens as _tk} from '../lib/learn.js';
+import _t from 'node:test';import _a from 'node:assert/strict';
+_t('custom context: only when next word matches',()=>{
+  _a.ok(_cm('a:דף',_tk('הוא'),_tk('דף ממחברת')));
+  _a.ok(!_cm('a:דף',_tk('הוא'),_tk('ספר ממחברת')));
+  _a.ok(_cm('c:הוא|דף',_tk('אז הוא'),_tk('דף ממחברת')));
+  _a.ok(!_cm('c:הוא|דף',_tk('אז היא'),_tk('דף ממחברת')));
+});
