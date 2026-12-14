@@ -40,7 +40,7 @@
 [data-theme=calm] .pbtn,[data-theme=calm] .rate{background:#fff;border:1px solid var(--line);color:var(--primary-dark)}
 [data-theme=calm] .pbtn:hover{background:var(--chip)}
 [data-theme=calm] .pbtn.play{background:var(--primary);color:#fff;box-shadow:0 4px 14px rgba(43,95,180,.3)}
-[data-theme=calm] .seek{background:linear-gradient(90deg,var(--primary) var(--p),#e5e8ee var(--p))}
+[data-theme=calm] .seek{background:linear-gradient(270deg,var(--primary) var(--p),#e5e8ee var(--p))}
 [data-theme=calm] .seek::-webkit-slider-thumb{background:var(--primary)}
 [data-theme=calm] .ws-page{background:var(--bg)}
 [data-theme=calm] #editor{border-radius:6px;box-shadow:0 1px 3px rgba(16,24,40,.08)}
@@ -69,7 +69,7 @@
 [data-theme=brand] .pbtn,[data-theme=brand] .rate{background:#0b2342;border-color:#2c4f7c;color:#eaf2fb}
 [data-theme=brand] .pbtn:hover{background:#163a66}
 [data-theme=brand] .pbtn.play{background:var(--accent);color:var(--navy);box-shadow:0 0 18px rgba(90,169,240,.45)}
-[data-theme=brand] .seek{background:linear-gradient(90deg,var(--accent) var(--p),#09203d var(--p))}
+[data-theme=brand] .seek{background:linear-gradient(270deg,var(--accent) var(--p),#09203d var(--p))}
 [data-theme=brand] .ws-page{background:#e4eaf2}
 [data-theme=brand] #editor p.now{background:#edf5fe;box-shadow:inset -3px 0 0 var(--accent)}
 [data-theme=brand] .ws-side{background:#f3f6fa}
@@ -99,7 +99,7 @@
 [data-theme=night] .pl-meta{color:var(--muted)}
 [data-theme=night] .pbtn,[data-theme=night] .rate{background:var(--chip);border-color:var(--line);color:var(--ink)}
 [data-theme=night] .pbtn.play{background:var(--primary);color:#0e1520;box-shadow:none}
-[data-theme=night] .seek{background:linear-gradient(90deg,var(--primary) var(--p),#273242 var(--p))}
+[data-theme=night] .seek{background:linear-gradient(270deg,var(--primary) var(--p),#273242 var(--p))}
 [data-theme=night] .ws-page{background:var(--bg)}
 [data-theme=night] #editor{background:#1a212c;color:#d6dee8;box-shadow:none;border:1px solid var(--line)}
 [data-theme=night] #editor p::before{color:#5f6d7e}

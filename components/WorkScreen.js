@@ -24,6 +24,8 @@ import PreCheckCard from './work/PreCheck.js';
 import SmartRedo from './work/SmartRedo.js';
 import ApplyRules from './work/ApplyRules.js';
 import NameSpeaker from './work/NameSpeaker.js';
+import SectionsPanel from './work/SectionsPanel.js';
+import {listSections,sectionOf,headingText,resequence} from '../lib/sections.js';
 import {planRules,applyPlan} from '../lib/applyRules.js';
 import {findIssues} from '../lib/precheck.js';
 import {loadDict,isWord,addOkWords} from '../lib/hebDict.js';
@@ -86,11 +88,23 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
   const dirty=useCallback(()=>{
     unsaved.current=true;timesCache.current=null;setSaved('שומרת...');
     clearTimeout(saveT.current);saveT.current=setTimeout(flush,2000);
+    clearTimeout(headT.current);headT.current=setTimeout(()=>refreshHeads(),700);
   },[flush]);
   const recount=useCallback(()=>{
     const c={};ed.current&&ed.current.querySelectorAll('b.sp').forEach(b=>{const n=b.textContent.replace(/:\s*$/,'');c[n]=(c[n]||0)+1;});
-    setCounts(c);
+    setCounts(c);refreshHeads();
   },[]);
+  // סעיפי הישיבה לפאנל: נקראים מהעורך אחרי כל שינוי מבני, ובדיחוי אחרי הקלדה (כותרת שנערכה)
+  const [heads,setHeads]=useState([]);const [activeHead,setActiveHead]=useState(null);
+  const headT=useRef(null),actT=useRef(null);
+  function refreshHeads(){if(!ed.current)return;setHeads(listSections(ed.current));pickActive();}
+  function pickActive(){
+    clearTimeout(actT.current);
+    actT.current=setTimeout(()=>{
+      const r=lastCaret.current;if(!ed.current||!r||!ed.current.contains(r.startContainer))return;
+      setActiveHead(sectionOf(ed.current,paraOf(r.startContainer,ed.current)));
+    },250);
+  }
 
   /* ---------- טעינה ---------- */
   // גיבוי מקומי שלא הגיע לענן: מציעים לשחזר
@@ -174,6 +188,7 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
   const posSaved=useRef(0),audioRestored=useRef(false);
   // המקום הידוע האחרון נשמר כל הזמן ב-ref, כי ביציאה מהמסך העורך והנגן כבר לא קיימים
   const here=useRef(null);
+  const lastCaret=useRef(null);
   function track(){
     const prev=here.current||lastPosOf()||{};
     const pos={t:prev.t||0,p:prev.p,o:prev.o};
@@ -201,7 +216,7 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
       onSave({meta:{...(workR.current.meta||{}),lastPos:pos}}).catch(()=>{});}
   }
   useEffect(()=>{
-    const onSel=()=>{const g=getSelection();if(ed.current&&g.rangeCount&&ed.current.contains(g.anchorNode)){track();selRange.current=g.isCollapsed?null:g.getRangeAt(0).cloneRange();}};
+    const onSel=()=>{const g=getSelection();if(ed.current&&g.rangeCount&&ed.current.contains(g.anchorNode)){track();lastCaret.current=g.getRangeAt(0).cloneRange();pickActive();selRange.current=g.isCollapsed?null:g.getRangeAt(0).cloneRange();}};
     document.addEventListener('selectionchange',onSel);
     // שמירה במחשב הזה כל כמה שניות, למקרה שהחלון נסגר פתאום
     const iv=setInterval(()=>{if(here.current)try{localStorage.setItem(lpKey,JSON.stringify({...posOut(here.current),at:Date.now()}));}catch(e){}},5000);
@@ -994,13 +1009,71 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
   }
 
   const m0=work.meta||{};
+  /* ---------- סעיפים (ישיבות): הוספת כותרת במקום הסמן או במקום שבו ההקלטה עומדת ---------- */
+  function addSection(title,lvl,where){
+    const root=ed.current;if(!root)return;
+    let before=null,t=null;                       // before: הפסקה שהכותרת נכנסת לפניה (null = בסוף)
+    const x=a();
+    if(where==='play'&&x&&x.src){
+      const {ps,ts}=times();t=x.currentTime;
+      const i=ts.findIndex(v=>v>t+0.05);before=i<0?null:ps[i];
+    }else{
+      const r=lastCaret.current;
+      const p=r&&root.contains(r.startContainer)?paraOf(r.startContainer,root):null;
+      if(p&&!p.classList.contains('h1')&&!p.classList.contains('h2')&&!p.classList.contains('h3')){
+        const rest=textAfter(p,r.startContainer,r.startOffset).trim();
+        if(!rest)before=p.nextElementSibling;
+        else if(!textBefore(p,r.startContainer,r.startOffset).trim())before=p;
+        else{ // באמצע פסקה: מפצלים, והמשך הפסקה (עם אותו דובר) יורד אחרי הכותרת
+          const b=spOf(p),sp=b&&spRef.current.find(o=>o.name===b.textContent.replace(/:\s*$/,''));
+          const np=splitAt(p,r.startContainer,r.startOffset);if(sp)setSpeakerOn(np,sp);before=np;
+        }
+      }else if(p)before=p.nextElementSibling;
+    }
+    const tt=before?timeAt(before):(t!=null?t:(x&&x.src?x.currentTime:null));
+    const h=document.createElement('p');h.className='h'+lvl;
+    h.textContent=headingText(root,before,lvl,title);
+    if(tt!=null)h.dataset.t=String(Math.round(tt*10)/10);
+    root.insertBefore(h,before);
+    const renum=resequence(root);
+    recount();dirty();setMsg(renum?'הסעיף נוסף, והמספור של הסעיפים שאחריו עודכן.':'הסעיף נוסף לתמליל.');
+    h.scrollIntoView({block:'center',behavior:'smooth'});
+    h.classList.add('flash');setTimeout(()=>h.classList.remove('flash'),1600);
+  }
+  function goSection(el){
+    if(!el||!ed.current.contains(el))return;
+    el.scrollIntoView({block:'center',behavior:'smooth'});
+    const c=document.createRange();c.selectNodeContents(el);c.collapse(false);const sel=getSelection();sel.removeAllRanges();sel.addRange(c);
+    if(src){const t=timeAt(el);if(t!=null)seekTo(Math.max(0,t-1));}
+  }
+  /* ---------- מצב מסך מלא: רק התמליל והנגן. הבחירה נשמרת בהגדרות ---------- */
+  const focusOn=!!P.focus;
+  const setFocus=on=>{
+    setSettings({player:{...(settings.player||{}),focus:on}});
+    try{if(on&&!document.fullscreenElement&&document.documentElement.requestFullscreen)document.documentElement.requestFullscreen().catch(()=>{});
+      else if(!on&&document.fullscreenElement)document.exitFullscreen().catch(()=>{});}catch(e){}
+  };
+  const setFocusR=useRef(setFocus);setFocusR.current=setFocus;
+  useEffect(()=>{
+    document.body.classList.toggle('ws-focus',focusOn);
+    return ()=>document.body.classList.remove('ws-focus');
+  },[focusOn]);
+  useEffect(()=>{
+    if(!focusOn)return;
+    // Esc יוצא מהמצב (אם פתוח חלון או שורת חיפוש, ה-Esc שלהם נסגר קודם ולא מגיע לכאן)
+    const onKey=e=>{if(e.key==='Escape'&&!e.defaultPrevented&&!document.querySelector('.findbar,.modal,.popup'))setFocusR.current(false);};
+    // יציאה ממסך מלא של הדפדפן (Esc שלו) מחזירה גם את הפריסה הרגילה
+    const onFs=()=>{if(!document.fullscreenElement)setFocusR.current(false);};
+    window.addEventListener('keydown',onKey);document.addEventListener('fullscreenchange',onFs);
+    return ()=>{window.removeEventListener('keydown',onKey);document.removeEventListener('fullscreenchange',onFs);};
+  },[focusOn]);
   const isVid=isVideoFile(file);
   const Media=isVid?'video':'audio';
   const vsize=P.videoSize||'m';
   const vprops=isVid?{className:'pl-video vs-'+vsize+((noPic||P.hideVideo)?' off':''),playsInline:true,onClick:toggle,title:'לחיצה: הפעלה ועצירה'}:{};
   return (
-    <div className="ws">
-      <PlayerBar work={work} onRename={v=>onSave({name:v}).catch(()=>{})} file={file} pedal={pedal} onConnectPedal={()=>connectPedal().catch(e=>setErr(e.message))}
+    <div className={'ws'+(focusOn?' focus':'')}>
+      <PlayerBar focus={focusOn} onFocus={()=>setFocus(!focusOn)} work={work} onRename={v=>onSave({name:v}).catch(()=>{})} file={file} pedal={pedal} onConnectPedal={()=>connectPedal().catch(e=>setErr(e.message))}
         saved={saved} src={src} handle={handle} reopen={reopen} openAudio={openAudio} onPickFile={loadFile}
         cur={cur} dur={dur} playing={playing} jump={jump} toggle={toggle} rate={P.rate||1}
         setRate={v=>setSettings({player:{...(settings.player||{}),rate:v}})} isVideo={isVid&&!noPic} videoSize={vsize} hideVideo={!!P.hideVideo}
@@ -1033,6 +1106,7 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
         </div>
 
         <aside className="ws-side">
+          {kind==='meeting'&&<SectionsPanel heads={heads} active={activeHead} hasAudio={!!src} act={{add:addSection,go:goSection}}/>}
           <SpeakersCard speakers={speakers} kind={kind} setKind={setKind} counts={counts} roster={roster} canUndoSp={canUndoSp}
             act={{swapSpeaker,setCode,renameSpeaker,setGender,spAction,setFull,undoSp,checkGender,openSmart:()=>{flush();setSmartOpen(true);},clearSpChecks,askName,addSpeaker:askNew}}/>
           <TimeMarksCard tms={tms} goMark={goMark} delMark={delMark}/>
