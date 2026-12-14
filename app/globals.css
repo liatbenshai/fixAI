@@ -379,3 +379,47 @@ details.learned .ex{color:var(--muted,#777);font-size:12px}
 .pl-video.vs-s{height:140px}.pl-video.vs-m{height:240px}.pl-video.vs-l{height:420px}
 .pl-video.off{display:none}
 .pl-meta select{font-family:inherit;font-size:.8rem}
+
+/* ---------- פס ההתקדמות מתחיל מימין ומתקדם שמאלה (עברית) ---------- */
+.seek{direction:rtl}
+.pl-clock{direction:rtl}
+
+/* ---------- פאנל סעיפים (ישיבות) ---------- */
+.sections-card .sec-n{font-weight:400;color:var(--muted);font-size:.85em}
+.sec-list{list-style:none;margin:0 0 10px;padding:0;max-height:34vh;overflow-y:auto;display:flex;flex-direction:column;gap:2px}
+.sec-list li button{display:block;width:100%;text-align:right;background:none;border:none;border-radius:6px;padding:4px 8px;font:inherit;font-size:13px;color:var(--ink);cursor:pointer;line-height:1.4}
+.sec-list li button:hover{background:var(--chip,#eef4fb)}
+.sec-list li.lv1 button{font-weight:700}
+.sec-list li.lv3 button{padding-right:22px;font-size:12.5px}
+.sec-list li.lv2 button{padding-right:22px;font-size:12.5px;color:var(--muted);font-style:italic}
+.sec-list li.on button{background:var(--chip,#eef4fb);box-shadow:inset -3px 0 0 var(--primary,#1f5fa8)}
+.sec-add{border-top:1px solid var(--line);padding-top:10px;display:flex;flex-direction:column;gap:8px}
+.sec-add .search{width:100%}
+.sec-kinds{display:flex;gap:6px}
+.sec-kinds .chip{flex:1;padding:4px 6px;border:1px solid var(--line);border-radius:14px;background:var(--panel,#fff);color:var(--ink);font:inherit;font-size:12.5px;cursor:pointer}
+.sec-kinds .chip.on{background:var(--primary,#1f5fa8);border-color:var(--primary,#1f5fa8);color:#fff}
+.sec-where{display:flex;flex-direction:column;gap:3px;font-size:12.5px;color:var(--muted)}
+#editor p.flash{animation:secflash 1.6s ease-out}
+@keyframes secflash{0%,40%{background:#fff3b0}100%{background:transparent}}
+
+/* ---------- מצב מסך מלא: רק התמליל והנגן ---------- */
+.player .pl-focus{position:absolute;top:10px;left:16px;z-index:3;background:transparent;border:1px solid currentColor;border-radius:16px;padding:3px 12px;color:inherit;font:inherit;font-size:.78rem;cursor:pointer;opacity:.8}
+.player .pl-focus:hover{opacity:1}
+body.ws-focus .tabs,body.ws-focus .update-banner{display:none}
+[data-theme] body.ws-focus .ws,body.ws-focus .ws{height:100vh}
+.ws.focus .ws-body{grid-template-columns:1fr}
+.ws.focus .ws-side,.ws.focus .side-resize{display:none}
+.ws.focus .player.mini{padding:6px 16px 0;display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:4px 16px}
+.ws.focus .player.mini .pl-title,.ws.focus .player.mini .pl-meta,.ws.focus .player.mini .pl-range{display:none}
+.ws.focus .player.mini .pl-clock{margin:0;order:2}
+.ws.focus .player.mini .pl-clock b{font-size:1.2rem}
+.ws.focus .player.mini .pl-clock span,.ws.focus .player.mini .pl-clock small{display:none}
+.ws.focus .player.mini .pl-btns{order:1;padding-bottom:0;gap:6px}
+.ws.focus .player.mini .pl-btns .pbtn:not(.play){width:34px;height:34px}
+.ws.focus .player.mini .pl-btns .pbtn small{display:none}
+.ws.focus .player.mini .pl-btns .pbtn:nth-child(-n+2),.ws.focus .player.mini .pl-btns .pbtn:nth-child(n+6):nth-child(-n+7){display:none}
+.ws.focus .player.mini .pbtn.play{width:40px;height:40px;font-size:1rem;box-shadow:none}
+.ws.focus .player.mini .seek{order:4;flex-basis:100%;height:4px}
+.ws.focus .player.mini .pl-video{display:none}
+.ws.focus .player.mini .pl-meta:has(select){display:none}
+.ws.focus .ws-page{padding-top:12px}

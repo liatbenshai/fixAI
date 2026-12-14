@@ -12,11 +12,13 @@ import {pedalSupported} from '../../lib/pedal.js';
 const Arrow=({right})=><svg width="18" height="10" viewBox="0 0 18 10" aria-hidden="true" style={{transform:right?'none':'scaleX(-1)'}}><path d="M1 1l4 4-4 4M8 1l4 4-4 4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/></svg>;
 
 export default function PlayerBar({work,onRename,file,pedal,onConnectPedal,saved,src,handle,reopen,openAudio,onPickFile,
-  cur,dur,playing,jump,toggle,rate,setRate,seekTo,err,children,onRange,isVideo,videoSize,hideVideo,setVideo}){
+  cur,dur,playing,jump,toggle,rate,setRate,seekTo,err,children,onRange,isVideo,videoSize,hideVideo,setVideo,focus,onFocus}){
   const rg=rangeOf(work.meta);
   const pct=dur?Math.min(100,cur/dur*100):0;
   return (
-      <div className="player">
+      <div className={'player'+(focus?' mini':'')}>
+        <button type="button" className="pl-focus" onClick={onFocus} title={focus?'חזרה לתצוגה הרגילה (Esc)':'מסך מלא: רק התמליל והנגן, בלי דוברים וסעיפים'}>
+          {focus?'✕ יציאה ממסך מלא (Esc)':'⛶ מסך מלא'}</button>
         <div className="pl-title"><input className="title-in" key={work.name} defaultValue={work.name} title="לחיצה לשינוי שם העבודה"
           onBlur={e=>{const v=e.target.value.trim();if(v&&v!==work.name)onRename(v);else e.target.value=work.name;}}
           onKeyDown={e=>{if(e.key==='Enter')e.target.blur();if(e.key==='Escape'){e.target.value=work.name;e.target.blur();}}}/></div>
@@ -31,7 +33,7 @@ export default function PlayerBar({work,onRename,file,pedal,onConnectPedal,saved
             <button className="pbtn wide" onClick={openAudio}>{handle?'הקלטה אחרת':'פתיחת הקלטה'}</button>
             <input id="wsAudioIn" type="file" accept="audio/*,video/*" hidden onChange={e=>{const f=e.target.files[0];e.target.value='';if(f)onPickFile(f);}}/>
           </div>
-          :<><div className="pl-clock" dir="ltr" title="איפה את בהקלטה"><b>{fmtTime(cur,dur>=3600)}</b><span> / {fmtTime(dur,dur>=3600)}</span>{dur?<small>{Math.round(pct)}%</small>:null}</div>
+          :<><div className="pl-clock" dir="rtl" title="איפה את בהקלטה"><b dir="ltr">{fmtTime(cur,dur>=3600)}</b><span>מתוך <bdi dir="ltr">{fmtTime(dur,dur>=3600)}</bdi></span>{dur?<small dir="ltr">{Math.round(pct)}%</small>:null}</div>
           <div className="pl-btns" dir="rtl">
             {[15,10,5].map(s=><button key={'b'+s} className="pbtn" onClick={()=>jump(-s)} title={'אחורה (ימינה) '+s+' שניות'}><Arrow right/><small>{s}s</small></button>)}
             <button className="pbtn play" onClick={toggle} title="הפעלה ועצירה">{playing?'❚❚':'▶'}</button>
@@ -40,7 +42,7 @@ export default function PlayerBar({work,onRename,file,pedal,onConnectPedal,saved
               {[0.5,0.6,0.7,0.8,0.9,1,1.1,1.2,1.3,1.5,1.75,2].map(v=><option key={v} value={String(v)}>×{v}</option>)}
             </select>
           </div></>}
-        {src&&<div className="pl-range" style={{margin:'4px 0'}}>
+        {src&&rg&&<div className="pl-range" style={{margin:'4px 0'}}>
           <RangeInputs compact key={work.id+'|'+(rg?rg.start+'-'+rg.end:'')} getCur={()=>cur} range={rg} onChange={onRange}/>
           {rg&&<div className="pl-meta" style={{color:'#ffd27a',fontWeight:600}} dir="rtl">⚠ תמלול חלקי: ההשמעה מוגבלת ל-{clock(rg.start)} עד {rg.end!=null?clock(rg.end):'סוף ההקלטה'} ונעצרת בסיום הטווח</div>}
         </div>}
