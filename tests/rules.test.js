@@ -295,3 +295,8 @@ test('שלושה כבאים stays in words; one-time cleanup of wrongly learned 
   assert.strictEqual(convertBefore('הגיעו שלושה',true,{threshold:11,styles:numStylesOf({numStyles:c.numStyles})}),null);
   assert.strictEqual(cleanLearnedAfter({numStyles:c.numStyles}),null);
 });
+
+test('מיליון ומאות: "מיליון שלוש מאות" = 1.3 מיליון, גם בכתיב מליון',()=>{
+  for(const [i,o] of [['מיליון שלוש מאות','1.3 מיליון'],['מיליון מאתיים','1.2 מיליון'],['מליון שלוש מאות','1.3 מיליון'],['שני מיליון חמש מאות','2.5 מיליון'],['מיליון חמש מאות אלף','1.5 מיליון']])
+    assert.strictEqual(typed(i),o,i);
+});

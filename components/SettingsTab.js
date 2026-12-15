@@ -216,7 +216,7 @@ export default function SettingsTab({settings,setSettings}){
           </div>
           <div className="card">
             <h2>מילים רגישות לבדיקה מול ההקלטה</h2>
-            <p className="hint">מילים שטעות בהן משנה משמעות. מסומנות באדום. מפרידים בפסיקים.</p>
+            <p className="hint">אופציונלי: מילים שטעות בהן משנה משמעות (למשל "שילמתי", "לא חתמתי"). מסומנות באדום. מפרידים בפסיקים. ריק = אין סימון.</p>
             <textarea id="kwList" value={settings.kw} onChange={e=>setSettings({kw:e.target.value})}/>
           </div>
         </>}
