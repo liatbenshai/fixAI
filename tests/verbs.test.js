@@ -29,3 +29,25 @@ test('personPair detects a taught person fix',()=>{
   assert.strictEqual(personPair('יהיה','בסדר'),null);
   assert.strictEqual(agree('ילך','n'),'נלך');
 });
+
+// כל הפעלים בגוף ראשון עתיד: מילון (כאן מילון קטן במקום האמיתי) מאשר את הצורה המוצעת
+const DICT=new Set(['אהיה','אעביר','אלך','אשמע','ארצה','אעלה','אומר','אתקן','אפגוש','אספר','נפגוש','אוכל','אכול','אשב','אודע','אברר']);
+const isWord=w=>DICT.has(w);
+const fixG=s=>{let o=s;findAgreement(s,[],{isWord}).reverse().forEach(x=>{o=o.slice(0,x.index)+x.to+o.slice(x.index+x.length);});return o;};
+test('her examples, table and generic',()=>{
+  ['אהיה','אעביר','אלך','אשמע','ארצה','אעלה','אומר','אתקן'].forEach(f=>{
+    const wrong=f==='אומר'?'יאמר':'י'+f.slice(1);
+    assert.strictEqual(fix('אני '+wrong+' מחר'),'אני '+f+' מחר',f);
+  });
+});
+test('generic verbs outside the table',()=>{
+  assert.strictEqual(fixG('אני לא יפגוש אותו'),'אני לא אפגוש אותו');
+  assert.strictEqual(fixG('אני תספר לך'),'אני אספר לך');
+  assert.strictEqual(fixG('אנחנו יפגוש אותם'),'אנחנו נפגוש אותם');
+  assert.strictEqual(fixG('אני יאכל'),'אני אוכל');                // פ"א: אוכל ולא אאכל
+  assert.strictEqual(fixG('אני יעבירו'),'אני אעביר');            // צורת רבים בטבלה
+});
+test('generic does not touch present, nouns, adjectives or plural',()=>{
+  ['אני יכול לבוא','אני יודע','אני יושב כאן','אני תמיד כאן','אני יפה','אני תספרי'].forEach(s=>assert.strictEqual(fixG(s),s));
+});
+test('generic needs a dictionary',()=>assert.strictEqual(fix('אני יפגוש'),'אני יפגוש'));
