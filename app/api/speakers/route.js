@@ -14,7 +14,7 @@ const IDENTIFY_SCHEMA={
       i:{type:'integer',description:'paragraph number as given'},
       p:{type:'integer',description:'person number from the list, or -1 if it cannot be told'},
       sure:{type:'boolean'},
-      why:{type:'string',description:'short reason in Hebrew (up to 12 words); empty when obvious'},
+      why:{type:'string',description:'evidence in Hebrew quoting the words that prove it (up to 15 words); empty when p is -1'},
       mixed:{type:'boolean',description:'true if two different people seem to speak inside this one paragraph'}
     }}}}
 };
@@ -32,15 +32,18 @@ const SHEET_SCHEMA={
 
 const SYSTEM=`You identify who is speaking in each paragraph of a Hebrew transcript.
 The transcript came from automatic transcription software that splits speakers by voice and labels them "Speaker 1", "Speaker 2" and so on. Those labels are a useful hint, but they are often wrong: two people can share one label, one person can get two labels, and short replies are often given to the wrong person.
-You get the list of the people who really took part, numbered, with name, role or relation, gender, and sometimes who speaks first, second etc. Use every clue in the text:
-- who is addressed by name, title or role in the previous or next paragraph ("תודה אדוני היו"ר", "כבוד השופט", "אבא", "עו"ד כהן, בבקשה"), and self introductions;
-- what fits each role (a chair opens, gives the floor, calls votes and moves to the next item; a prosecutor or lawyer asks and a witness answers; a mediator steers; a parent and a child talk differently);
-- Hebrew grammatical gender of verbs and adjectives about the speaker ("אני חושבת") and about the person addressed;
-- turn taking: a question is usually answered by someone else, the person given the floor speaks next;
-- the conversation type and the free notes;
-- anchors from the recorder's sheet: the recorder wrote the first words of who spoke, in order. Treat an anchor as correct unless it is clearly impossible; "starts mid paragraph" means the person starts speaking inside that paragraph;
-- speaking habits learned from earlier recordings of the same client.
-Return one item for every paragraph number you are asked about. Use p=-1 only if there is really no way to tell. Mark sure=false when you are guessing. Write "why" in Hebrew, short, mainly when you changed the person from what the software label suggests or when you are unsure.`;
+You get the list of the people who really took part, numbered, with name, role or relation, and sometimes who speaks first, second etc.
+
+THE MOST IMPORTANT RULE: never guess. Assign a person only when the text itself, or the information given to you, shows who it is. The evidence you may use, in this order of strength:
+1. Direct address by name in the neighbouring turns: "מעיין, מה דעתך?" (the next speaker is מעיין), "תודה, רויטל" (the previous speaker is רויטל), "רויטל, בבקשה". Also a self introduction ("שמי...", "מדברת ...").
+2. Direct address by role or title that matches exactly one person in the list: "אדוני היו"ר", "כבוד השופט", "אבא", "עו"ד כהן".
+3. Recorder sheet anchors (treat them as correct unless clearly impossible; "starts mid paragraph" means the person starts speaking inside that paragraph), and the speaking order the transcriber marked.
+4. Continuity: a paragraph that clearly continues the previous speaker (same label, no turn change) or an immediate answer to a question addressed to a specific person.
+Do NOT decide who someone is from speaking style, from the topic, or from Hebrew grammatical gender ("אני חושבת"). Gender may only rule a person OUT when it clearly contradicts the list; it is never a reason to pick one. A name merely mentioned in the third person ("רויטל אמרה ש...") is not an address.
+If there is no such evidence, answer p=-1 and leave why empty. It is much better to leave a paragraph unassigned than to assign it wrongly. If the software label is the only thing you have, answer p=-1.
+Mark sure=true only when you have direct evidence from 1-3. If the evidence is only continuity or a single indirect clue, sure=false.
+"why" for every assigned paragraph: a short Hebrew evidence line that quotes the words that prove it, for example: פנו אליה בשם: "מעיין, מה דעתך". If the label suggested a different person than the one you chose, say why.
+Return one item for every paragraph number you are asked about.`;
 
 const err=(msg,status=400)=>Response.json({error:msg},{status});
 
@@ -77,7 +80,7 @@ start: the recording start clock time if it is written.`}];
     if(body.ctx&&(body.ctx.type||body.ctx.notes))parts.push(`Conversation type: ${body.ctx.type||'-'}\nNotes from the transcriber: ${body.ctx.notes||'-'}`);
     if(body.folder)parts.push(`Client / folder: ${body.folder}`);
     parts.push('People (number. name - role):\n'+peopleText(people));
-    if(body.habits&&body.habits.length)parts.push('Speaking habits learned from earlier recordings of this client:\n'+body.habits.map(h=>`${h.name}: ${h.phrases.join(' | ')}`).join('\n'));
+    if(body.habits&&body.habits.length)parts.push('Speaking habits learned from earlier recordings of this client (a weak hint only: never enough on its own to assign a person):\n'+body.habits.map(h=>`${h.name}: ${h.phrases.join(' | ')}`).join('\n'));
     if(body.labelStats)parts.push('So far in this recording, software labels went to: '+body.labelStats);
     if(body.before&&body.before.length)parts.push('Paragraphs just before this part (already decided, for context only):\n'+body.before.map(l=>`[${l.who}] ${l.text}`).join('\n'));
     if(body.anchors&&body.anchors.length)parts.push('Recorder sheet anchors:\n'+body.anchors.map(a=>`paragraph ${a.i}: ${a.name}${a.mid?' (starts mid paragraph)':''} - wrote "${a.words}"`).join('\n'));

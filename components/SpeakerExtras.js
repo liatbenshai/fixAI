@@ -123,7 +123,7 @@ export function SmartPanel({raw,client,ctx,sheet,folder,onApply,onUndo}){
           {busy||(res?'זיהוי מחדש':'זיהוי דוברים חכם (Claude)')}</button>
         {res&&<button className="btn btn-ghost btn-sm" onClick={undo}>ביטול הזיהוי</button>}
       </div>
-      {!res&&!busy&&<p className="hint" style={{margin:'4px 0 0'}}>עובר על כל פסקה בנפרד, גם כשהתוכנה חיברה שני אנשים לאותו "Speaker". עלות משוערת: כשקל לשעת הקלטה.</p>}
+      {!res&&!busy&&<p className="hint" style={{margin:'4px 0 0'}}>עובר על כל פסקה בנפרד, ומשייך רק כשיש ראיה בטקסט (פנייה בשם, תפקיד, דף מקליט, סדר שסימנת). בלי ראיה הפסקה נשארת בלי שם. עלות משוערת: כשקל לשעת הקלטה.</p>}
       {err&&<p className="err">{err}</p>}
       {st&&<div style={{marginTop:6}}>
         <p className="hint" style={{margin:0}}>זוהו {st.total-st.unknown} מתוך {st.total} פסקאות. {st.changed} שונו לעומת התוכנה, {st.unsure} לא בטוחות{st.mixed?', '+st.mixed+' עם שני דוברים':''}{st.anchors?' · '+st.anchors+' עוגנים מדף המקליט':''}{st.cost?' · עלות כ-'+st.cost.toFixed(2)+' ₪':''}.</p>
