@@ -3,7 +3,7 @@ import InstallButton from '../components/InstallButton.js';
 import UpdateBanner from '../components/UpdateBanner.js';
 import {useEffect,useState,useCallback,useRef} from 'react';
 import {sb,loadRules,loadSettings,saveSettings,getWork,updateWork,workStamp} from '../lib/db.js';
-import {DEFAULT_KW} from '../lib/engine.js';
+import {DEFAULT_KW,OLD_DEFAULT_KW} from '../lib/engine.js';
 import {cleanLearnedAfter} from '../lib/numbers.js';
 import {DEFAULT_LEARN} from '../lib/learn.js';
 import FixTab from '../components/FixTab.js';
@@ -70,6 +70,8 @@ export default function Home(){
       if(d)setSettingsState({...DEFAULT_SETTINGS,...d});
       // דצמבר 2026, החלטה של ליאת: תיקון הופך לאוטומטי אחרי 2 תיקונים (במקום 3). פעם אחת, אחר כך ההגדרות שלה קובעות
       if(d&&(d.learnV||0)<2)setTimeout(()=>setSettings({autoMin:Math.min(+d.autoMin||2,2),autoConf:Math.min(+d.autoConf||0.75,0.75),learnV:2}),0);
+      // דצמבר 2026: מילים רגישות כבויות כברירת מחדל. רשימה ששמורה בדיוק כברירת המחדל הישנה מתרוקנת פעם אחת
+      if(d&&(d.kw||'').trim()===OLD_DEFAULT_KW)setTimeout(()=>setSettings({kw:''}),0);
       // מילים שנלמדו בטעות כ'מספר אחריהן בספרות' (למשל שלושה כבאים ← 3 כבאים): ניקוי חד-פעמי
       if(d){const c=cleanLearnedAfter(d);if(c)setTimeout(()=>setSettings({numStyles:c.numStyles}),0);}
     }).catch(e=>setLoadErr(e.message));

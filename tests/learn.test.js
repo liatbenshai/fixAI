@@ -67,3 +67,17 @@ test('learns a phrase with digits (word + number), but not plain number formatti
   const N=learnFromPair('היו שלושה כבאים','היו 3 כבאים',[]);
   assert.strictEqual(N.candidates.length,0);
 });
+
+import {looksLikeSpellFix} from '../lib/learn.js';
+test('ניסוח מחדש באותו אורך לא נלמד כתיקוני כתיב (להגיד לך ← תגיד לי)',()=>{
+  const L=learnFromPair('אני רוצה להגיד לך תקשיב טוב','אני רוצה לומר לי תקשיב טוב',[]);
+  assert.ok(!L.candidates.some(c=>c.wrong==='לך'),'לך לא נלמדה');
+  assert.ok(!looksLikeSpellFix('לך','לי'));
+  assert.ok(looksLikeSpellFix('מועץ','מועצה'));
+});
+test('מילה קצרה ותקינה לא מסומנת לפי כלל אוטומטי, אבל כן לפי כלל ידני',()=>{
+  const r={id:'1',wrong:'לך',right:'לו',source:'learned',fixed:1,kept:0,contexts:{'b:להגיד':{fixed:1,kept:0}}};
+  const isWord=w=>w==='לך';
+  const f=makeLearnFn([r],undefined,{isWord});
+  assert.strictEqual(f('להגיד לך תקשיב',{auto:0,flag:0}),'להגיד לך תקשיב');
+});
