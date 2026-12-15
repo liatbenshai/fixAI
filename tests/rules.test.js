@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert';
 import {runPipeline,stripAll,bigWord,mixDotted} from '../lib/engine.js';
-import {convertText,convertBefore,numStylesOf,refWordOf,cleanLearnedAfter} from '../lib/numbers.js';
+import {convertLine,convertText,convertBefore,numStylesOf,refWordOf,cleanLearnedAfter} from '../lib/numbers.js';
 import {prePassOf} from '../lib/typing.js';
 
 // תמליל AI: אותה דרך כמו בהעלאה (מעבר מקדים ואז המנוע)
@@ -294,4 +294,13 @@ test('שלושה כבאים stays in words; one-time cleanup of wrongly learned 
   assert.deepStrictEqual(c.dropped,['הגיעו','היו']);
   assert.strictEqual(convertBefore('הגיעו שלושה',true,{threshold:11,styles:numStylesOf({numStyles:c.numStyles})}),null);
   assert.strictEqual(cleanLearnedAfter({numStyles:c.numStyles}),null);
+});
+
+test('מיליון followed by a number word is not summed (מיליון שלוש מאות stays מיליון 300)',()=>{
+  const o={threshold:11,times:true,dates:true,styles:numStylesOf({})};
+  const r=convertBefore('מיליון שלוש מאות',true,o);
+  assert.ok(!r||r.text==='300',JSON.stringify(r));
+  assert.notStrictEqual(r&&r.text,'1,000,300');
+  assert.strictEqual(convertLine('מיליון שלוש מאות',{threshold:11}),'מיליון 300');
+  assert.strictEqual(convertLine('מיליון ומאתיים אלף',{threshold:11}),'1.2 מיליון');
 });
