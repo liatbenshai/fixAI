@@ -684,8 +684,8 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
   async function openRules(){flush();await loadDict();setRulesPlan(planRules(ed.current,{rules,settings,meeting:kind==='meeting'}));}
   // התאמת גוף בפעלים: רשימה לאישור (אחרי שלימדה תיקון גוף ב-Ctrl+5, או מכפתור בצד)
   const [verbPlan,setVerbPlan]=useState(null);
-  function openVerbs(fromTeach){
-    flush();const plan=planRules(ed.current,{rules,settings,verbsOnly:true});
+  async function openVerbs(fromTeach){
+    flush();await loadDict();const plan=planRules(ed.current,{rules,settings,verbsOnly:true});
     if(fromTeach&&!plan.changes.length)return;
     setVerbPlan(plan);
   }
@@ -1148,7 +1148,7 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
         {acPop.el}{teach.el}{note.el}
         {nameAsk&&<NameSpeaker cur={nameAsk.cur} add={nameAsk.add} speakers={speakers} roster={roster} onAll={nameAll} onThis={nameThis} onAdd={nameAdd} onClose={closeName}/>}
         {verbPlan&&<ApplyRules plan={verbPlan} onApply={applyVerbs} onClose={()=>setVerbPlan(null)} title="התאמת גוף בפעלים"
-          hint="הפועל לא מתאים לכינוי שלפניו (למשל: אני יהיה ← אני אהיה, אנחנו יהיה ← אנחנו נהיה). אלה הצעות בלבד: אפשר להוריד את הסימון ממה שלא נכון. הפעלים שהמערכת מכירה: להיות, לבוא, ללכת, לעשות, לקבל, לדעת, לרצות ועוד." emptyText="לא נמצאו פעלים שלא מתאימים לכינוי ✓"/>}
+          hint="הפועל לא מתאים לכינוי שלפניו (למשל: אני יהיה ← אני אהיה, אנחנו יהיה ← אנחנו נהיה). אלה הצעות בלבד (גוף ראשון עתיד נבדק לכל פועל, מול המילון): אפשר להוריד את הסימון ממה שלא נכון. הפעלים שהמערכת מכירה: להיות, לבוא, ללכת, לעשות, לקבל, לדעת, לרצות ועוד." emptyText="לא נמצאו פעלים שלא מתאימים לכינוי ✓"/>}
         {rulesPlan&&<ApplyRules plan={rulesPlan} onApply={applyRules} onClose={()=>setRulesPlan(null)}/>}
         {punctPlan&&<ApplyRules plan={punctPlan} title="הצעות פיסוק" hint={`${punctPlan.changes.length} מקומות שבהם, לפי מה שתיקנת בעבודות קודמות, חסר או מיותר פסיק או נקודה. אפשר להוריד את הסימון ממה שלא רוצים.`} emptyText="אין הצעות פיסוק: או שעוד לא נלמד מספיק, או שהכול כבר מתאים ✓" onApply={applyPunct} onClose={()=>setPunctPlan(null)}/>}
         {spellPlan&&<ApplyRules plan={spellPlan} title="שגיאות כתיב ברורות (Claude)" onApply={applySpell} onClose={()=>setSpellPlan(null)}/>}
