@@ -7,6 +7,7 @@ import {addRules,updateRule} from '../../lib/db.js';
 import {tokens,ctxMatch,ctxLabel} from '../../lib/learn.js';
 import {applyTeach,normSpace} from '../../lib/teachApply.js';
 import {addOkWords,isWord} from '../../lib/hebDict.js';
+import {personPair} from '../../lib/verbs.js';
 import {captureView,restoreView} from './dom.js';
 
 // הטקסט שלפני/אחרי צומת בפסקה שלו
@@ -32,7 +33,7 @@ function pickText(ed){
   return {text:normSpace(text).replace(/^[,.;:!?"'()]+|[,.;:!?"'()]+$/g,''),prev,next,prevs:bt.slice(-4),nexts:at.slice(0,4)};
 }
 
-export function useTeachPopup({ed,rules,settings,setSettings,refreshRules,setMsg,dirty,recount,onUndoPoint,pageRef,onDone}){
+export function useTeachPopup({ed,rules,settings,setSettings,refreshRules,setMsg,dirty,recount,onUndoPoint,pageRef,onDone,onVerbs}){
   const [open,setOpen]=useState(false);
   const [w,setW]=useState('');const [to,setTo]=useState('');const [scope,setScope]=useState('all');
   const [pn,setPn]=useState({prev:'',next:'',prevs:[],nexts:[]});const [bef,setBef]=useState('');const [aft,setAft]=useState('');const [err,setErr]=useState('');
@@ -86,6 +87,9 @@ export function useTeachPopup({ed,rules,settings,setSettings,refreshRules,setMsg
       refreshRules&&refreshRules();recount&&recount();dirty&&dirty();
       close(true);
       setMsg(`למדתי: "${wrong}" ← "${right}"${key?' ('+ctxLabel(key)+')':''}. תוקן ב-${n} מקומות בתמליל, ומעכשיו גם בכל עבודה חדשה${key?'. במקומות אחרים המילה לא תשתנה':''}.`);
+      // תיקון של גוף בפועל (יהיה ← אהיה): מציעים את אותו תיקון לשאר הגופים והפעלים, ברשימה לאישור
+      const pp=personPair(wrong,right);
+      if(pp&&onVerbs)onVerbs(pp);
     }catch(e){setErr('לא הצלחתי לשמור: '+e.message);}
   }
   async function teachOk(){
