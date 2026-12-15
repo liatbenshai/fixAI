@@ -119,7 +119,12 @@ test('בדיקה לפני ייצוא: מוצאת את המקומות החשוד�
     {body:'לעומת 129 09.09.25 ו-32.13.26 כן כן.',spName:''},{body:'1. תקציב',cls:'h1'},{body:'[לא ברור] זה נהדר! לאט לאט.',spName:'לודה'},
     {body:'שלוש וחצי, 2.3%, ב-18:30, 150 שנה, כן, כן.',spName:'לודה'}];
   const got=findIssues(P).map(x=>x.i+':'+x.kind);
-  assert.deepStrictEqual(got,['0:num','0:num','1:speaker','1:num','1:punct','2:speaker','2:date','2:date','2:repeat','4:unclear','4:excl']);
+  assert.deepStrictEqual(got,['0:num','0:num','1:speaker','1:num','1:punct','2:date','2:date','2:repeat','4:unclear','4:excl']);
+});
+
+test('בדיקה לפני ייצוא: פסקת המשך של אותו דובר לא נחשבת "בלי דובר", רק פסקה לפני הדובר הראשון',()=>{
+  const got=findIssues([{body:'פתיחה.',spName:''},{body:'שלום.',spName:'ליאת'},{body:'והמשך.',spName:''}]).map(x=>x.i+':'+x.kind);
+  assert.deepStrictEqual(got,['0:speaker']);
 });
 
 // 10.12: יום וחודש סידורי (ה-28 לחמישי), ת"ז וח.פ שמוקראים ספרה אחרי ספרה

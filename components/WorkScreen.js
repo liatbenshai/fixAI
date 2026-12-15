@@ -949,6 +949,16 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
     try{await updateRule(r.id,{mode:'off'});refreshRules();}catch(e){setMsg('לא הצלחתי לשמור בזיכרון: '+e.message);}
     const left=marks().length;updateNav(left?Math.min(nav.cur,left-1):-1);
   }
+  // מילה רגישה (פס אדום): מורידה אותה מהרשימה בהגדרות ומוריד את כל הסימונים שלה בתמליל
+  function kwOff(word){
+    const w=word.trim();
+    if(!confirm(`להפסיק לסמן את "${w}" כמילה רגישה? היא תוסר מרשימת המילים הרגישות בהגדרות, וכל הסימונים האדומים שלה בתמליל יורדו.`))return;
+    const list=(settings.kw||'').split(/[,\n]/).map(x=>x.trim()).filter(x=>x&&x!==w);
+    setSettings({kw:list.join(', ')});
+    ed.current.querySelectorAll('mark.kw').forEach(m=>{if(m.textContent.trim()===w)m.replaceWith(document.createTextNode(m.textContent));});
+    ed.current.normalize();dirty();
+    const left=marks().length;updateNav(left?Math.min(nav.cur,left-1):-1);
+  }
   function markNav(dir){
     const ms=marks();if(!ms.length){updateNav(-1);return;}
     const i=nav.cur<0?(dir>0?0:ms.length-1):(nav.cur+dir+ms.length)%ms.length;
@@ -1113,7 +1123,7 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
           <SpeakersCard speakers={speakers} kind={kind} setKind={setKind} counts={counts} roster={roster} canUndoSp={canUndoSp}
             act={{swapSpeaker,setCode,renameSpeaker,setGender,spAction,setFull,undoSp,checkGender,openSmart:()=>{flush();setSmartOpen(true);},clearSpChecks,askName,addSpeaker:askNew}}/>
           <TimeMarksCard tms={tms} goMark={goMark} delMark={delMark}/>
-          <ReviewCard nav={nav} np={np} markNav={markNav} nextUnpunct={nextUnpunct} resolveMark={resolveMark} ruleOff={ruleOff} rulesAct={{open:openRules,undo:undoRules,canUndo:canUndoRules,spell:openSpell,spellBusy,teach:teach.start,punct:openPunct}}/>
+          <ReviewCard nav={nav} np={np} markNav={markNav} nextUnpunct={nextUnpunct} resolveMark={resolveMark} ruleOff={ruleOff} kwOff={kwOff} rulesAct={{open:openRules,undo:undoRules,canUndo:canUndoRules,spell:openSpell,spellBusy,teach:teach.start,punct:openPunct}}/>
           <TagsCard allTags={allTags} blockCount={tags.block.length} tagClick={tagClick} onNote={note.start}/>
           <VisualCard key={vkey} open={!!vnote} t={vnote&&vnote.t} fmt={VS.format} isVideo={isVid} onOpen={openVisual} onSubmit={submitVisual} onCancel={()=>closeVisual(true)}/>
           {pre&&<PreCheckCard issues={pre.issues} fromExport={pre.fromExport} onJump={jumpIssue} onRecheck={()=>runPreCheck(pre.fromExport)}
