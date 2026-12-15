@@ -120,7 +120,7 @@ export function ReviewCard({nav,np,markNav,nextUnpunct,resolveMark,ruleOff,rules
 }
 
 /* תגיות (Alt+1..9) */
-export function TagsCard({allTags,blockCount,tagClick}){
+export function TagsCard({allTags,blockCount,tagClick,onNote}){
   return (
           <div className="side-card">
             <h3>תגיות</h3>
@@ -128,6 +128,7 @@ export function TagsCard({allTags,blockCount,tagClick}){
               {allTags.map((t,i)=><button key={i} className={'tag'+(i<blockCount?' blk':'')} onMouseDown={e=>e.preventDefault()} onClick={()=>tagClick(t)}
                 title={i<9?'Alt+'+(i+1):''}>{i<9&&<small>{i+1}</small>}{t}</button>)}
             </div>
+            {onNote&&<button className="btn btn-ghost btn-sm" style={{marginTop:6}} onMouseDown={e=>e.preventDefault()} onClick={onNote} title="Alt+0 או F9">הערה חופשית… (Alt+0)</button>}
             <p className="tip">לחיצה מכניסה את התגית בסוגריים במקום הסמן. Alt ומספר עושים את אותו דבר מהמקלדת. את הרשימה עורכים בהגדרות.</p>
           </div>
   );
