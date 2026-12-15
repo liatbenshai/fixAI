@@ -80,7 +80,7 @@ export function TimeMarksCard({tms,goMark,delMark}){
 }
 
 /* לבדיקה: מעבר בין סימונים ופסקאות בלי פיסוק */
-export function ReviewCard({nav,np,markNav,nextUnpunct,resolveMark,ruleOff,rulesAct}){
+export function ReviewCard({nav,np,markNav,nextUnpunct,resolveMark,ruleOff,kwOff,rulesAct}){
   return (
           <div className="side-card">
             <h3>לבדיקה</h3>
@@ -97,7 +97,7 @@ export function ReviewCard({nav,np,markNav,nextUnpunct,resolveMark,ruleOff,rules
                 ?<span>תוקן לבד: <b>{nav.info.r.wrong}</b> ← <b>{nav.info.r.right}</b></span>
                 :<span>חשוד: אולי <b>{nav.info.r.right}</b>?</span>)}
               {nav.info&&nav.info.r&&<span className="ex">{nav.info.ctx?ctxLabel(nav.info.ctx):`ביטחון ${Math.round(confidence(nav.info.r)*100)}%`}</span>}
-              {nav.info&&nav.info.kw&&<span>מילה רגישה, כדאי לשמוע שוב</span>}
+              {nav.info&&nav.info.kw&&<span>מילה רגישה מהרשימה שלך בהגדרות (סימון אדום): לא טעות, רק מקום שכדאי לשמוע שוב. בדרך כלל סכומים והצהרות כמו "שילמתי" או "לא חתמתי".</span>}
               {nav.info&&nav.info.gen&&<span>{nav.info.gen==='f'?'דוברת':'דובר'}, אבל כתוב "{nav.info.word}". אולי <b>{nav.info.fix}</b>?</span>}
               <div className="row" style={{marginTop:4}}>
                 {nav.info&&nav.info.r&&(nav.info.auto
@@ -106,6 +106,8 @@ export function ReviewCard({nav,np,markNav,nextUnpunct,resolveMark,ruleOff,rules
                 {nav.info&&nav.info.gen&&<button className="btn btn-primary btn-sm" onClick={()=>resolveMark(nav.info.fix)}>להחליף</button>}
                 <button className="btn btn-ok btn-sm" onClick={()=>resolveMark()}>✓ תקין</button>
               </div>
+              {nav.info&&nav.info.kw&&kwOff&&<button className="btn btn-ghost btn-sm" style={{marginTop:4}} onClick={()=>kwOff(nav.info.word)}>
+                להפסיק לסמן "{nav.info.word}" כרגישה</button>}
               {nav.info&&nav.info.r&&!nav.info.auto&&nav.info.same>1&&<button className="btn btn-ghost btn-sm" style={{marginTop:4}} onClick={()=>ruleOff(nav.info.r)}>
                 "{nav.info.r.wrong}" תמיד תקין, לא לסמן יותר</button>}
             </div>}
