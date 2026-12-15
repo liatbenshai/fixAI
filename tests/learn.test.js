@@ -58,3 +58,12 @@ test('confidence drops when the word is kept',()=>{
   assert.ok(confidence({fixed:3,kept:20})<0.25);
   assert.strictEqual(ruleAction({fixed:3,kept:20}),'off');
 });
+
+test('learns a phrase with digits (word + number), but not plain number formatting',()=>{
+  const L=learnFromPair('הסכום מיליון 200 שקל ועוד ששים 40 בקרן','הסכום 1.200 מיליון שקל ועוד 60/40 בקרן',[]);
+  const m=Object.fromEntries(L.candidates.map(c=>[c.wrong,c.right]));
+  assert.strictEqual(m['מיליון 200'],'1.200 מיליון');
+  assert.strictEqual(m['ששים 40'],'60/40');
+  const N=learnFromPair('היו שלושה כבאים','היו 3 כבאים',[]);
+  assert.strictEqual(N.candidates.length,0);
+});

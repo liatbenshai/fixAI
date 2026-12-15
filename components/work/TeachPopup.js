@@ -5,7 +5,7 @@
 import {useRef,useState} from 'react';
 import {addRules,updateRule} from '../../lib/db.js';
 import {tokens,ctxMatch,ctxLabel} from '../../lib/learn.js';
-import {textNodes} from '../../lib/applyRules.js';
+import {applyTeach,normSpace} from '../../lib/teachApply.js';
 import {addOkWords,isWord} from '../../lib/hebDict.js';
 import {captureView,restoreView} from './dom.js';
 
@@ -29,7 +29,7 @@ function pickText(ed){
   }
   const bt=tokens(full.slice(0,a)),at=tokens(full.slice(b));
   const prev=bt.slice(-1)[0]||'',next=at[0]||'';
-  return {text:text.replace(/^[,.;:!?"'()]+|[,.;:!?"'()]+$/g,''),prev,next,prevs:bt.slice(-4),nexts:at.slice(0,4)};
+  return {text:normSpace(text).replace(/^[,.;:!?"'()]+|[,.;:!?"'()]+$/g,''),prev,next,prevs:bt.slice(-4),nexts:at.slice(0,4)};
 }
 
 export function useTeachPopup({ed,rules,settings,setSettings,refreshRules,setMsg,dirty,recount,onUndoPoint,pageRef,onDone}){
@@ -60,27 +60,7 @@ export function useTeachPopup({ed,rules,settings,setSettings,refreshRules,setMsg
     const b=tokens(bef).join(' '),a=tokens(aft).join(' ');
     return b&&a?'c:'+b+'|'+a:b?'b:'+b:a?'a:'+a:'';
   };
-  function applyHere(wrong,right,key){
-    const re=new RegExp('(?<!['+W+'])'+esc(wrong)+'(?!['+W+'])','g');let n=0;
-    ed.current.querySelectorAll('p').forEach(p=>{
-      // סימון "חשוד" על אותה מילה יורד, כדי שאפשר יהיה לתקן
-      p.querySelectorAll('mark.lrn-f').forEach(m=>{if(m.textContent.trim()===wrong)m.replaceWith(document.createTextNode(m.textContent));});
-      p.normalize();
-      textNodes(p).forEach(node=>{
-        const s=node.data;let m,last=0;const frag=document.createDocumentFragment();let any=false;
-        re.lastIndex=0;
-        while((m=re.exec(s))){
-          if(key&&!ctxMatch(key,tokens(s.slice(0,m.index)).slice(-5),tokens(s.slice(m.index+m[0].length)).slice(0,5)))continue;
-          frag.appendChild(document.createTextNode(s.slice(last,m.index)));
-          const mk=document.createElement('mark');mk.className='spf';mk.textContent=right;frag.appendChild(mk);
-          last=m.index+m[0].length;any=true;n++;
-        }
-        if(!any)return;
-        frag.appendChild(document.createTextNode(s.slice(last)));node.parentNode.replaceChild(frag,node);
-      });
-    });
-    return n;
-  }
+  const applyHere=(wrong,right,key)=>applyTeach(ed.current,wrong,right,key,range.current);
   async function teachFix(){
     const wrong=w.trim(),right=to.trim();
     if(!wrong||!right||wrong===right){setErr('צריך לכתוב מה המילה צריכה להיות.');return;}
