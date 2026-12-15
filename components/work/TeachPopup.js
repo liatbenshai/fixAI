@@ -5,7 +5,7 @@
 import {useRef,useState} from 'react';
 import {addRules,updateRule} from '../../lib/db.js';
 import {tokens,ctxMatch,ctxLabel} from '../../lib/learn.js';
-import {applyTeach} from '../../lib/teachApply.js';
+import {applyTeach,normSpace} from '../../lib/teachApply.js';
 import {addOkWords,isWord} from '../../lib/hebDict.js';
 import {captureView,restoreView} from './dom.js';
 
@@ -29,7 +29,7 @@ function pickText(ed){
   }
   const bt=tokens(full.slice(0,a)),at=tokens(full.slice(b));
   const prev=bt.slice(-1)[0]||'',next=at[0]||'';
-  return {text:text.replace(/^[,.;:!?"'()]+|[,.;:!?"'()]+$/g,''),prev,next,prevs:bt.slice(-4),nexts:at.slice(0,4)};
+  return {text:normSpace(text).replace(/^[,.;:!?"'()]+|[,.;:!?"'()]+$/g,''),prev,next,prevs:bt.slice(-4),nexts:at.slice(0,4)};
 }
 
 export function useTeachPopup({ed,rules,settings,setSettings,refreshRules,setMsg,dirty,recount,onUndoPoint,pageRef,onDone}){
