@@ -2,7 +2,7 @@
 // חלון "החלת הכללים של היום": רשימת השינויים שהכללים העדכניים היו עושים בתמליל, לאישור לפני שמשנים
 import {useState} from 'react';
 
-const KIND={a:'תיקון שנלמד',f:'חשוד, לבדיקה',dict:'מילון קבוע',ah:'מחיקת "אה" (ישיבה)',sp:'שגיאת כתיב (Claude)',pn:'פיסוק שנלמד'};
+const KIND={a:'תיקון שנלמד',f:'חשוד, לבדיקה',dict:'מילון קבוע',ah:'מחיקת "אה" (ישיבה)',sp:'שגיאת כתיב (Claude)',pn:'פיסוק שנלמד',v:'התאמת גוף בפועל'};
 
 export default function ApplyRules({plan,onApply,onClose,title,hint,emptyText}){
   const [sel,setSel]=useState(()=>new Set(plan.changes.map(c=>c.id)));
