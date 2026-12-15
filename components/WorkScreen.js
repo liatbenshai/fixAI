@@ -12,6 +12,7 @@ import {putDraft,getDraft,delDraft} from '../lib/draft.js';
 import {useFindReplace} from './work/FindBar.js';
 import {useAcPopup} from './work/AcPopup.js';
 import {useTeachPopup} from './work/TeachPopup.js';
+import {useNotePopup} from './work/NotePopup.js';
 import PlayerBar from './work/PlayerBar.js';
 import {SpeakersCard,TimeMarksCard,ReviewCard,TagsCard,VisualCard,FinishCard} from './work/SideCards.js';
 import {updateRule} from '../lib/db.js';
@@ -406,6 +407,7 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
       },0);
     }else if(/^(Arrow(Up|Down)|Page(Up|Down))$/.test(e.key))snapNav();
     if(e.key==='F7'){e.preventDefault();openVisual();return;}
+    if(e.key==='F9'||(e.altKey&&!e.ctrlKey&&e.code==='Digit0')){e.preventDefault();note.start();return;}
     // Ctrl+4 (או F8): הוספת ערך להחלפה האוטומטית מהמילה שלפני הסמן
     if(e.key==='F8'||(e.ctrlKey&&!e.altKey&&!e.shiftKey&&e.code==='Digit4')){e.preventDefault();acPop.start();return;}
     if(e.ctrlKey&&!e.altKey&&!e.shiftKey&&e.code==='Digit5'){e.preventDefault();teach.start();return;}
@@ -576,6 +578,7 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
     if(!p)return;const t=timeAt(p,r.startContainer,r.startOffset);
     if(t!=null)seekTo(Math.max(0,t-1));
   }
+  const note=useNotePopup({ed,settings,setSettings,setMsg,dirty:()=>dirty(),recount:()=>recount(),pageRef});
   const teach=useTeachPopup({ed,rules,settings,setSettings,refreshRules,setMsg,dirty:()=>dirty(),recount:()=>recount(),pageRef,onDone:syncAudioToCaret,
     onUndoPoint:()=>{rulesUndo.current=ed.current.innerHTML;setCanUndoRules(true);}});
 
@@ -1111,7 +1114,7 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
             act={{swapSpeaker,setCode,renameSpeaker,setGender,spAction,setFull,undoSp,checkGender,openSmart:()=>{flush();setSmartOpen(true);},clearSpChecks,askName,addSpeaker:askNew}}/>
           <TimeMarksCard tms={tms} goMark={goMark} delMark={delMark}/>
           <ReviewCard nav={nav} np={np} markNav={markNav} nextUnpunct={nextUnpunct} resolveMark={resolveMark} ruleOff={ruleOff} rulesAct={{open:openRules,undo:undoRules,canUndo:canUndoRules,spell:openSpell,spellBusy,teach:teach.start,punct:openPunct}}/>
-          <TagsCard allTags={allTags} blockCount={tags.block.length} tagClick={tagClick}/>
+          <TagsCard allTags={allTags} blockCount={tags.block.length} tagClick={tagClick} onNote={note.start}/>
           <VisualCard key={vkey} open={!!vnote} t={vnote&&vnote.t} fmt={VS.format} isVideo={isVid} onOpen={openVisual} onSubmit={submitVisual} onCancel={()=>closeVisual(true)}/>
           {pre&&<PreCheckCard issues={pre.issues} fromExport={pre.fromExport} onJump={jumpIssue} onRecheck={()=>runPreCheck(pre.fromExport)}
             onExport={()=>{flush();setPre(null);goExport&&goExport();}} onClose={()=>setPre(null)}/>}
@@ -1119,7 +1122,7 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
             onFinish={()=>finish(false)} onReview={()=>{flush();goReview();}}/>
         </aside>
       </div>
-        {acPop.el}{teach.el}
+        {acPop.el}{teach.el}{note.el}
         {nameAsk&&<NameSpeaker cur={nameAsk.cur} add={nameAsk.add} speakers={speakers} roster={roster} onAll={nameAll} onThis={nameThis} onAdd={nameAdd} onClose={closeName}/>}
         {rulesPlan&&<ApplyRules plan={rulesPlan} onApply={applyRules} onClose={()=>setRulesPlan(null)}/>}
         {punctPlan&&<ApplyRules plan={punctPlan} title="הצעות פיסוק" hint={`${punctPlan.changes.length} מקומות שבהם, לפי מה שתיקנת בעבודות קודמות, חסר או מיותר פסיק או נקודה. אפשר להוריד את הסימון ממה שלא רוצים.`} emptyText="אין הצעות פיסוק: או שעוד לא נלמד מספיק, או שהכול כבר מתאים ✓" onApply={applyPunct} onClose={()=>setPunctPlan(null)}/>}
