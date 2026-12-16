@@ -79,3 +79,25 @@ test('הצעות נוספות: שאלה עקיפה ואבל',()=>{
   assert.equal(issues('יש לתמוך בהליכה לקראת הדמוקרטיה, אבל כל אחד צריך ללכת בקצב שלו.').length,0);
   assert.equal(issues('חיכיתי שתמשיך לגולל את סיפורה המרתק אבל היא שתקה.').length,0);
 });
+import * as nb from '../lib/academy/noPunctBeforeBracket.js';
+import * as rg from '../lib/academy/range.js';
+import * as gs from '../lib/academy/gershayim.js';
+test('בלי פיסוק לפני סוגריים (סעיף 20)',()=>{
+  assert.equal(nb.fix('הוא אמר, (בצחוק) והלך'),'הוא אמר (בצחוק) והלך');
+  assert.equal(nb.fix('הוא אמר: (בצחוק) והלך'),'הוא אמר (בצחוק) והלך');
+  for(const t of ['הלך. (צוחק) ואז חזר','בבחינה (א) חלק עיוני','יש 5, (1) ו-(2)','אמר (בצחוק) והלך'])assert.equal(nb.fix(t),t,t);
+});
+test('טווח בקו בלי רווחים (סעיף 18)',()=>{
+  assert.equal(rg.fix('עמ\' 46 - 53'),'עמ\' 46–53');
+  assert.equal(rg.fix('בין 16:00 – 18:00'),'בין 16:00–18:00');
+  for(const t of ['ב-20','050-1234567','כן - לא','סעיף 3 - החלטה'])assert.equal(rg.fix(t),t,t);
+});
+test('גרשיים בראשי תיבות (סעיפים 29-31)',()=>{
+  assert.equal(gs.fix("ד''ר כהן וצה''ל"),'ד"ר כהן וצה"ל');
+  for(const t of ["הוא אמר ''כן'' והלך",'ד"ר כהן',"מס' 5"])assert.equal(gs.fix(t),t,t);
+});
+test('הצעה: בלי פסיק לפני מה ש/מי ש',()=>{
+  assert.equal(issues('אני יודע, מה שהוא רוצה.').length,1);
+  assert.equal(issues('אני יודע, כל מי שהגיע ראה.').length,1);
+  assert.equal(issues('אני יודע שהוא רוצה.').length,0);
+});
