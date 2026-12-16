@@ -19,9 +19,10 @@ import {updateRule} from '../lib/db.js';
 import {genderHits} from '../lib/gender.js';
 import {kindOf,missingAttendees} from '../lib/names.js';
 import {folderOf} from '../lib/folders.js';
-import {renumber,cleanHtml,paraOf,spOf,textBefore,textAfter,bodyText,tidyLead,caretToStart,tidyInner,caretOffsetIn,caretAtOffset,setSpeakerOn} from './work/dom.js';
+import {renumber,cleanHtml,paraOf,spOf,textBefore,textAfter,bodyText,tidyLead,caretToStart,tidyInner,caretAtOffset,setSpeakerOn} from './work/dom.js';
 import {handleTab,handleEnter,handleBackspace} from './work/editorKeys.js';
 import PreCheckCard from './work/PreCheck.js';
+import {useLastPosition} from './work/useLastPosition.js';
 import {useSpeakerOps} from './work/useSpeakerOps.js';
 import {useApplyPlans} from './work/useApplyPlans.js';
 import SmartRedo from './work/SmartRedo.js';
@@ -183,37 +184,8 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
   }
 
   /* ---------- המקום האחרון: הקלטה וסמן, לכל עבודה (בענן, וגם במחשב הזה למקרה שהחלון נסגר) ---------- */
-  const lpKey='timlul-pos-'+work.id;
-  const posSaved=useRef(0),audioRestored=useRef(false);
-  // המקום הידוע האחרון נשמר כל הזמן ב-ref, כי ביציאה מהמסך העורך והנגן כבר לא קיימים
-  const here=useRef(null);
   const lastCaret=useRef(null);
-  function track(){
-    const prev=here.current||lastPosOf()||{};
-    const pos={t:prev.t||0,p:prev.p,o:prev.o};
-    const x=au.current;if(x&&x.src&&x.readyState>0&&audioRestored.current)pos.t=+x.currentTime.toFixed(1);
-    const sel=getSelection();
-    if(ed.current&&sel.rangeCount&&ed.current.contains(sel.anchorNode)){
-      const p=paraOf(sel.anchorNode,ed.current);
-      // מספר הפסקה מחושב רק כששומרים (בקובץ ארוך זה סורק את כל המסמך)
-      if(p){pos.el=p;pos.o=caretOffsetIn(p);}
-    }
-    here.current=pos;
-  }
-  const posOut=h=>{const {el,...o}=h||{};if(el&&ed.current){const i=[...ed.current.querySelectorAll('p')].indexOf(el);if(i>=0)o.p=i;}return o;};
-  function currentPos(){track();return {...posOut(here.current),at:Date.now()};}
-  function lastPosOf(){
-    let loc=null;try{loc=JSON.parse(localStorage.getItem(lpKey));}catch(e){}
-    const cloud=work.meta&&work.meta.lastPos;
-    return [loc,cloud].filter(Boolean).sort((x,y)=>(y.at||0)-(x.at||0))[0]||null;
-  }
-  const workR=useRef(work);workR.current=work;
-  function savePos(toCloud,force){
-    const pos=currentPos();
-    try{localStorage.setItem(lpKey,JSON.stringify(pos));}catch(e){}
-    if(toCloud&&(force||Date.now()-posSaved.current>3000)){posSaved.current=Date.now();
-      onSave({meta:{...(workR.current.meta||{}),lastPos:pos}}).catch(()=>{});}
-  }
+  const {lpKey,here,audioRestored,track,posOut,lastPosOf,savePos,restorePos,workR}=useLastPosition({ed,au,work,onSave,setMsg,focusPct:()=>focusPct(),toLine:(...a)=>toLine(...a)});
   useEffect(()=>{
     const onSel=()=>{const g=getSelection();if(ed.current&&g.rangeCount&&ed.current.contains(g.anchorNode)){track();lastCaret.current=g.getRangeAt(0).cloneRange();pickActive();selRange.current=g.isCollapsed?null:g.getRangeAt(0).cloneRange();}};
     document.addEventListener('selectionchange',onSel);
@@ -222,17 +194,6 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
     return()=>{document.removeEventListener('selectionchange',onSel);clearInterval(iv);};
     // eslint-disable-next-line
   },[work.id]);
-  function restorePos(){
-    const lp=lastPosOf();if(!lp)return;
-    here.current={t:lp.t||0,p:lp.p,o:lp.o};
-    const ps=ed.current.querySelectorAll('p');const p=ps[Math.min(lp.p??-1,ps.length-1)];
-    if(p&&lp.p!=null){
-      ed.current.focus({preventScroll:true});caretAtOffset(p,lp.o||0);
-      requestAnimationFrame(()=>{if(focusPct())toLine(p.getBoundingClientRect().top,false);else p.scrollIntoView({block:'center'});});
-      p.classList.add('flash');setTimeout(()=>p.classList.remove('flash'),1500);
-    }
-    if(lp.t)setMsg('חזרת למקום שבו עצרת'+(lp.t?' ('+fmtTime(lp.t,true)+' בהקלטה)':'')+'.');
-  }
 
   /* ---------- נגן ---------- */
   const a=()=>au.current;
