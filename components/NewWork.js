@@ -2,20 +2,20 @@
 import {useEffect,useMemo,useState} from 'react';
 import {createWork} from '../lib/db.js';
 import {readTextFile} from '../lib/files.js';
-import {loadDict} from '../lib/hebDict.js';
 import {parseLines} from '../lib/engine.js';
 import {assignKnown} from '../lib/speakers.js';
-import {processRaw,fmtTime,dateFromName,isoToHeb,withCodes} from '../lib/doc.js';
-import {foldersOf,newFolderId,baseName,rememberLists} from '../lib/folders.js';
+import {fmtTime,dateFromName} from '../lib/doc.js';
+import {foldersOf,newFolderId,rememberLists} from '../lib/folders.js';
 import {listTemplates} from '../lib/templates.js';
 import FieldsForm,{useTemplateFields} from './FieldsForm.js';
 import {canPick,pickAudio,audioDuration,saveHandle,mb} from '../lib/audio.js';
-import {parseFull,shortOf} from '../lib/names.js';
+import {parseFull} from '../lib/names.js';
 import {ROLE_SUGGEST,genderOfRole,ordWord} from '../lib/speakerHints.js';
 import RangeInputs from './work/RangeInputs.js';
-import {rangeOf,metaWithRange} from '../lib/range.js';
+import {rangeOf} from '../lib/range.js';
 import {ConvContext,RecorderSheetInput,SmartPanel} from './SpeakerExtras.js';
-import {tnameOf,roleOfC} from './work/SmartRedo.js';
+import {roleOfC} from './work/SmartRedo.js';
+import {scratchWork,processedWork} from '../lib/newWorkBuild.js';
 
 /* ---------- עבודה חדשה: קליטה ועיבוד ראשוני ---------- */
 // בישיבה: "מר ירון סלמן- חבר מועצה" -> {name:'ירון סלמן', full:'מר ירון סלמן, חבר מועצה', gender:'m'}
@@ -127,18 +127,9 @@ export function NewWork({rules,settings,setSettings,folderId,onCreated,onCancel}
   }
   const ctxMeta=()=>ctx.type.trim()||ctx.notes.trim()?{type:ctx.type.trim(),notes:ctx.notes.trim()}:undefined;
   // תמלול מההתחלה: בלי פלט של תוכנה, רק הקלטה. נפתח מסך עבודה עם פסקה ריקה, והדוברים מהשלב השני מוכנים עם קודים
+  const buildArgs=()=>({names,rows,raw,settings,rules,useRole,meeting,recDate,fo,order,folder,audio,wVars,rng,ctxMeta:ctxMeta(),smartSum,name});
   async function goScratch(year){
-    const speakers=withCodes(names.map(c=>{
-      if(useRole&&tnameOf(c,true,meeting)!==c.name.trim())return {name:tnameOf(c,true,meeting),gender:c.gender||'',full:(c.full||'').trim()||c.name.trim()+', '+roleOfC(c)};
-      const full=meeting&&(c.full||'').trim()?c.full.trim():'';
-      return {name:full?(shortOf(full)||c.name.trim()):c.name.trim(),gender:c.gender||'',...(full?{full}:{})};
-    }));
-    const meta={recDate,fDate:isoToHeb(recDate),fYear:year,fOrder:fo?'':order.trim(),folder:folder||undefined,
-      fName:baseName(audio.file.name),fLen:audio.duration?fmtTime(audio.duration,true):'',
-      audioName:audio.file.name,audioSize:audio.file.size,duration:audio.duration,
-      client:names,scratch:true,vars:Object.keys(wVars).length?wVars:undefined,ctx:ctxMeta()};
-    {const mr=metaWithRange(meta,rng[0],rng[1]);if(mr&&mr.range)meta.range=mr.range;}
-    const w=await createWork({name:name.trim()||baseName(audio.file.name)||'עבודה ללא שם',raw:'',baseline:'',html:'<p data-t="0"><br></p>',speakers,meta});
+    const w=await createWork(scratchWork(buildArgs(),year));
     if(audio.handle)await saveHandle(w.id,audio.handle);
     saveFolder();
     onCreated(w,audio.file);
@@ -151,25 +142,7 @@ export function NewWork({rules,settings,setSettings,folderId,onCreated,onCancel}
     try{
       const year=recDate?recDate.slice(0,4):'';
       if(scratch){await goScratch(year);setBusy(false);return;}
-      // ישיבה: בתמליל השם המקוצר (עו"ד י. כהן), וברשימת המשתתפים השם המלא
-      const fullBy=Object.fromEntries(names.filter(c=>meeting&&(c.full||'').trim()).map(c=>[c.name.trim(),c.full.trim()]));
-      // תפקיד במקום שם בתמליל (כמו בטכניון): "התובע", "השופט א'"
-      const labelBy=useRole?Object.fromEntries(names.map(c=>[c.name.trim(),tnameOf(c,true,meeting)]).filter(([n,l])=>l&&l!==n)):{};
-      const rowsT=rows.map(r=>labelBy[r.name]?{...r,name:labelBy[r.name]}:fullBy[r.name]?{...r,name:shortOf(fullBy[r.name])||r.name}:r);
-      await loadDict();   // מילון עברי: מילה תקינה לא תסומן כחשודה
-      const res=processRaw({raw,rows:rowsT,settings,rules,year,meeting});
-      const fullByShort=Object.fromEntries(Object.values(fullBy).map(f=>[shortOf(f),f]));
-      res.speakers=res.speakers.map(sp=>fullByShort[sp.name]?{...sp,full:fullByShort[sp.name]}:sp);
-      const realBy=Object.fromEntries(names.filter(c=>labelBy[c.name.trim()]).map(c=>[labelBy[c.name.trim()],(c.full||'').trim()||c.name.trim()+', '+roleOfC(c)]));
-      res.speakers=res.speakers.map(sp=>realBy[sp.name]?{...sp,full:realBy[sp.name]}:sp);
-      const meta={recDate,fDate:isoToHeb(recDate),fYear:year,fOrder:fo?'':order.trim(),folder:folder||undefined,
-        fName:audio?baseName(audio.file.name):'',
-        fLen:audio&&audio.duration?fmtTime(audio.duration,true):'',
-        audioName:audio?audio.file.name:'',audioSize:audio?audio.file.size:0,duration:audio?audio.duration:null,
-        client:names,mapping:rows.map(({orig,name,gender,count})=>({orig,name,gender,count})),
-        report:res.report,foreign:res.foreign,vars:Object.keys(wVars).length?wVars:undefined,ctx:ctxMeta(),smart:smartSum||undefined};
-      {const mr=metaWithRange(meta,rng[0],rng[1]);if(mr&&mr.range)meta.range=mr.range;}
-      const w=await createWork({name:name.trim()||'עבודה ללא שם',raw,baseline:res.baseline,html:res.html,speakers:res.speakers,meta});
+      const w=await createWork(await processedWork(buildArgs(),year));
       if(audio&&audio.handle)await saveHandle(w.id,audio.handle);
       // הדוברים של הלקוח נשמרים בתיקייה לקבצים הבאים
       saveFolder();
