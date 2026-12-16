@@ -733,7 +733,7 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
   const [pre,setPre]=useState(null); // {issues,fromExport}
   function runPreCheck(fromExport){
     const ps=[...ed.current.querySelectorAll('p')];
-    const issues=findIssues(ps.map(p=>{const b=spOf(p);return {body:bodyText(p),spName:b?b.textContent.replace(/:\s*$/,''):'',cls:p.className};}))
+    const issues=findIssues(ps.map(p=>{const b=spOf(p);return {body:bodyText(p),spName:b?b.textContent.replace(/:\s*$/,''):'',cls:p.className};}),settings.opts)
       .map(x=>({...x,line:ps[x.i].dataset.n||String(x.i+1)}));
     setPre({issues,fromExport});return issues;
   }

@@ -48,7 +48,7 @@ function NumStyles({settings,setSettings}){
 }
 
 function TypingCard({settings,setSettings}){
-  const {styles:_st,...T}=typingOf(settings);
+  const {styles:_st,academy:_ac,...T}=typingOf(settings);
   const tags=tagsOf(settings);
   const setTags=(k,txt)=>setSettings({tags:{...tags,[k]:txt.split('\n').map(x=>x.trim().replace(/^\(|\)$/g,'')).filter(Boolean)}});
   return (
