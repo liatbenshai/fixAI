@@ -60,7 +60,7 @@ function ExportWorkCard({work,settings,setSettings,rules,refreshRules,onSaveWork
     }catch(e){setMsg('הייצוא נכשל: '+e.message);}
     setBusy(false);
   }
-  const issues=useMemo(()=>findIssues(paras.map(p=>({body:p.text,spName:p.speaker||'',cls:p.tag?'tagline':p.h?'h'+p.h:''}))),[paras]);
+  const issues=useMemo(()=>findIssues(paras.map(p=>({body:p.text,spName:p.speaker||'',cls:p.tag?'tagline':p.h?'h'+p.h:''})),settings&&settings.opts),[paras,settings&&settings.opts]);
   const spNames=[...new Set(paras.filter(p=>p.speaker).map(p=>p.speaker))];
   const spCount=spNames.length,spGender=spCount===1?(info.genders[spNames[0]]||''):'';
   const spLine=speakerLabel(spCount,spGender);

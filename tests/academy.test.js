@@ -1,0 +1,52 @@
+// כללי הפיסוק של האקדמיה: כל כלל בנפרד, ושהם עובדים בצנרת ובבדיקה לפני ייצוא. הרצה: npm test
+import test from 'node:test';
+import assert from 'node:assert';
+import {applyAcademy,AUTO_RULES,SUGGESTIONS} from '../lib/academy/index.js';
+import * as sa from '../lib/academy/spaceAfter.js';
+import * as br from '../lib/academy/brackets.js';
+import * as rp from '../lib/academy/repeated.js';
+import {runPipeline,stripAll} from '../lib/engine.js';
+import {findIssues} from '../lib/precheck.js';
+import {OPTIONS} from '../lib/files.js';
+
+test('רווח אחרי סימן פיסוק',()=>{
+  assert.equal(sa.fix('שלום,עולם'),'שלום, עולם');
+  assert.equal(sa.fix('למה?כי כך'),'למה? כי כך');
+  assert.equal(sa.fix('אמר:כן'),'אמר: כן');
+  assert.equal(sa.fix('סיימנו.בואו'),'סיימנו. בואו');
+});
+test('רווח אחרי פיסוק: לא נוגע במספרים, שעות, כתובות ואותיות בודדות',()=>{
+  for(const t of ['12,500 שקל','בשעה 06:10','01.02.26','www.google.co.il','ת.ז','שלום, עולם','http://a.b'])assert.equal(sa.fix(t),t);
+});
+test('סוגריים',()=>{
+  assert.equal(br.fix('אמר(בצחוק) והלך'),'אמר (בצחוק) והלך');
+  assert.equal(br.fix('אמר ( בצחוק ) והלך'),'אמר (בצחוק) והלך');
+  assert.equal(br.fix('(צוחק)הוא אמר'),'(צוחק)הוא אמר'.replace(')ה',') ה'));
+  assert.equal(br.fix('אמר (בצחוק) והלך'),'אמר (בצחוק) והלך');
+});
+test('סימן כפול',()=>{
+  assert.equal(rp.fix('כן,, בסדר'),'כן, בסדר');
+  assert.equal(rp.fix('כן.. בסדר'),'כן. בסדר');
+  assert.equal(rp.fix('כן... בסדר'),'כן... בסדר');
+  assert.equal(rp.fix('מה??'),'מה??');
+});
+test('כל הכללים דולקים כברירת מחדל ואפשר לכבות כל אחד',()=>{
+  const ids=[...AUTO_RULES.map(r=>r.id),...SUGGESTIONS.map(r=>r.id)];
+  ids.forEach(id=>assert.ok(OPTIONS.some(o=>o[0]===id),id+' חסר בהגדרות'));
+  assert.equal(applyAcademy('שלום,עולם'),'שלום, עולם');
+  assert.equal(applyAcademy('שלום,עולם',id=>id!=='acSpaceAfter'),'שלום,עולם');
+});
+const run=(txt,opts={})=>stripAll(runPipeline('Speaker 1: (0:03) : '+txt,{opts,params:{},year:'2026',speakerMap:{'Speaker 1':'אלי'},genderMap:{}}).lines[0].content);
+test('בצנרת: דלוק מההתחלה, ונכבה בהגדרות',()=>{
+  assert.match(run('אמר(בצחוק) שלום,עולם'),/אמר \(בצחוק\) שלום, עולם/);
+  assert.match(run('אמר:כן'),/אמר: כן/);
+  assert.match(run('אמר:כן',{acSpaceAfter:false}),/אמר:כן/);
+});
+const issues=(t,o)=>findIssues([{body:t,spName:'אלי',cls:''}],o).filter(x=>x.kind==='academy');
+test('הצעות בלבד: לא משנות טקסט, ואפשר לכבות',()=>{
+  assert.equal(issues('תפוחים, אגסים, ושזיפים.').length,1);
+  assert.equal(issues('הוא אמר "שלום" והלך.').length,1);
+  assert.equal(issues('מה?? כן!!').length,2);
+  assert.equal(issues('תפוחים, אגסים, ושזיפים.',{acSugVav:false}).length,0);
+  assert.equal(issues('הוא אמר: "שלום" והלך.').length,0);
+});
