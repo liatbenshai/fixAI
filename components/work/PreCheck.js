@@ -4,13 +4,15 @@
 import {useState} from 'react';
 import {KINDS} from '../../lib/precheck.js';
 
-export default function PreCheckCard({issues,onJump,onRecheck,onExport,onClose,fromExport}){
-  const [open,setOpen]=useState({});
+export default function PreCheckCard({issues:all,only,onJump,onRecheck,onExport,onClose,fromExport}){
+  const issues=only?all.filter(x=>x.kind===only):all;
+  // הצעות הפיסוק פתוחות מההתחלה, כדי שיראו אותן בלי ללחוץ
+  const [open,setOpen]=useState({academy:true});
   const groups=KINDS.map(([k,title,hint])=>({k,title,hint,list:issues.filter(x=>x.kind===k)})).filter(g=>g.list.length);
   return (
     <div className="side-card precheck">
-      <h3>בדיקה לפני ייצוא <button className="lnk" style={{float:'left'}} onClick={onClose} title="סגירה">✕</button></h3>
-      {!issues.length?<p className="tip">הכל נראה תקין ✓</p>
+      <h3>{only==='academy'?'הצעות פיסוק (האקדמיה)':'בדיקה לפני ייצוא'} <button className="lnk" style={{float:'left'}} onClick={onClose} title="סגירה">✕</button></h3>
+      {!issues.length?<p className="tip">{only==='academy'?'אין הצעות פיסוק בתמליל הזה ✓ (פסיק לפני ו\' החיבור, נקודתיים לפני ציטוט, סימן שאלה/קריאה כפול)':'הכל נראה תקין ✓'}</p>
         :<p className="tip">{issues.length===1?'נמצא מקום אחד':`נמצאו ${issues.length} מקומות`} שכדאי להעיף עליהם מבט. לחיצה קופצת לשם.</p>}
       {groups.map(g=>(
         <div key={g.k} className="pc-group">

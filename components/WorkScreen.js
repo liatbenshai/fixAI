@@ -731,11 +731,11 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
 
   /* ---------- בדיקה לפני ייצוא ---------- */
   const [pre,setPre]=useState(null); // {issues,fromExport}
-  function runPreCheck(fromExport){
+  function runPreCheck(fromExport,only){
     const ps=[...ed.current.querySelectorAll('p')];
     const issues=findIssues(ps.map(p=>{const b=spOf(p);return {body:bodyText(p),spName:b?b.textContent.replace(/:\s*$/,''):'',cls:p.className};}),settings.opts)
       .map(x=>({...x,line:ps[x.i].dataset.n||String(x.i+1)}));
-    setPre({issues,fromExport});return issues;
+    setPre({issues,fromExport,only});return only?issues.filter(x=>x.kind===only):issues;
   }
   function jumpIssue(x){
     const p=[...ed.current.querySelectorAll('p')][x.i];if(!p)return;
@@ -955,9 +955,9 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
           <ReviewCard nav={nav} np={np} markNav={markNav} nextUnpunct={nextUnpunct} resolveMark={resolveMark} ruleOff={ruleOff} kwOff={kwOff} rulesAct={{open:openRules,verbs:()=>openVerbs(false),undo:undoRules,canUndo:canUndoRules,spell:openSpell,spellBusy,teach:teach.start,punct:openPunct}}/>
           <TagsCard allTags={allTags} blockCount={tags.block.length} tagClick={tagClick} onNote={note.start}/>
           <VisualCard key={vkey} open={!!vnote} t={vnote&&vnote.t} fmt={VS.format} isVideo={isVid} onOpen={openVisual} onSubmit={submitVisual} onCancel={()=>closeVisual(true)}/>
-          {pre&&<PreCheckCard issues={pre.issues} fromExport={pre.fromExport} onJump={jumpIssue} onRecheck={()=>runPreCheck(pre.fromExport)}
+          {pre&&<PreCheckCard issues={pre.issues} only={pre.only} fromExport={pre.fromExport} onJump={jumpIssue} onRecheck={()=>runPreCheck(pre.fromExport,pre.only)}
             onExport={()=>{flush();setPre(null);goExport&&goExport();}} onClose={()=>setPre(null)}/>}
-          <FinishCard busy={busy} msg={msg} lastLearn={m0.lastLearn} onExport={exportClick} onPreCheck={()=>runPreCheck(false)}
+          <FinishCard busy={busy} msg={msg} lastLearn={m0.lastLearn} onExport={exportClick} onPreCheck={()=>runPreCheck(false)} onPunctSuggest={()=>runPreCheck(false,'academy')}
             onFinish={()=>finish(false)} onReview={()=>{flush();goReview();}}/>
         </aside>
       </div>
