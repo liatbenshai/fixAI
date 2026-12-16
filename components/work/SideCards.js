@@ -120,7 +120,7 @@ export function ReviewCard({nav,np,markNav,nextUnpunct,resolveMark,ruleOff,kwOff
             {rulesAct&&<div className="row" style={{marginTop:8}}>
               <button className="btn btn-ghost btn-sm" onClick={rulesAct.open} title="עובר על התמליל עם כל מה שהמערכת למדה עד היום, ומראה מה ישתנה לפני שמשנים">החלת הכללים של היום</button>
               {rulesAct.teach&&<button className="btn btn-ghost btn-sm" onMouseDown={e=>e.preventDefault()} onClick={rulesAct.teach} title="מסמנים מילה בתמליל ולוחצים כאן (או Ctrl+5): מה היא צריכה להיות, או שהיא תקינה">ללמד מילה (Ctrl+5)</button>}
-              {rulesAct.punct&&<button className="btn btn-ghost btn-sm" onClick={rulesAct.punct} title="הצעות לפסיקים ונקודות לפי מה שתיקנת בעבודות קודמות. שום דבר לא משתנה לפני שמאשרים">הצעות פיסוק</button>}
+              {rulesAct.punct&&<button className="btn btn-ghost btn-sm" onClick={rulesAct.punct} title="הצעות לפסיקים ונקודות לפי מה שתיקנת בעבודות קודמות (הלמידה). שום דבר לא משתנה לפני שמאשרים. כללי האקדמיה נמצאים בכפתור 'פיסוק לפי האקדמיה' בכרטיס הסיום">פיסוק לפי התיקונים שלי</button>}
               {rulesAct.spell&&<button className="btn btn-ghost btn-sm" disabled={!!rulesAct.spellBusy} onClick={rulesAct.spell} title="Claude עובר על התמליל ומציע תיקון לשגיאות כתיב ברורות בלבד (מועץ עיר ← מועצת עיר). שום דבר לא משתנה לפני שמאשרים">{rulesAct.spellBusy||'שגיאות כתיב (Claude)'}</button>}
               {rulesAct.verbs&&<button className="btn btn-ghost btn-sm" onClick={rulesAct.verbs} title="מחפש פעלים שלא מתאימים לכינוי שלפניהם (אני יהיה ← אני אהיה) ומציע תיקון לאישור">התאמת גוף בפעלים</button>}
               {rulesAct.canUndo&&<button className="btn btn-primary btn-sm" onClick={rulesAct.undo}>↶ ביטול</button>}</div>}
@@ -174,7 +174,7 @@ export function FinishCard({busy,msg,lastLearn,onExport,onFinish,onReview,onPreC
             {lastLearn&&<p className="tip" style={{marginTop:4}}>למידה אחרונה: {new Date(lastLearn.at).toLocaleString('he-IL',{day:'numeric',month:'numeric',hour:'2-digit',minute:'2-digit'})}. {lastLearn.msg}</p>}
             {lastLearn&&<LearnedList items={lastLearn.items}/>}
             {msg&&<div className="learnmsg">{msg}</div>}
-            <div className="row"><button className="btn btn-ghost btn-sm" onClick={onPreCheck}>בדיקה לפני ייצוא</button><button className="btn btn-ghost btn-sm" onClick={onPunctSuggest} title="פסיק לפני ו' החיבור, נקודתיים לפני ציטוט, סימן כפול">הצעות פיסוק</button><button className="btn btn-ghost btn-sm" onClick={onReview}>לסקירה ←</button></div>
+            <div className="row"><button className="btn btn-ghost btn-sm" onClick={onPreCheck}>בדיקה לפני ייצוא</button><button className="btn btn-ghost btn-sm" onClick={onPunctSuggest} title="פסיק לפני ו' החיבור, נקודתיים לפני ציטוט, סימן כפול. לא תלוי בלמידה">פיסוק לפי האקדמיה</button><button className="btn btn-ghost btn-sm" onClick={onReview}>לסקירה ←</button></div>
             <p className="tip">שמירה אוטומטית תוך שתי שניות. לחיצה על מספר שורה, או Ctrl ולחיצה על מילה, מקפיצה את ההקלטה לשם.</p>
           </div>
   );
