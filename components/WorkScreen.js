@@ -17,22 +17,20 @@ import PlayerBar from './work/PlayerBar.js';
 import {SpeakersCard,TimeMarksCard,ReviewCard,TagsCard,VisualCard,FinishCard} from './work/SideCards.js';
 import {updateRule} from '../lib/db.js';
 import {genderHits} from '../lib/gender.js';
-import {shortOf,kindOf,missingAttendees} from '../lib/names.js';
+import {kindOf,missingAttendees} from '../lib/names.js';
 import {folderOf} from '../lib/folders.js';
 import {renumber,cleanHtml,paraOf,spOf,textBefore,textAfter,bodyText,tidyLead,caretToStart,tidyInner,caretOffsetIn,caretAtOffset,setSpeakerOn} from './work/dom.js';
 import {handleTab,handleEnter,handleBackspace} from './work/editorKeys.js';
 import PreCheckCard from './work/PreCheck.js';
+import {useSpeakerOps} from './work/useSpeakerOps.js';
+import {useApplyPlans} from './work/useApplyPlans.js';
 import SmartRedo from './work/SmartRedo.js';
 import ApplyRules from './work/ApplyRules.js';
 import NameSpeaker from './work/NameSpeaker.js';
 import SectionsPanel from './work/SectionsPanel.js';
 import {listSections,sectionOf,headingText,resequence} from '../lib/sections.js';
-import {planRules,applyPlan} from '../lib/applyRules.js';
 import {findIssues} from '../lib/precheck.js';
 import {loadDict,isWord,addOkWords} from '../lib/hebDict.js';
-import {ctxExample} from '../lib/learn.js';
-import {checkSpelling} from '../lib/spell.js';
-import {planPunct} from '../lib/punct.js';
 import {isVideoFile,visualOf,formatVisual,insertAfterIndex} from '../lib/visual.js';
 import {onPedal,onPedalStatus,autoConnectPedal,connectPedal,DEFAULT_PLAYER} from '../lib/pedal.js';
 
@@ -582,94 +580,12 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
   const teach=useTeachPopup({ed,rules,settings,setSettings,refreshRules,setMsg,dirty:()=>dirty(),recount:()=>recount(),pageRef,onDone:syncAudioToCaret,onVerbs:()=>openVerbs(true),
     onUndoPoint:()=>{rulesUndo.current=ed.current.innerHTML;setCanUndoRules(true);}});
 
-  /* ---------- דוברים ---------- */
-  // שינוי שמות בכל הפסקאות לפי מיפוי {שם ישן: שם חדש}, עם הצבע של הדובר החדש
-  // לפני כל שינוי של דוברים בכל התמליל נשמר עותק, כדי שאפשר יהיה לבטל
-  const spUndo=useRef(null);const [canUndoSp,setCanUndoSp]=useState('');
-  function snapSp(what){spUndo.current={html:ed.current.innerHTML,speakers:spRef.current.map(x=>({...x}))};setCanUndoSp(what);}
-  function undoSp(){
-    const u=spUndo.current;if(!u)return;
-    ed.current.innerHTML=u.html;spRef.current=u.speakers;setSpeakers(u.speakers);
-    spUndo.current=null;setCanUndoSp('');recount();dirty();setMsg('הפעולה על הדוברים בוטלה.');
-  }
-  function relabel(map,list,what){
-    snapSp(what||'שינוי דוברים');
-    const byName=Object.fromEntries(list.map(s=>[s.name,s]));
-    ed.current.querySelectorAll('b.sp').forEach(b=>{
-      const n=b.textContent.replace(/:\s*$/,'');
-      if(n in map){const t=map[n];b.textContent=t+':';b.style.color=(byName[t]&&byName[t].color)||'';}
-    });
-    setSpeakers(list);recount();dirty();
-  }
-  // שינוי שם: נשמר ביציאה מהשדה או ב-Enter. שם של דובר אחר שקיים = איחוד
-  function renameSpeaker(i,name){
-    name=name.trim();const old=speakers[i].name;
-    if(!name||name===old)return;
-    // ישיבה: שם מרשימת המשתתפים של הלקוח מביא איתו את השם המלא והתפקיד
-    const ros=kind==='meeting'&&roster.find(c=>c.full&&(c.name.trim()===name||c.full.trim()===name));
-    if(ros&&!speakers.some((s,k)=>k!==i&&(s.name===shortOf(ros.full)))){setFull(i,ros.full);return;}
-    const j=speakers.findIndex((s,k)=>k!==i&&s.name===name);
-    if(j>=0){
-      if(!confirm(`"${name}" כבר קיים. לאחד את כל הפסקאות של "${old}" לתוך "${name}"?\n\nאחרי איחוד יישאר רק "${name}". אם רצית להחליף ביניהם, בטלי כאן ובחרי ב-⋯ "החלפה עם ${name}".`)){setSpeakers(sp=>[...sp]);return;}
-      mergeSpeaker(i,j);return;
-    }
-    relabel({[old]:name},speakers.map((s,k)=>k===i?{...s,name}:s));
-  }
-  function swapSpeaker(i,j){
-    const a=speakers[i],b=speakers[j];
-    relabel({[a.name]:b.name,[b.name]:a.name},speakers,`החלפה בין ${a.name} ל${b.name}`);
-    setMsg(`הוחלפו: כל מה שהיה "${a.name}" הוא עכשיו "${b.name}", ולהפך.`);
-  }
-  function mergeSpeaker(i,j){
-    const a=speakers[i],b=speakers[j];
-    relabel({[a.name]:b.name},speakers.filter((s,k)=>k!==i),`איחוד ${a.name} לתוך ${b.name}`);
-    setMsg(`כל הפסקאות של "${a.name}" עברו ל"${b.name}".`);
-  }
-  function removeSpeaker(i){relabel({},speakers.filter((s,k)=>k!==i));}
-  // שינוי האות של דובר. אם האות תפוסה, שני הדוברים מתחלפים באותיות
-  // לחיצה על האות בכרטיס הדוברים והקלדת אות אחרת. אם האות של דובר אחר, הם מתחלפים
-  function setCode(i,v){
-    v=String(v||'').trim().slice(-1);v={'ך':'כ','ם':'מ','ן':'נ','ף':'פ','ץ':'צ'}[v]||v;
-    if(!v||v===speakers[i].code)return;
-    if(!/[א-תA-Za-z]/.test(v)){setMsg('האות צריכה להיות אות, בלי מספרים וסימנים.');return;}
-    const j=speakers.findIndex((x,k)=>k!==i&&x.code===v);
-    setSpeakers(sp=>sp.map((x,k)=>k===i?{...x,code:v}:k===j?{...x,code:speakers[i].code}:x));dirty();
-    setMsg(j>=0?`האות ${v} הייתה של "${speakers[j].name}", ועכשיו שלו ${speakers[i].code}.`:`"${speakers[i].name}": מקלידים ${v} ואז Tab.`);
-  }
-  // הדובר הזה לכל הפסקאות שמסומנות בתמליל (גם אם הסימון מתחיל או נגמר באמצע פסקה)
-  const selRange=useRef(null);
-  function assignSelected(i){
-    const r=selRange.current;const sp=speakers[i];
-    if(!r||!ed.current.contains(r.commonAncestorContainer)){setMsg('קודם מסמנים בתמליל את הפסקאות (גוררים עם העכבר), ואז בוחרים כאן.');return;}
-    const ps=[...ed.current.querySelectorAll('p')].filter(p=>r.intersectsNode(p)&&!p.classList.contains('h1')&&!p.classList.contains('h2')&&!p.classList.contains('h3')&&!p.classList.contains('tagline'));
-    if(!ps.length)return;
-    snapSp(`${ps.length} פסקאות ל${sp.name}`);
-    ps.forEach(p=>setSpeakerOn(p,sp));
-    recount();dirty();setMsg(`${ps.length} פסקאות עברו ל"${sp.name}".`);
-  }
-  function spAction(i,v){
-    if(!v)return;const [kind,j]=v.split(':');
-    if(kind==='sel'){assignSelected(i);return;}
-    if(kind==='swap')swapSpeaker(i,+j);
-    else if(kind==='merge')mergeSpeaker(i,+j);
-    else if(kind==='del')removeSpeaker(i);
-  }
-  // ישיבה: שם מלא ותפקיד לרשימת המשתתפים, ובתמליל הקיצור (עו"ד י. כהן)
-  function setFull(i,v){
-    v=v.trim();const s0=speakers[i];if((s0.full||'')===v)return;
-    // שיחה רגילה: השם ברשימת הדוברים בראש התמליל בלבד. בתמליל עצמו השם לא משתנה
-    if(kind!=='meeting'){setSpeakers(speakers.map((x,k)=>k===i?{...x,full:v||undefined}:x));dirty();return;}
-    const short=shortOf(v);
-    const clash=short&&speakers.some((x,k)=>k!==i&&x.name===short);
-    const list=speakers.map((x,k)=>k===i?{...x,full:v,name:short&&!clash?short:x.name}:x);
-    if(short&&!clash&&short!==s0.name)relabel({[s0.name]:short},list);else{setSpeakers(list);dirty();}
-    if(clash)setMsg(`"${short}" כבר קיים בין הדוברים, אז השם בתמליל לא שונה.`);
-  }
   const kind=kindOf(settings,work);
   // רשימת המשתתפים של הלקוח: מהעבודה ומהתיקייה (שם מלא ותפקיד בישיבה)
   const roster=useMemo(()=>{const out=[],seen=new Set();
     [...((work.meta&&work.meta.client)||[]),...((folderOf(settings,work)||{}).client||[])].forEach(c=>{const n=(c.name||'').trim();if(n&&!seen.has(n)){seen.add(n);out.push(c);}});
     return out;},[work.meta,settings.folders]);
+  const {canUndoSp, snapSp, undoSp, renameSpeaker, swapSpeaker, setCode, selRange, spAction, setFull}=useSpeakerOps({ed,speakers,setSpeakers,spRef,recount,dirty,setMsg,kind,roster});
   // כל מי שהוקלד כמשתתף (דוברי הלקוח, נוכחים, משתתפים...) מופיע ברשימת הדוברים, גם אם המערכת לא זיהתה שדיבר
   useEffect(()=>{
     const add=missingAttendees(settings,work,spRef.current);if(!add.length)return;
@@ -678,68 +594,7 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
     spRef.current=next;setSpeakers(next);dirty();
   // eslint-disable-next-line
   },[settings.folders,work.meta&&work.meta.client,work.meta&&work.meta.vars,kind]);
-  /* ---------- החלת הכללים של היום על התמליל ---------- */
-  const [rulesPlan,setRulesPlan]=useState(null);
-  const rulesUndo=useRef(null);const [canUndoRules,setCanUndoRules]=useState(false);
-  async function openRules(){flush();await loadDict();setRulesPlan(planRules(ed.current,{rules,settings,meeting:kind==='meeting'}));}
-  // התאמת גוף בפעלים: רשימה לאישור (אחרי שלימדה תיקון גוף ב-Ctrl+5, או מכפתור בצד)
-  const [verbPlan,setVerbPlan]=useState(null);
-  async function openVerbs(fromTeach){
-    flush();await loadDict();const plan=planRules(ed.current,{rules,settings,verbsOnly:true});
-    if(fromTeach&&!plan.changes.length)return;
-    setVerbPlan(plan);
-  }
-  function applyVerbs(ids){
-    rulesUndo.current=ed.current.innerHTML;
-    const n=applyPlan(verbPlan,ids);
-    setVerbPlan(null);setCanUndoRules(true);recount();dirty();
-    setMsg(`תוקנו ${n} פעלים. הם מסומנים בירוק בתמליל, ואפשר לבטל הכול.`);
-  }
-  function applyRules(ids){
-    rulesUndo.current=ed.current.innerHTML;
-    const n=applyPlan(rulesPlan,ids);
-    setRulesPlan(null);setCanUndoRules(true);recount();dirty();
-    setMsg(`הוחלו ${n} שינויים. הם מסומנים בתמליל, ואפשר לעבור עליהם ב"לבדיקה".`);
-  }
-  /* ---------- שגיאות כתיב ברורות (Claude) ---------- */
-  const [spellPlan,setSpellPlan]=useState(null);const [spellBusy,setSpellBusy]=useState('');
-  async function openSpell(){
-    flush();setSpellBusy('בודק...');
-    try{
-      const names=spRef.current.map(s=>s.full||s.name).filter(Boolean);
-      const ctx=[work.meta&&work.meta.ctx&&work.meta.ctx.type,work.meta&&work.meta.ctx&&work.meta.ctx.notes].filter(Boolean).join('. ');
-      // תיקונים לפי הקשר ומילים תקינות בהקשר: Claude מקבל אותם כדוגמאות, וכך מבין מה תלוי בהקשר
-      const ctxTaught=[];
-      rules.forEach(r=>Object.entries(r.contexts||{}).forEach(([k,c])=>{
-        if(r.right&&(c.mode==='always'||(c.fixed||0)>=1))ctxTaught.push('only in this context, change: '+ctxExample(k,r.wrong)+' -> '+r.right);
-      }));
-      (settings.okCtx||[]).forEach(x=>ctxTaught.push('this is CORRECT as written, do not change: '+ctxExample(x.k,x.w)));
-      const taught0=rules.filter(r=>r.right&&r.mode!=='off'&&(r.source==='manual'||r.mode==='always'||(r.fixed||0)>=2)).sort((a,b)=>(b.source==='manual')-(a.source==='manual')||(b.fixed||0)-(a.fixed||0)).slice(0,120).map(r=>r.wrong+' -> '+r.right);
-      const taught=[...ctxTaught.slice(0,80),...taught0];
-      const {plan}=await checkSpelling(ed.current,{ctx,names,ok:settings.okWords||[],taught,onProgress:(a,b)=>setSpellBusy(`בודק ${a} מתוך ${b} פסקאות...`)});
-      setSpellPlan(plan);
-    }catch(e){setMsg('בדיקת הכתיב נכשלה: '+e.message);}
-    setSpellBusy('');
-  }
-  /* ---------- הצעות פיסוק (ממה שנלמד מהתיקונים) ---------- */
-  const [punctPlan,setPunctPlan]=useState(null);
-  function openPunct(){flush();setPunctPlan(planPunct(ed.current,settings.punct&&settings.punct.stats));}
-  function applyPunct(ids){
-    rulesUndo.current=ed.current.innerHTML;
-    const n=applyPlan(punctPlan,ids);
-    setPunctPlan(null);setCanUndoRules(true);recount();dirty();
-    setMsg(`הוחלו ${n} הצעות פיסוק. הן מסומנות בקו ירוק מנוקד, ואפשר לבטל הכול.`);
-  }
-  function applySpell(ids){
-    rulesUndo.current=ed.current.innerHTML;
-    const n=applyPlan(spellPlan,ids);
-    setSpellPlan(null);setCanUndoRules(true);recount();dirty();
-    setMsg(`תוקנו ${n} שגיאות כתיב. הן מסומנות בקו ירוק מנוקד, ואפשר לבטל הכול.`);
-  }
-  function undoRules(){
-    if(rulesUndo.current==null)return;
-    ed.current.innerHTML=rulesUndo.current;rulesUndo.current=null;setCanUndoRules(false);recount();dirty();setMsg('החלת הכללים בוטלה.');
-  }
+  const {rulesPlan, setRulesPlan, rulesUndo, canUndoRules, setCanUndoRules, openRules, verbPlan, setVerbPlan, openVerbs, applyVerbs, applyRules, spellPlan, setSpellPlan, spellBusy, openSpell, punctPlan, setPunctPlan, openPunct, applyPunct, applySpell, undoRules}=useApplyPlans({ed,flush,rules,settings,work,kind,spRef,recount,dirty,setMsg});
   /* ---------- זיהוי דוברים מחדש (Claude) ---------- */
   const [smartOpen,setSmartOpen]=useState(false);
   const spParas=()=>[...ed.current.querySelectorAll('p')].filter(p=>spOf(p));
