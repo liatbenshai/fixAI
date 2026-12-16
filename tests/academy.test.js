@@ -50,3 +50,9 @@ test('הצעות בלבד: לא משנות טקסט, ואפשר לכבות',()=>
   assert.equal(issues('תפוחים, אגסים, ושזיפים.',{acSugVav:false}).length,0);
   assert.equal(issues('הוא אמר: "שלום" והלך.').length,0);
 });
+test('טקסט אמיתי בעברית: ההצעות מופיעות בלי שום למידה',()=>{
+  const t='הוא אמר "אנחנו נגיע מחר" ואז הלך. קנינו תפוחים, אגסים, ושזיפים בשוק. היא שאלה \'מתי זה קורה\' והוא ענה מיד.';
+  const r=issues(t);
+  assert.equal(r.length,3);
+  assert.ok(r.some(x=>/ושזיפים/.test(x.word))&&r.some(x=>x.word==='אמר')&&r.some(x=>x.word==='שאלה'));
+});
