@@ -45,6 +45,8 @@ test('בצנרת: דלוק מההתחלה, ונכבה בהגדרות',()=>{
 const issues=(t,o)=>findIssues([{body:t,spName:'אלי',cls:''}],o).filter(x=>x.kind==='academy');
 test('הצעות בלבד: לא משנות טקסט, ואפשר לכבות',()=>{
   assert.equal(issues('תפוחים, אגסים, ושזיפים.').length,1);
+  // מקרים שהפסיק לפני ו' בהם תקין: לא מציעים
+  for(const t of ['הוא בא הביתה, והיא יצאה לעבודה.','קנינו לחם, וכשחזרנו הביתה אכלנו.','אכלנו תפוחים, ושתינו מים.','היא ישבה, ושתקה.'])assert.equal(issues(t).length,0,t);
   assert.equal(issues('הוא אמר "שלום" והלך.').length,1);
   assert.equal(issues('מה?? כן!!').length,2);
   assert.equal(issues('תפוחים, אגסים, ושזיפים.',{acSugVav:false}).length,0);
