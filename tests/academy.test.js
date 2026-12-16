@@ -58,3 +58,24 @@ test('טקסט אמיתי בעברית: ההצעות מופיעות בלי שו�
   assert.equal(r.length,3);
   assert.ok(r.some(x=>/ושזיפים/.test(x.word))&&r.some(x=>x.word==='אמר')&&r.some(x=>x.word==='שאלה'));
 });
+import * as al from '../lib/academy/noCommaAlaa.js';
+import * as op from '../lib/academy/commaAfterOpener.js';
+test('אין… אלא: בלי פסיק (סעיף 9)',()=>{
+  assert.equal(al.fix('אין כאן, אלא דברים בטלים.'),'אין כאן אלא דברים בטלים.');
+  assert.equal(al.fix('אינך, אלא טועה.'),'אינך אלא טועה.');
+  for(const t of ['אין כאן אלא דברים בטלים.','הצעתי זו נובעת לא רק מהשקפתי, אלא גם מנימוקים מעשיים.','אין לו כסף, אלא גם חובות.','הוא בא, אלא שהיא יצאה.'])assert.equal(al.fix(t),t,t);
+});
+test('פסיק אחרי אדרבה/להפך/לא ולא בראש משפט (סעיף 6)',()=>{
+  assert.equal(op.fix('אדרבה הוא צדק.'),'אדרבה, הוא צדק.');
+  assert.equal(op.fix('זה לא נכון. להפך אמלא את בקשתך.'),'זה לא נכון. להפך, אמלא את בקשתך.');
+  assert.equal(op.fix('לא ולא אתה טועה.'),'לא ולא, אתה טועה.');
+  for(const t of ['אדרבה, הוא צדק.','הוא עשה להפך מכפי שביקשו.','הוא אמר אדרבה וכך עשה.','להפך מזה היה נכון.'])assert.equal(op.fix(t),t,t);
+});
+test('הצעות נוספות: שאלה עקיפה ואבל',()=>{
+  assert.equal(issues('שאלתי אותו מה השעה?').length,1);
+  assert.equal(issues('הוא שאל: מה השעה?').length,0);
+  assert.equal(issues('שאלתי אותו מה השעה.').length,0);
+  assert.equal(issues('יש לתמוך בהליכה לקראת הדמוקרטיה אבל כל אחד צריך ללכת בקצב שלו.').length,1);
+  assert.equal(issues('יש לתמוך בהליכה לקראת הדמוקרטיה, אבל כל אחד צריך ללכת בקצב שלו.').length,0);
+  assert.equal(issues('חיכיתי שתמשיך לגולל את סיפורה המרתק אבל היא שתקה.').length,0);
+});
