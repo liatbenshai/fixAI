@@ -101,3 +101,17 @@ test('הצעה: בלי פסיק לפני מה ש/מי ש',()=>{
   assert.equal(issues('אני יודע, כל מי שהגיע ראה.').length,1);
   assert.equal(issues('אני יודע שהוא רוצה.').length,0);
 });
+
+test('מקף: מילה שלמה בסוף משפט לא נקטעת, ותחילית בודדת כן',async()=>{
+  const {setDict}=await import('../lib/hebDict.js');
+  const fs=await import('node:fs');
+  setDict(fs.readFileSync(new URL('../public/he-words.txt',import.meta.url),'utf8'));
+  assert.equal(run('אני רוצה ללכת-'),'אני רוצה ללכת.');
+  assert.equal(run('זה היה טוב—'),'זה היה טוב.');
+  assert.equal(run('רו--'),'רו-,');
+  assert.equal(run('אני ו רציתי'),'אני ו-, רציתי.');
+  assert.equal(run('הוא ה בית'),'הוא ה-, בית.');
+  assert.equal(run('אני ו-- רציתי'),'אני ו-, רציתי.');
+  assert.equal(run('סעיף ב לחוזה'),'סעיף ב לחוזה.');
+  assert.equal(run('א, ב, ג'),'א, ב, ג.');
+});
