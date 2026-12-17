@@ -548,7 +548,7 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
   const roster=useMemo(()=>{const out=[],seen=new Set();
     [...((work.meta&&work.meta.client)||[]),...((folderOf(settings,work)||{}).client||[])].forEach(c=>{const n=(c.name||'').trim();if(n&&!seen.has(n)){seen.add(n);out.push(c);}});
     return out;},[work.meta,settings.folders]);
-  const {canUndoSp, snapSp, undoSp, renameSpeaker, swapSpeaker, setCode, selRange, spAction, setFull}=useSpeakerOps({ed,speakers,setSpeakers,spRef,recount,dirty,setMsg,kind,roster});
+  const {canUndoSp, snapSp, undoSp, renameSpeaker, swapSpeaker, setCode, selRange, spAction, setFull}=useSpeakerOps({ed,speakers,setSpeakers,spRef,recount,dirty,setMsg,kind,roster,onDrop:s=>{const d=[...new Set([...((work.meta&&work.meta.dropped)||[]),s.name,...(s.full?[s.full]:[])])];onSave({meta:{...(work.meta||{}),dropped:d}}).catch(()=>{});}});
   // כל מי שהוקלד כמשתתף (דוברי הלקוח, נוכחים, משתתפים...) מופיע ברשימת הדוברים, גם אם המערכת לא זיהתה שדיבר
   useEffect(()=>{
     const add=missingAttendees(settings,work,spRef.current);if(!add.length)return;
@@ -584,7 +584,7 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
     const inUse=new Set(ps.map(p=>spOf(p)&&spOf(p).textContent.replace(/:\s*$/,'')));
     const keep=list.filter(x=>inUse.has(x.name)||!/^(?:speaker|דובר|דוברת)\s*\d*$/i.test(x.name));
     spRef.current=keep;setSpeakers(keep);recount();dirty();
-    setMsg(`זיהוי הדוברים הוחל: ${n} פסקאות קיבלו דובר אחר${chk?`, ${chk} מסומנות בפס צהוב לבדיקה`:''}. אפשר לבטל בכרטיס הדוברים.`);
+    setMsg(`זיהוי הדוברים הוחל: ${n} פסקאות קיבלו דובר אחר, ${assign.filter(a=>a.p<0).length} נשארו בלי זיהוי כי אין ראיה בטקסט${chk?`, ${chk} מסומנות בפס צהוב לבדיקה`:''}. אפשר לבטל בכרטיס הדוברים.`);
   }
   /* כפתור אחד: מריץ את הזיהוי מחדש על כל התמליל, כשהתיקונים הידניים (דובר שנבחר ידנית בפסקה) קבועים ומשמשים עוגן */
   const [quickBusy,setQuickBusy]=useState('');
