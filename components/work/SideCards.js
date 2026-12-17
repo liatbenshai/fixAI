@@ -62,6 +62,7 @@ export function SpeakersCard({speakers,kind,setKind,counts,roster,canUndoSp,act}
             <button className="btn btn-ghost btn-sm" onClick={act.addSpeaker}>+ דובר</button>{' '}
             <button className="btn btn-ghost btn-sm" onClick={()=>act.checkGender(speakers)} title="מסמן מקומות כמו &quot;אני יודע&quot; אצל דוברת">בדיקת זכר/נקבה</button>
             <div style={{marginTop:6}}><button className="btn btn-ghost btn-sm" onMouseDown={e=>e.preventDefault()} onClick={act.askName} title="שם לדובר של הפסקה שבה הסמן עומד. מקלדת: F9">שם לדובר של הפסקה (F9)</button></div>
+            <div style={{marginTop:6}}><button className="btn btn-run btn-sm" disabled={!!act.quickBusy} onMouseDown={e=>e.preventDefault()} onClick={act.quickRedo} title="אחרי שתיקנת דובר בפסקה אחת או כמה: מריץ את הזיהוי מחדש על כל התמליל, והתיקונים שלך קבועים ומשמשים עוגן. אפשר לבטל למעלה">{act.quickBusy||'↻ זיהוי מחדש לפי התיקונים שלי'}</button></div>
             <div style={{marginTop:6}}><button className="btn btn-primary btn-sm" onClick={act.openSmart} title="ממלאים משתתפים ותפקידים, ו-Claude משייך מחדש כל פסקה">זיהוי דוברים מחדש</button>{' '}
               <button className="btn btn-ghost btn-sm" onClick={act.clearSpChecks} title="מוריד את הפסים הצהובים של פסקאות לבדיקה">ניקוי סימוני בדיקה</button></div>
             <datalist id="clientNames">{roster.map(c=><option key={c.name} value={c.name}>{c.full||''}</option>)}</datalist>

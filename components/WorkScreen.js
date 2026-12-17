@@ -25,7 +25,9 @@ import PreCheckCard from './work/PreCheck.js';
 import {useLastPosition} from './work/useLastPosition.js';
 import {useSpeakerOps} from './work/useSpeakerOps.js';
 import {useApplyPlans} from './work/useApplyPlans.js';
-import SmartRedo from './work/SmartRedo.js';
+import SmartRedo,{defaultPeople,peopleForApply,manualPins,tnameOf} from './work/SmartRedo.js';
+import {runSmartLines} from '../lib/smartSpeakers.js';
+import {habitsForPrompt} from '../lib/speakerLearn.js';
 import ApplyRules from './work/ApplyRules.js';
 import NameSpeaker from './work/NameSpeaker.js';
 import SectionsPanel from './work/SectionsPanel.js';
@@ -334,7 +336,7 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
     const before=textBefore(p,container,offset);
     let target=p;
     if(before.trim())target=splitAt(p,container,offset);
-    setSpeakerOn(target,sp);caretToStart(target);
+    setSpeakerOn(target,sp,true);caretToStart(target);
     recount();dirty();
   }
   const lastTab=useRef(0);
@@ -559,7 +561,7 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
   /* ---------- זיהוי דוברים מחדש (Claude) ---------- */
   const [smartOpen,setSmartOpen]=useState(false);
   const spParas=()=>[...ed.current.querySelectorAll('p')].filter(p=>spOf(p));
-  const smartLines=()=>spParas().map(p=>({speaker:spOf(p).textContent.replace(/:\s*$/,''),content:bodyText(p).trim(),t:p.dataset.t!=null&&p.dataset.t!==''?+p.dataset.t:null}));
+  const smartLines=()=>spParas().map(p=>({speaker:spOf(p).textContent.replace(/:\s*$/,''),man:!!p.dataset.spman,content:bodyText(p).trim(),t:p.dataset.t!=null&&p.dataset.t!==''?+p.dataset.t:null}));
   function applySmart(assign,people){
     snapSp('זיהוי דוברים חכם');
     const ps=spParas();
@@ -574,7 +576,8 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
     assign.forEach((a,k)=>{
       const p=ps[k];if(!p)return;
       p.removeAttribute('data-spchk');p.removeAttribute('title');
-      if(a.p>=0){const o=spFor(people[a.p]);if(o.name!==a.from)n++;setSpeakerOn(p,o);}
+      if(a.p>=0){const o=spFor(people[a.p]);if(o.name!==a.from)n++;setSpeakerOn(p,o,!!a.mine);}
+      if(!a.mine)p.removeAttribute('data-spman');
       if((a.p>=0&&!a.sure)||a.mixed){p.dataset.spchk=((a.mixed?'נראה שמדברים כאן שניים. ':'')+(a.why||'לא בטוח')).trim();p.title='לבדיקה: '+p.dataset.spchk;chk++;}
     });
     // דוברים כלליים מהתוכנה (Speaker 1) שכבר לא נשארה להם אף פסקה יוצאים מהרשימה
@@ -582,6 +585,28 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
     const keep=list.filter(x=>inUse.has(x.name)||!/^(?:speaker|דובר|דוברת)\s*\d*$/i.test(x.name));
     spRef.current=keep;setSpeakers(keep);recount();dirty();
     setMsg(`זיהוי הדוברים הוחל: ${n} פסקאות קיבלו דובר אחר${chk?`, ${chk} מסומנות בפס צהוב לבדיקה`:''}. אפשר לבטל בכרטיס הדוברים.`);
+  }
+  /* כפתור אחד: מריץ את הזיהוי מחדש על כל התמליל, כשהתיקונים הידניים (דובר שנבחר ידנית בפסקה) קבועים ומשמשים עוגן */
+  const [quickBusy,setQuickBusy]=useState('');
+  async function quickRedo(){
+    flush();
+    const fo=folderOf(settings,work);const meeting=kind==='meeting';
+    const named=defaultPeople(work,fo,spRef.current,meeting).filter(p=>p.name.trim());
+    if(named.length<2){setMsg('צריך לפחות שני דוברים עם שם. אפשר לפתוח "זיהוי דוברים מחדש" ולמלא משתתפים.');return;}
+    const useRole=!!(fo&&fo.roleLabels);
+    const lines=smartLines();
+    const {pins,unmatched}=manualPins(lines,named,useRole,meeting);
+    if(!Object.keys(pins).length){setMsg('עוד לא תיקנת דובר ידנית בפסקה, אז אין על מה להישען. מתקנים דובר (אות ו-Tab, F9 או בחירה בעכבר) ואז לוחצים שוב.');return;}
+    setQuickBusy('מזהה מחדש...');
+    try{
+      const ctx={type:(work.meta&&work.meta.ctx&&work.meta.ctx.type)||(fo&&fo.ctxType)||'',notes:(work.meta&&work.meta.ctx&&work.meta.ctx.notes)||''};
+      const habits=fo&&fo.habits?habitsForPrompt(fo.habits,null):[];
+      const r=await runSmartLines({pins,lines,client:named.map(p=>({...p,label:tnameOf(p,useRole,meeting)!==p.name?tnameOf(p,useRole,meeting):''})),ctx,sheet:null,habits,folder:fo?fo.name:'',
+        onStep:(d,t)=>setQuickBusy(t>1?`מזהה... חלק ${Math.min(d+1,t)} מתוך ${t}`:'מזהה...')});
+      applySmart(r.assign,peopleForApply(r,named,useRole,meeting));
+      if(unmatched.length)setMsg(m=>m+' שים לב: תיקונים ל-'+unmatched.join(', ')+' לא נחשבו, כי השם לא ברשימת המשתתפים.');
+    }catch(x){setMsg('הזיהוי מחדש נכשל: '+x.message+(/ANTHROPIC|key|מפתח/i.test(x.message)?'':' (אם זה חוזר, בודקים שהמפתח של Claude מוגדר בשרת)'));}
+    setQuickBusy('');
   }
   function clearSpChecks(){ed.current.querySelectorAll('p[data-spchk]').forEach(p=>{p.removeAttribute('data-spchk');p.removeAttribute('title');});dirty();}
   function saveSmartPeople(named,ctx,useRole){
@@ -657,7 +682,7 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
   }
   function nameThis(n,g){
     const sp=ensureSpeaker(n,g);
-    setSpeakerOn(nameAsk.p,sp);recount();dirty();
+    setSpeakerOn(nameAsk.p,sp,true);recount();dirty();
     setMsg(`הפסקה עברה ל"${n}".`);
     closeName();
   }
@@ -950,7 +975,7 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
         <aside className="ws-side">
           {kind==='meeting'&&<SectionsPanel heads={heads} active={activeHead} hasAudio={!!src} act={{add:addSection,go:goSection}}/>}
           <SpeakersCard speakers={speakers} kind={kind} setKind={setKind} counts={counts} roster={roster} canUndoSp={canUndoSp}
-            act={{swapSpeaker,setCode,renameSpeaker,setGender,spAction,setFull,undoSp,checkGender,openSmart:()=>{flush();setSmartOpen(true);},clearSpChecks,askName,addSpeaker:askNew}}/>
+            act={{swapSpeaker,setCode,renameSpeaker,setGender,spAction,setFull,undoSp,checkGender,openSmart:()=>{flush();setSmartOpen(true);},quickRedo,quickBusy,clearSpChecks,askName,addSpeaker:askNew}}/>
           <TimeMarksCard tms={tms} goMark={goMark} delMark={delMark}/>
           <ReviewCard nav={nav} np={np} markNav={markNav} nextUnpunct={nextUnpunct} resolveMark={resolveMark} ruleOff={ruleOff} kwOff={kwOff} rulesAct={{open:openRules,verbs:()=>openVerbs(false),undo:undoRules,canUndo:canUndoRules,spell:openSpell,spellBusy,teach:teach.start,punct:openPunct}}/>
           <TagsCard allTags={allTags} blockCount={tags.block.length} tagClick={tagClick} onNote={note.start}/>

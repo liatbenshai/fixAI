@@ -67,7 +67,7 @@ export function useSpeakerOps({ed,speakers,setSpeakers,spRef,recount,dirty,setMs
     const ps=[...ed.current.querySelectorAll('p')].filter(p=>r.intersectsNode(p)&&!p.classList.contains('h1')&&!p.classList.contains('h2')&&!p.classList.contains('h3')&&!p.classList.contains('tagline'));
     if(!ps.length)return;
     snapSp(`${ps.length} פסקאות ל${sp.name}`);
-    ps.forEach(p=>setSpeakerOn(p,sp));
+    ps.forEach(p=>setSpeakerOn(p,sp,true));
     recount();dirty();setMsg(`${ps.length} פסקאות עברו ל"${sp.name}".`);
   }
   function spAction(i,v){

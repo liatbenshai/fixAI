@@ -85,7 +85,9 @@ export function caretAtOffset(p,k){
   }
   if(last){const r=document.createRange();r.setStart(last,last.data.length);r.collapse(true);const s=getSelection();s.removeAllRanges();s.addRange(r);}
 }
-export function setSpeakerOn(p,sp){
+// manual: הדובר נקבע ידנית (קוד, בחירה, שם). הסימון נשמר ו"זיהוי דוברים מחדש" לא דורס אותו, אלא משתמש בו כעוגן
+export function setSpeakerOn(p,sp,manual){
+  if(manual)p.dataset.spman='1';
   const old=spOf(p);if(old)old.remove();
   if(p.dataset.spchk){p.removeAttribute('data-spchk');p.removeAttribute('title');}   // דובר שנבחר ידנית: הסימון לבדיקה כבר לא רלוונטי
   p.classList.remove('tagline','h1','h2','h3');
