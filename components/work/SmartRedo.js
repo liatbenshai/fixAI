@@ -19,17 +19,31 @@ export function tnameOf(c,useRole,meeting){
   return c.name.trim();
 }
 
+// הרשימה ההתחלתית: מה שמולא בעבודה ובתיקייה, ואחריהם הדוברים שבתמליל ושעוד לא ברשימה
+export function defaultPeople(work,folder,speakers,meeting){
+  const out=[],seen=new Set();
+  const add=c=>{const n=(c.name||'').trim();if(!n||GENERIC.test(n)||seen.has(n))return;seen.add(n);out.push({name:n,full:c.full||'',role:c.role||'',label:c.label||'',gender:c.gender||'',order:c.order||''});};
+  ((work.meta&&work.meta.client)||[]).forEach(add);((folder&&folder.client)||[]).forEach(add);
+  speakers.forEach(s=>{if(!out.some(o=>o.label===s.name||tnameOf(o,false,meeting)===s.name))add({name:s.name,full:s.full,gender:s.gender});});
+  return out;
+}
+// הדוברים כפי ש-applySmart במסך העבודה מצפה להם
+export function peopleForApply(res,named,useRole,meeting){
+  return res.people.map((p,i)=>{const src=named[i]||p;return {...p,tname:tnameOf(src,useRole,meeting),fullText:(src.full||'').trim()||(useRole&&roleOfC(src)?src.name.trim()+', '+roleOfC(src):'')};});
+}
+// מספר האדם שנבחר ידנית בכל פסקה (לפי הדובר שמוצג בה)
+export function manualPins(lines,named,useRole,meeting){
+  const pins={},unmatched=new Set();
+  lines.forEach((l,k)=>{if(!l.man)return;
+    const i=named.findIndex(p=>[tnameOf(p,useRole,meeting),p.name.trim(),(p.label||'').trim()].includes(l.speaker));
+    if(i>=0)pins[k]=i;else unmatched.add(l.speaker);});
+  return {pins,unmatched:[...unmatched]};
+}
+
 export default function SmartRedo({work,settings,folder,speakers,kind,getLines,onApply,onSavePeople,onClose}){
   const meeting=kind==='meeting';
   // הרשימה ההתחלתית: מה שמולא בעבודה ובתיקייה, ואחריהם הדוברים שבתמליל ושעוד לא ברשימה
-  const [people,setPeople]=useState(()=>{
-    const out=[],seen=new Set();
-    const add=c=>{const n=(c.name||'').trim();if(!n||GENERIC.test(n)||seen.has(n))return;seen.add(n);out.push({name:n,full:c.full||'',role:c.role||'',label:c.label||'',gender:c.gender||'',order:c.order||''});};
-    ((work.meta&&work.meta.client)||[]).forEach(add);((folder&&folder.client)||[]).forEach(add);
-    speakers.forEach(s=>{if(!out.some(o=>o.label===s.name||tnameOf(o,false,meeting)===s.name))add({name:s.name,full:s.full,gender:s.gender});});
-    while(out.length<2)out.push({name:'',role:'',label:'',gender:'',order:''});
-    return out;
-  });
+  const [people,setPeople]=useState(()=>defaultPeople(work,folder,speakers,meeting));
   const [useRole,setUseRole]=useState(!!(folder&&folder.roleLabels));
   const [ctx,setCtx]=useState(()=>({type:(work.meta&&work.meta.ctx&&work.meta.ctx.type)||(folder&&folder.ctxType)||'',notes:(work.meta&&work.meta.ctx&&work.meta.ctx.notes)||''}));
   const [sheet,setSheet]=useState(null);
@@ -44,15 +58,18 @@ export default function SmartRedo({work,settings,folder,speakers,kind,getLines,o
       const lines=getLines();
       const habits=folder&&folder.habits?habitsForPrompt(folder.habits,null):[];
       // תיקונים ידניים מהריצה הקודמת נשארים קבועים, והזיהוי מופץ ממנם לשאר התמליל
-      const pins={};if(res)res.assign.forEach((a,k)=>{if(a.mine&&a.p>=0)pins[k]=a.p;});
+      const mp=manualPins(lines,named,useRole,meeting);const pins=mp.pins;const unmatched=new Set(mp.unmatched);
+      if(res)res.assign.forEach((a,k)=>{if(a.mine&&a.p>=0)pins[k]=a.p;});
+      const nPins=Object.keys(pins).length;
+      if(unmatched.size)setErr('תיקנת ידנית פסקאות ל: '+[...unmatched].join(', ')+'. השם לא ברשימת המשתתפים כאן, אז התיקון לא נחשב כעוגן. מוסיפים אותו לרשימה ומריצים שוב.');
       const r=await runSmartLines({pins,lines,client:named.map(p=>({...p,label:tnameOf(p,useRole,meeting)!==p.name?tnameOf(p,useRole,meeting):''})),ctx,sheet,habits,folder:folder?folder.name:'',
         onStep:(d,t)=>setBusy(t>1?`מזהה... חלק ${Math.min(d+1,t)} מתוך ${t}`:'מזהה...')});
-      setRes(r);
+      r.pinned=nPins;setRes(r);
     }catch(x){setErr(x.message);}
     setBusy('');
   }
   function apply(){
-    const ppl=res.people.map((p,i)=>{const src=named[i]||p;return {...p,tname:tnameOf(src,useRole,meeting),fullText:(src.full||'').trim()||(useRole&&roleOfC(src)?src.name.trim()+', '+roleOfC(src):'')};});
+    const ppl=peopleForApply(res,named,useRole,meeting);
     onApply(res.assign,ppl);
     onSavePeople(named,ctx,useRole);
     onClose();
@@ -99,7 +116,7 @@ export default function SmartRedo({work,settings,folder,speakers,kind,getLines,o
         </div>
         {err&&<p className="err">{err}</p>}
         {res&&<div style={{marginTop:8}}>
-          <p className="hint" style={{margin:0}}>זוהו {cnt.total-cnt.unknown} מתוך {cnt.total} פסקאות. {cnt.unsure} לא בטוחות{cnt.mixed?', '+cnt.mixed+' עם שני דוברים':''}{res.anchors?' · '+res.anchors+' עוגנים מדף המקליט':''}{res.cost?' · עלות כ-'+res.cost.toFixed(2)+' ₪':''}. אפשר לתקן פסקה ולהריץ מחדש: התיקונים שלך נשארים קבועים והמערכת מפיצה אותם לשאר התמליל לפי פנייה בשם, שאלה ותשובה והחלפת דוברים. אחרי ההחלה, פסקאות לא בטוחות יסומנו בתמליל בפס צהוב.</p>
+          <p className="hint" style={{margin:0}}>זוהו {cnt.total-cnt.unknown} מתוך {cnt.total} פסקאות. {cnt.unsure} לא בטוחות{cnt.mixed?', '+cnt.mixed+' עם שני דוברים':''}{res.pinned?' · '+res.pinned+' תיקונים ידניים שלך נשמרו כעוגנים':' · לא נמצאו תיקונים ידניים שלך להישען עליהם (תיקונים במסך העבודה נספרים כשהדובר ברשימה כאן)'}{res.anchors?' · '+res.anchors+' עוגנים מדף המקליט':''}{res.cost?' · עלות כ-'+res.cost.toFixed(2)+' ₪':''}. אפשר לתקן פסקה ולהריץ מחדש: התיקונים שלך נשארים קבועים והמערכת מפיצה אותם לשאר התמליל לפי פנייה בשם, שאלה ותשובה והחלפת דוברים. אחרי ההחלה, פסקאות לא בטוחות יסומנו בתמליל בפס צהוב.</p>
           <label className="hint" style={{display:'block',margin:'4px 0'}}><input type="checkbox" checked={showAll} onChange={e=>setShowAll(e.target.checked)}/> להציג את כל הפסקאות</label>
           <div style={{maxHeight:320,overflow:'auto'}}><table><thead><tr><th>זמן</th><th>מה נאמר</th><th>מי</th></tr></thead><tbody>
             {review.map(a=>(<tr key={a.k}>
