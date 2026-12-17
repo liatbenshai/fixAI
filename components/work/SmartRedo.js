@@ -39,11 +39,13 @@ export default function SmartRedo({work,settings,folder,speakers,kind,getLines,o
   const named=people.filter(p=>p.name.trim());
 
   async function run(){
-    setErr('');setRes(null);
+    setErr('');
     try{
       const lines=getLines();
       const habits=folder&&folder.habits?habitsForPrompt(folder.habits,null):[];
-      const r=await runSmartLines({lines,client:named.map(p=>({...p,label:tnameOf(p,useRole,meeting)!==p.name?tnameOf(p,useRole,meeting):''})),ctx,sheet,habits,folder:folder?folder.name:'',
+      // תיקונים ידניים מהריצה הקודמת נשארים קבועים, והזיהוי מופץ ממנם לשאר התמליל
+      const pins={};if(res)res.assign.forEach((a,k)=>{if(a.mine&&a.p>=0)pins[k]=a.p;});
+      const r=await runSmartLines({pins,lines,client:named.map(p=>({...p,label:tnameOf(p,useRole,meeting)!==p.name?tnameOf(p,useRole,meeting):''})),ctx,sheet,habits,folder:folder?folder.name:'',
         onStep:(d,t)=>setBusy(t>1?`מזהה... חלק ${Math.min(d+1,t)} מתוך ${t}`:'מזהה...')});
       setRes(r);
     }catch(x){setErr(x.message);}
@@ -63,6 +65,7 @@ export default function SmartRedo({work,settings,folder,speakers,kind,getLines,o
   },[res,showAll]);
   const fmt=s=>s==null||isNaN(s)?'':Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0');
   const setA=(k,p)=>setRes(r=>({...r,assign:r.assign.map((a,i)=>i===k?{...a,p:+p,sure:true,why:'שינית ידנית',mine:true}:a)}));
+  const nMine=res?res.assign.filter(a=>a.mine&&a.p>=0).length:0;
   const cnt=res?{total:res.assign.length,unsure:res.assign.filter(a=>a.p>=0&&!a.sure).length,unknown:res.assign.filter(a=>a.p<0).length,mixed:res.assign.filter(a=>a.mixed).length}:null;
 
   return (
@@ -91,12 +94,12 @@ export default function SmartRedo({work,settings,folder,speakers,kind,getLines,o
         <RecorderSheetInput sheet={sheet} setSheet={setSheet} client={named}
           onPeople={list=>setPeople(ps=>{const cur=ps.filter(p=>p.name.trim());return [...cur,...list.filter(n=>!cur.some(p=>p.name.trim()===n||(p.full||'').includes(n))).map(n=>({name:n,full:'',role:'',label:'',gender:'',order:''}))];})}/>
         <div className="row" style={{marginTop:10}}>
-          <button className="btn btn-primary" onClick={run} disabled={!!busy||named.length<2}>{busy||(res?'זיהוי מחדש':'זיהוי (Claude)')}</button>
+          <button className="btn btn-primary" onClick={run} disabled={!!busy||named.length<2}>{busy||(res?(nMine?`הרצה מחדש לפי ${nMine} תיקונים שלי`:'זיהוי מחדש'):'זיהוי (Claude)')}</button>
           {res&&<button className="btn btn-run" onClick={apply}>החלה על התמליל</button>}
         </div>
         {err&&<p className="err">{err}</p>}
         {res&&<div style={{marginTop:8}}>
-          <p className="hint" style={{margin:0}}>זוהו {cnt.total-cnt.unknown} מתוך {cnt.total} פסקאות. {cnt.unsure} לא בטוחות{cnt.mixed?', '+cnt.mixed+' עם שני דוברים':''}{res.anchors?' · '+res.anchors+' עוגנים מדף המקליט':''}{res.cost?' · עלות כ-'+res.cost.toFixed(2)+' ₪':''}. אחרי ההחלה, פסקאות לא בטוחות יסומנו בתמליל בפס צהוב.</p>
+          <p className="hint" style={{margin:0}}>זוהו {cnt.total-cnt.unknown} מתוך {cnt.total} פסקאות. {cnt.unsure} לא בטוחות{cnt.mixed?', '+cnt.mixed+' עם שני דוברים':''}{res.anchors?' · '+res.anchors+' עוגנים מדף המקליט':''}{res.cost?' · עלות כ-'+res.cost.toFixed(2)+' ₪':''}. אפשר לתקן פסקה ולהריץ מחדש: התיקונים שלך נשארים קבועים והמערכת מפיצה אותם לשאר התמליל לפי פנייה בשם, שאלה ותשובה והחלפת דוברים. אחרי ההחלה, פסקאות לא בטוחות יסומנו בתמליל בפס צהוב.</p>
           <label className="hint" style={{display:'block',margin:'4px 0'}}><input type="checkbox" checked={showAll} onChange={e=>setShowAll(e.target.checked)}/> להציג את כל הפסקאות</label>
           <div style={{maxHeight:320,overflow:'auto'}}><table><thead><tr><th>זמן</th><th>מה נאמר</th><th>מי</th></tr></thead><tbody>
             {review.map(a=>(<tr key={a.k}>
