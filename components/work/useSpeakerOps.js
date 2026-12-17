@@ -4,7 +4,7 @@ import {setSpeakerOn} from './dom.js';
 
 // דוברים בתמליל: שינוי שם, החלפה, איחוד, מחיקה, אות, והעברת פסקאות מסומנות, עם ביטול לפעולה האחרונה.
 // הועבר מ-WorkScreen.js בלי שינוי התנהגות.
-export function useSpeakerOps({ed,speakers,setSpeakers,spRef,recount,dirty,setMsg,kind,roster}){
+export function useSpeakerOps({ed,speakers,setSpeakers,spRef,recount,dirty,setMsg,kind,roster,onDrop}){
   /* ---------- דוברים ---------- */
   // שינוי שמות בכל הפסקאות לפי מיפוי {שם ישן: שם חדש}, עם הצבע של הדובר החדש
   // לפני כל שינוי של דוברים בכל התמליל נשמר עותק, כדי שאפשר יהיה לבטל
@@ -48,7 +48,7 @@ export function useSpeakerOps({ed,speakers,setSpeakers,spRef,recount,dirty,setMs
     relabel({[a.name]:b.name},speakers.filter((s,k)=>k!==i),`איחוד ${a.name} לתוך ${b.name}`);
     setMsg(`כל הפסקאות של "${a.name}" עברו ל"${b.name}".`);
   }
-  function removeSpeaker(i){relabel({},speakers.filter((s,k)=>k!==i));}
+  function removeSpeaker(i){const s=speakers[i];relabel({},speakers.filter((x,k)=>k!==i));if(s&&onDrop)onDrop(s);}
   // שינוי האות של דובר. אם האות תפוסה, שני הדוברים מתחלפים באותיות
   // לחיצה על האות בכרטיס הדוברים והקלדת אות אחרת. אם האות של דובר אחר, הם מתחלפים
   function setCode(i,v){

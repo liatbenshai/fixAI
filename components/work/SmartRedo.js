@@ -22,7 +22,8 @@ export function tnameOf(c,useRole,meeting){
 // הרשימה ההתחלתית: מה שמולא בעבודה ובתיקייה, ואחריהם הדוברים שבתמליל ושעוד לא ברשימה
 export function defaultPeople(work,folder,speakers,meeting){
   const out=[],seen=new Set();
-  const add=c=>{const n=(c.name||'').trim();if(!n||GENERIC.test(n)||seen.has(n))return;seen.add(n);out.push({name:n,full:c.full||'',role:c.role||'',label:c.label||'',gender:c.gender||'',order:c.order||''});};
+  const gone=new Set(((work.meta&&work.meta.dropped)||[]));
+  const add=c=>{const n=(c.name||'').trim();if(!n||GENERIC.test(n)||seen.has(n)||gone.has(n)||(c.full&&gone.has(c.full)))return;seen.add(n);out.push({name:n,full:c.full||'',role:c.role||'',label:c.label||'',gender:c.gender||'',order:c.order||''});};
   ((work.meta&&work.meta.client)||[]).forEach(add);((folder&&folder.client)||[]).forEach(add);
   speakers.forEach(s=>{if(!out.some(o=>o.label===s.name||tnameOf(o,false,meeting)===s.name))add({name:s.name,full:s.full,gender:s.gender});});
   return out;
