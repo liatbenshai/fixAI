@@ -30,6 +30,9 @@ import {runSmartLines} from '../lib/smartSpeakers.js';
 import {habitsForPrompt} from '../lib/speakerLearn.js';
 import ApplyRules from './work/ApplyRules.js';
 import NameSpeaker from './work/NameSpeaker.js';
+import FixSpeakerRun from './work/FixSpeakerRun.js';
+import {useVoiceSample} from './work/useVoiceSample.js';
+import {pickSamples,pinFromLine,pinFromTime,okSample} from '../lib/voiceSample.js';
 import SectionsPanel from './work/SectionsPanel.js';
 import {listSections,sectionOf,headingText,resequence} from '../lib/sections.js';
 import {findIssues} from '../lib/precheck.js';
@@ -356,6 +359,7 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
   function onKeyDown(e){
     lastType.current=Date.now();
     if(e.key==='F9'){e.preventDefault();askName();return;}
+    if(e.key==='F10'){e.preventDefault();openFix();return;}
     if(!e.ctrlKey&&!e.altKey&&!e.metaKey&&!e.shiftKey)numbersOnLeave(e,typingOf(settings));
     if(/^Arrow(Up|Down)$/.test(e.key)&&!e.shiftKey&&!e.ctrlKey&&!e.altKey&&!e.metaKey){
       // מעבר בחץ לפסקה אחרת: הסמן נוחת בתחילת הפסקה (ליד הדובר), לא בסוף השורה. בתוך פסקה ארוכה החצים זזים כרגיל
@@ -549,6 +553,78 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
     [...((work.meta&&work.meta.client)||[]),...((folderOf(settings,work)||{}).client||[])].forEach(c=>{const n=(c.name||'').trim();if(n&&!seen.has(n)){seen.add(n);out.push(c);}});
     return out;},[work.meta,settings.folders]);
   const {canUndoSp, snapSp, undoSp, renameSpeaker, swapSpeaker, setCode, selRange, spAction, setFull}=useSpeakerOps({ed,speakers,setSpeakers,spRef,recount,dirty,setMsg,kind,roster,onDrop:s=>{const d=[...new Set([...((work.meta&&work.meta.dropped)||[]),s.name,...(s.full?[s.full]:[])])];onSave({meta:{...(work.meta||{}),dropped:d}}).catch(()=>{});}});
+
+  /* ---------- דגימת קול לכל דובר + תיקון דובר לאחור ---------- */
+  const vs=useVoiceSample({au,src,setMsg});
+  const sampLines=()=>spParas().map(p=>({speaker:spOf(p).textContent.replace(/:\s*$/,''),man:!!p.dataset.spman,chk:!!p.dataset.spchk,t:p.dataset.t!=null&&p.dataset.t!==''?+p.dataset.t:null,text:bodyText(p).trim()}));
+  const endT=()=>{const x=a();return (x&&isFinite(x.duration)&&x.duration)||dur||null;};
+  // בוחר דגימה לדוברים שאין להם דגימה שהוצמדה ידנית. לא מסמן שינוי (dirty): הדגימה נשמרת עם השמירה הבאה
+  function refreshSamples(){
+    if(!ed.current)return;
+    const cur=spRef.current;if(!cur.length)return;
+    const ex={};cur.forEach(x=>{if(x.sample)ex[x.name]=x.sample;});
+    const next=pickSamples(sampLines(),endT(),ex);
+    let ch=false;
+    const list=cur.map(x=>{const n=next[x.name];const o=x.sample;
+      if(!n&&!o)return x;
+      if(n&&o&&n.t===o.t&&n.e===o.e&&!!n.pin===!!o.pin)return x;
+      if(!n&&o&&o.pin)return x;
+      ch=true;const y={...x};if(n)y.sample=n;else delete y.sample;return y;});
+    if(ch){spRef.current=list;setSpeakers(list);}
+  }
+  useEffect(()=>{const t=setTimeout(refreshSamples,900);return()=>clearTimeout(t);
+    // eslint-disable-next-line
+  },[work.id,dur,speakers.length]);
+  const spIdxOfCaret=()=>{const sel=getSelection();if(!sel.rangeCount||!ed.current.contains(sel.anchorNode))return -1;const p=paraOf(sel.getRangeAt(0).startContainer,ed.current);return p?spParas().indexOf(p):-1;};
+  function sampleAction(i,v){
+    const s=spRef.current[i];if(!s)return;
+    let n=null,msg='';
+    if(v==='samp:auto'){const list=spRef.current.map((x,k)=>{if(k!==i)return x;const y={...x};delete y.sample;return y;});spRef.current=list;setSpeakers(list);refreshSamples();dirty();setMsg(`הדגימה של "${s.name}" נבחרה מחדש אוטומטית.`);return;}
+    if(v==='samp:caret'){
+      const ix=spIdxOfCaret(),ls=sampLines();
+      if(ix<0||ls[ix].speaker!==s.name){setMsg(`הסמן צריך לעמוד בפסקה של "${s.name}". כך הדגימה באה רק מקטע שהדובר שלו ידוע.`);return;}
+      n=pinFromLine(ls,ix,endT());if(!n){setMsg('לפסקה הזו אין זמן או שהיא קצרה מדי לדגימה.');return;}
+      msg=`הפסקה הזו היא עכשיו הדגימה של "${s.name}".`;
+    }else if(v==='samp:now'){
+      const x=a();n=x&&src?pinFromTime(x.currentTime,endT()):null;
+      if(!n){setMsg('אין הקלטה פתוחה.');return;}
+      msg=`מיקום ההשמעה הנוכחי (${fmtTime(n.t,true)}) הוא עכשיו הדגימה של "${s.name}". ודאי שהדובר באמת מדבר שם.`;
+    }else return;
+    const list=spRef.current.map((x,k)=>k===i?{...x,sample:n}:x);spRef.current=list;setSpeakers(list);dirty();setMsg(msg);
+  }
+  const spAction2=(i,v)=>{if(v&&v.startsWith('samp:'))sampleAction(i,v);else spAction(i,v);};
+  const playSample=i=>{const s=spRef.current[i];if(!s)return;if(!okSample(s.sample)){refreshSamples();}vs.play(s.name,(spRef.current[i]||s).sample);};
+  useEffect(()=>{
+    const h=e=>{
+      if(!e.ctrlKey||!e.shiftKey||e.altKey||e.metaKey)return;
+      const m=/^Digit([0-9])$/.exec(e.code);if(!m)return;
+      e.preventDefault();e.stopPropagation();
+      if(m[1]==='0'){vs.stop();return;}
+      playSample(+m[1]-1);
+    };
+    window.addEventListener('keydown',h,true);return()=>window.removeEventListener('keydown',h,true);
+  });
+  // F10: תיקון דובר לאחור
+  const [fix,setFix]=useState(null);
+  function openFix(){
+    if(!ed.current)return;
+    const ps=spParas();if(!ps.length)return;
+    const sel=getSelection();const range=sel.rangeCount&&ed.current.contains(sel.anchorNode)?sel.getRangeAt(0).cloneRange():null;
+    let ix=range?ps.indexOf(paraOf(range.startContainer,ed.current)):-1;
+    if(ix<0){const all=[...ed.current.querySelectorAll('p')];const cp=range?paraOf(range.startContainer,ed.current):null;ix=cp?ps.filter(q=>all.indexOf(q)<all.indexOf(cp)).length-1:ps.length-1;}
+    if(ix<0)ix=0;
+    const from=Math.max(0,ix-19);
+    const win=ps.slice(from,ix+1);
+    setFix({ps:win,range,lines:win.map((p,k)=>({i:k,speaker:spOf(p).textContent.replace(/:\s*$/,''),text:bodyText(p).trim().slice(0,90)}))});
+  }
+  function closeFix(){const f=fix;setFix(null);if(f&&f.range)setTimeout(()=>{ed.current.focus({preventScroll:true});const s=getSelection();s.removeAllRanges();s.addRange(f.range);},0);}
+  function applyFix(idxs,name){
+    const sp=ensureSpeaker(name);
+    snapSp(`${idxs.length} פסקאות ל${name}`);
+    idxs.forEach(k=>{const p=fix.ps[k];if(p&&p.isConnected)setSpeakerOn(p,sp,true);});
+    recount();dirty();setMsg(`${idxs.length} פסקאות עברו ל"${name}". אפשר לבטל בכרטיס הדוברים.`);
+    closeFix();setTimeout(refreshSamples,300);
+  }
   // כל מי שהוקלד כמשתתף (דוברי הלקוח, נוכחים, משתתפים...) מופיע ברשימת הדוברים, גם אם המערכת לא זיהתה שדיבר
   useEffect(()=>{
     const add=missingAttendees(settings,work,spRef.current);if(!add.length)return;
@@ -975,7 +1051,7 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
         <aside className="ws-side">
           {kind==='meeting'&&<SectionsPanel heads={heads} active={activeHead} hasAudio={!!src} act={{add:addSection,go:goSection}}/>}
           <SpeakersCard speakers={speakers} kind={kind} setKind={setKind} counts={counts} roster={roster} canUndoSp={canUndoSp}
-            act={{swapSpeaker,setCode,renameSpeaker,setGender,spAction,setFull,undoSp,checkGender,openSmart:()=>{flush();setSmartOpen(true);},quickRedo,quickBusy,clearSpChecks,askName,addSpeaker:askNew}}/>
+            act={{swapSpeaker,setCode,renameSpeaker,setGender,spAction:spAction2,openFix,samples:{play:playSample,playing:vs.playing},setFull,undoSp,checkGender,openSmart:()=>{flush();setSmartOpen(true);},quickRedo,quickBusy,clearSpChecks,askName,addSpeaker:askNew}}/>
           <TimeMarksCard tms={tms} goMark={goMark} delMark={delMark}/>
           <ReviewCard nav={nav} np={np} markNav={markNav} nextUnpunct={nextUnpunct} resolveMark={resolveMark} ruleOff={ruleOff} kwOff={kwOff} rulesAct={{open:openRules,verbs:()=>openVerbs(false),undo:undoRules,canUndo:canUndoRules,spell:openSpell,spellBusy,teach:teach.start,punct:openPunct}}/>
           <TagsCard allTags={allTags} blockCount={tags.block.length} tagClick={tagClick} onNote={note.start}/>
@@ -987,6 +1063,7 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
         </aside>
       </div>
         {acPop.el}{teach.el}{note.el}
+        {fix&&<FixSpeakerRun lines={fix.lines} speakers={speakers} onApply={applyFix} onClose={closeFix}/>}
         {nameAsk&&<NameSpeaker cur={nameAsk.cur} add={nameAsk.add} speakers={speakers} roster={roster} onAll={nameAll} onThis={nameThis} onAdd={nameAdd} onClose={closeName}/>}
         {verbPlan&&<ApplyRules plan={verbPlan} onApply={applyVerbs} onClose={()=>setVerbPlan(null)} title="התאמת גוף בפעלים"
           hint="הפועל לא מתאים לכינוי שלפניו (למשל: אני יהיה ← אני אהיה, אנחנו יהיה ← אנחנו נהיה). אלה הצעות בלבד (גוף ראשון עתיד נבדק לכל פועל, מול המילון): אפשר להוריד את הסימון ממה שלא נכון. הפעלים שהמערכת מכירה: להיות, לבוא, ללכת, לעשות, לקבל, לדעת, לרצות ועוד." emptyText="לא נמצאו פעלים שלא מתאימים לכינוי ✓"/>}
