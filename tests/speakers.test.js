@@ -59,3 +59,34 @@ test('first name shared by two people does not identify either',()=>{
 Speaker 2: (0:05) : בוודאי.`;
   assert.equal(nm(r,[{name:'טל רוקח'},{name:'טל כהן'}],'Speaker 2'),'');
 });
+
+// ---- תיאור דובר ותבניות שיחה ----
+import {descHead,genderOfDesc,templateOf,guideOf} from '../lib/convTemplates.js';
+const fam=`Speaker 1: (0:01) : שלומי, בוא הנה.
+Speaker 2: (0:05) : מה קרה, אבא?
+Speaker 1: (0:09) : שלומית, את שומעת אותו?
+Speaker 3: (0:12) : כן, שלמה, אני שומעת.`;
+const famPeople=[
+  {name:'שלמה',desc:'אבא, מתגרש משלומית',role:'אבא'},
+  {name:'שלומית',desc:'אישה, אמא של שלומי'},
+  {name:'שלומי',desc:'הבן שלהם'}];
+test('similar names (שלמה/שלומית/שלומי) are told apart, only by direct address',()=>{
+  const r=assignKnown(fam,famPeople);
+  assert.equal(r.find(x=>x.orig==='Speaker 2').name,'שלומי');
+  assert.equal(r.find(x=>x.orig==='Speaker 3').name,'שלומית');
+  assert.equal(r.find(x=>x.orig==='Speaker 1').name,'שלמה');   // אבא פנו אליו
+});
+test('a description alone never assigns a name',()=>{
+  const r=assignKnown('Speaker 1: (0:01) : שלום.\nSpeaker 2: (0:03) : היי.',famPeople);
+  r.forEach(x=>assert.equal(x.name,''));
+});
+test('description helpers',()=>{
+  assert.equal(descHead('אבא של שלומי'),'אבא');
+  assert.equal(descHead('הבן שלהם'),'הבן שלהם');
+  assert.equal(genderOfDesc('גבר, מתגרש משלומית'),'m');
+  assert.equal(genderOfDesc('אישה, אמא'),'f');
+  assert.equal(genderOfDesc('מתגרש משלומית'),'');
+  assert.equal(templateOf('דיון בבית משפט').id,'legal');
+  assert.equal(templateOf('שיחה בין הורה לילד').id,'family');
+  assert.ok(guideOf('phone').length>50);
+});

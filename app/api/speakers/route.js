@@ -1,6 +1,7 @@
 // זיהוי דוברים עם Claude. רץ בשרת (Vercel), המפתח במשתנה הסביבה ANTHROPIC_API_KEY.
 // mode 'identify': שיוך כל פסקה לדובר. mode 'sheetImage': קריאת דף מקליט בכתב יד מצילום או מ-PDF.
 import Anthropic from '@anthropic-ai/sdk';
+import {guideOf} from '../../../lib/convTemplates.js';
 
 export const runtime='nodejs';
 export const maxDuration=300;
@@ -38,7 +39,8 @@ THE MOST IMPORTANT RULE: never guess. Assign a person only when the text itself,
 1. Direct address by name in the neighbouring turns: "מעיין, מה דעתך?" (the next speaker is מעיין), "תודה, רויטל" (the previous speaker is רויטל), "רויטל, בבקשה". Also a self introduction ("שמי...", "מדברת ...").
 2. Direct address by role or title that matches exactly one person in the list: "אדוני היו"ר", "כבוד השופט", "אבא", "עו"ד כהן".
 3. Recorder sheet anchors (including paragraphs marked as the transcriber's manual correction: confirmed, treat as correct unless clearly impossible, and use them as strong evidence for the neighbouring paragraphs: the same software label in the same unbroken run of turns is the same person; a question addressed to someone is answered by the next speaker; turns alternate between two people. A manual pin is never evidence for a distant paragraph with the same label unless the context supports it, then sure=false; "starts mid paragraph" means the person starts speaking inside that paragraph), and the speaking order the transcriber marked.
-4. Continuity: a paragraph that clearly continues the previous speaker (same label, no turn change) or an immediate answer to a question addressed to a specific person.
+4. The free description the transcriber wrote for a person (shown as "description"), for example "father, divorcing Shlomit" or "witness for the plaintiff". A description is NOT evidence by itself and never makes a name. It only turns words in the text into evidence when they match exactly one person: someone says about themselves something only that person can say ("אני אבא שלך", "כשהתגרשנו"), or someone is addressed by a relation or role that only one description fits ("אבא, תקשיב", "גברת, בבקשה"). A description that fits two or more people proves nothing. Use sure=true only if the words are explicit; otherwise sure=false.
+5. Continuity: a paragraph that clearly continues the previous speaker (same label, no turn change) or an immediate answer to a question addressed to a specific person.
 Do NOT decide who someone is from speaking style, from the topic, or from Hebrew grammatical gender ("אני חושבת"). Gender may only rule a person OUT when it clearly contradicts the list; it is never a reason to pick one. A name merely mentioned in the third person ("רויטל אמרה ש...") is not an address.
 If there is no such evidence, answer p=-1 and leave why empty. It is much better to leave a paragraph unassigned than to assign it wrongly. If the software label is the only thing you have, answer p=-1.
 Mark sure=true only when you have direct evidence from 1-3. If the evidence is only continuity or a single indirect clue, sure=false.
@@ -48,7 +50,7 @@ Return one item for every paragraph number you are asked about.`;
 const err=(msg,status=400)=>Response.json({error:msg},{status});
 
 function peopleText(people){
-  return people.map((p,i)=>`${i}. ${p.name}${p.full&&p.full!==p.name?' ('+p.full+')':''}${p.role?' - '+p.role:''}${p.gender==='f'?' [אישה]':p.gender==='m'?' [גבר]':''}${p.order?' [מדבר/ת '+p.order+' בסדר]':''}${p.addr?' [פונים אליו/ה: '+p.addr+']':''}${p.label&&p.label!==p.name?' [בתמליל: '+p.label+']':''}`).join('\n');
+  return people.map((p,i)=>`${i}. ${p.name}${p.full&&p.full!==p.name?' ('+p.full+')':''}${p.role?' - '+p.role:''}${p.desc?' | description: '+p.desc:''}${p.gender==='f'?' [אישה]':p.gender==='m'?' [גבר]':''}${p.order?' [מדבר/ת '+p.order+' בסדר]':''}${p.addr?' [פונים אליו/ה: '+p.addr+']':''}${p.label&&p.label!==p.name?' [בתמליל: '+p.label+']':''}`).join('\n');
 }
 
 export async function POST(req){
@@ -77,6 +79,8 @@ start: the recording start clock time if it is written.`}];
     if(!people.length)return err('צריך למלא לפחות שני דוברים בשלב 2');
     if(!lines.length)return err('אין פסקאות לזיהוי');
     const parts=[];
+    const guide=guideOf(body.ctx&&body.ctx.template);
+    if(guide)parts.push('About this kind of conversation (structure only, never a reason to assign without evidence):\n'+guide);
     if(body.ctx&&(body.ctx.type||body.ctx.notes))parts.push(`Conversation type: ${body.ctx.type||'-'}\nNotes from the transcriber: ${body.ctx.notes||'-'}`);
     if(body.folder)parts.push(`Client / folder: ${body.folder}`);
     parts.push('People (number. name - role):\n'+peopleText(people));

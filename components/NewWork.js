@@ -11,6 +11,7 @@ import FieldsForm,{useTemplateFields} from './FieldsForm.js';
 import {canPick,pickAudio,audioDuration,saveHandle,mb} from '../lib/audio.js';
 import {parseFull} from '../lib/names.js';
 import {ROLE_SUGGEST,genderOfRole,ordWord} from '../lib/speakerHints.js';
+import {genderOfDesc} from '../lib/convTemplates.js';
 import RangeInputs from './work/RangeInputs.js';
 import {rangeOf} from '../lib/range.js';
 import {ConvContext,RecorderSheetInput,SmartPanel} from './SpeakerExtras.js';
@@ -125,7 +126,7 @@ export function NewWork({rules,settings,setSettings,folderId,onCreated,onCancel}
     if(!names.length&&!lists&&!ctx.type.trim())return;
     setSettings({folders:base.map(f=>f.id===fo.id?{...f,...(names.length?{client:names}:{}),...(ctx.type.trim()?{ctxType:ctx.type.trim()}:{})}:f)});
   }
-  const ctxMeta=()=>ctx.type.trim()||ctx.notes.trim()?{type:ctx.type.trim(),notes:ctx.notes.trim()}:undefined;
+  const ctxMeta=()=>ctx.type.trim()||ctx.notes.trim()?{type:ctx.type.trim(),notes:ctx.notes.trim(),...(ctx.template?{template:ctx.template}:{})}:undefined;
   // תמלול מההתחלה: בלי פלט של תוכנה, רק הקלטה. נפתח מסך עבודה עם פסקה ריקה, והדוברים מהשלב השני מוכנים עם קודים
   const buildArgs=()=>({names,rows,raw,settings,rules,useRole,meeting,recDate,fo,order,folder,audio,wVars,rng,ctxMeta:ctxMeta(),smartSum,name});
   async function goScratch(year){
@@ -177,6 +178,8 @@ export function NewWork({rules,settings,setSettings,folderId,onCreated,onCancel}
                 onKeyDown={e=>{if(e.key==='Enter'){e.preventDefault();setClient(cs=>[...cs,{name:'',gender:''}]);}}}/>
               {!meeting&&<input type="text" className="search" list="roleSuggest" style={{flex:1,minWidth:120}} placeholder="תפקיד או קשר, למשל אבא" value={c.role||''}
                 onChange={e=>{const v=e.target.value;const g=genderOfRole(v);setC(i,{role:v,...(g&&!c.gender?{gender:g}:{})});}}/>}
+              {!meeting&&<input type="text" className="search" style={{flex:2,minWidth:180}} placeholder="תיאור חופשי, למשל מתגרש משלומית" title="עוזר לזהות מי מדבר: תפקיד, קשר, מה שידוע עליו. לא קובע שם בלי ראיה בטקסט" value={c.desc||''}
+                onChange={e=>{const v=e.target.value;const g=genderOfDesc(v);setC(i,{desc:v,...(g&&!c.gender?{gender:g}:{})});}}/>}
               {useRole&&<input type="text" className="search" style={{flex:1,minWidth:110}} placeholder={'בתמליל: '+(roleOfC(c)||'למשל השופט א\'')} value={c.label||''}
                 title="איך הדובר יופיע לאורך התמליל" onChange={e=>setC(i,{label:e.target.value})}/>}
               <select value={c.order||''} onChange={e=>setC(i,{order:e.target.value})} className="search" style={{minWidth:92}} title="מי מדבר ראשון בהקלטה, מי שני...">
@@ -192,7 +195,7 @@ export function NewWork({rules,settings,setSettings,folderId,onCreated,onCancel}
             <textarea rows={6} style={{width:'100%'}} value={paste} onChange={e=>setPaste(e.target.value)} autoFocus
               placeholder={'שורה לכל משתתף, למשל:\nמר אלי דוקורסקי- ראש העיר\nעו"ד מימון פאר- חבר מועצה'}/>
             <div className="row"><button className="btn btn-primary btn-sm" onClick={addPasted}>הוספה לרשימה</button></div></div>}
-          <ConvContext ctx={ctx} setCtx={setCtx}/>
+          <ConvContext ctx={ctx} setCtx={setCtx} onAddRoles={t=>setClient(cs=>[...cs.filter(c=>c.name.trim()||(c.role||'').trim()||(c.desc||'').trim()),...t.roles.filter(r=>!cs.some(c=>(c.role||'').trim()===r.role)).map(r=>({name:'',gender:genderOfRole(r.role),role:r.role,desc:r.desc}))])}/>
           <div className="row" style={{marginTop:8}}><RangeInputs range={null} onChange={(a,b)=>setRng([a,b])}/></div>
           <RecorderSheetInput sheet={sheet} setSheet={setSheet} client={client}
             onPeople={list=>{const cur=client.filter(c=>c.name.trim()||(c.full||'').trim());const add=list.filter(n=>!cur.some(c=>c.name.trim()===n||(c.full||'').includes(n))).map(n=>meeting?{...(personOf(n)||{name:n}),full:n,autoName:true}:{name:n,gender:''});setClient([...cur,...add]);}}/>

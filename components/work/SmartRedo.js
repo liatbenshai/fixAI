@@ -6,6 +6,7 @@ import {ConvContext,RecorderSheetInput} from '../SpeakerExtras.js';
 import {runSmartLines} from '../../lib/smartSpeakers.js';
 import {habitsForPrompt} from '../../lib/speakerLearn.js';
 import {ROLE_SUGGEST,genderOfRole,ordWord} from '../../lib/speakerHints.js';
+import {genderOfDesc} from '../../lib/convTemplates.js';
 import {parseFull,shortOf} from '../../lib/names.js';
 
 const GENERIC=/^(?:דובר|דוברת|speaker)\s*\d*$/i;
@@ -23,7 +24,7 @@ export function tnameOf(c,useRole,meeting){
 export function defaultPeople(work,folder,speakers,meeting){
   const out=[],seen=new Set();
   const gone=new Set(((work.meta&&work.meta.dropped)||[]));
-  const add=c=>{const n=(c.name||'').trim();if(!n||GENERIC.test(n)||seen.has(n)||gone.has(n)||(c.full&&gone.has(c.full)))return;seen.add(n);out.push({name:n,full:c.full||'',role:c.role||'',label:c.label||'',gender:c.gender||'',order:c.order||''});};
+  const add=c=>{const n=(c.name||'').trim();if(!n||GENERIC.test(n)||seen.has(n)||gone.has(n)||(c.full&&gone.has(c.full)))return;seen.add(n);out.push({name:n,full:c.full||'',role:c.role||'',desc:c.desc||'',label:c.label||'',gender:c.gender||'',order:c.order||''});};
   ((work.meta&&work.meta.client)||[]).forEach(add);((folder&&folder.client)||[]).forEach(add);
   speakers.forEach(s=>{if(!out.some(o=>o.label===s.name||tnameOf(o,false,meeting)===s.name))add({name:s.name,full:s.full,gender:s.gender});});
   return out;
@@ -93,13 +94,14 @@ export default function SmartRedo({work,settings,folder,speakers,kind,getLines,o
         <h3>זיהוי דוברים מחדש</h3>
         <p className="hint" style={{marginTop:0}}>ממלאים את מי שמשתתף בהקלטה ואת התפקיד שלו, ו-Claude עובר על כל פסקה ומחליט מי אמר אותה. הטקסט עצמו לא משתנה, רק הדובר של כל פסקה. שום דבר לא משתנה עד שלוחצים "החלה", ואחר כך אפשר לבטל בכרטיס הדוברים.</p>
         <label className="hint" style={{display:'block',margin:'0 0 6px'}}><input type="checkbox" checked={useRole} onChange={e=>setUseRole(e.target.checked)}/> בתמליל יופיע התפקיד ולא השם (למשל התובע, ב"כ התובע, השופט א')</label>
-        <table className="sptable" style={{width:'100%'}}><thead><tr><th>שם</th><th>תפקיד או קשר</th><th>בתמליל יופיע</th><th>מין</th><th>סדר</th><th/></tr></thead><tbody>
+        <table className="sptable" style={{width:'100%'}}><thead><tr><th>שם</th><th>תפקיד או קשר</th><th>תיאור</th><th>בתמליל יופיע</th><th>מין</th><th>סדר</th><th/></tr></thead><tbody>
           {people.map((p,i)=>(
             <tr key={i}>
               <td><input type="text" value={meeting?(p.full||p.name):p.name} placeholder={meeting?'שם מלא, למשל עו"ד יוסי כהן':'שם'}
                 onChange={e=>{const v=e.target.value;if(meeting){const f=parseFull(v);setP(i,{full:v,name:f?[f.first,f.last].filter(Boolean).join(' ')||v:v});}else setP(i,{name:v});}}/></td>
               <td><input type="text" list="roleSuggest2" value={p.role||(meeting?roleOfC(p):'')} placeholder="למשל התובע, אבא"
                 onChange={e=>{const g=genderOfRole(e.target.value);setP(i,{role:e.target.value,...(g&&!p.gender?{gender:g}:{})});}}/></td>
+              <td><input type="text" value={p.desc||''} placeholder="למשל מתגרש משלומית" onChange={e=>{const g=genderOfDesc(e.target.value);setP(i,{desc:e.target.value,...(g&&!p.gender?{gender:g}:{})});}}/></td>
               <td><input type="text" value={p.label||''} placeholder={p.name.trim()?tnameOf({...p,label:''},useRole,meeting):''} onChange={e=>setP(i,{label:e.target.value})}/></td>
               <td><select value={p.gender||''} onChange={e=>setP(i,{gender:e.target.value})}><option value="">?</option><option value="m">גבר</option><option value="f">אישה</option></select></td>
               <td><select value={p.order||''} onChange={e=>setP(i,{order:e.target.value})}><option value="">-</option>{people.map((x,k)=><option key={k} value={k+1}>{ordWord(k+1,p.gender)}</option>)}</select></td>
@@ -108,7 +110,7 @@ export default function SmartRedo({work,settings,folder,speakers,kind,getLines,o
         </tbody></table>
         <datalist id="roleSuggest2">{ROLE_SUGGEST.map(r=><option key={r} value={r}/>)}</datalist>
         <button className="btn btn-ghost btn-sm" onClick={()=>setPeople(ps=>[...ps,{name:'',role:'',label:'',gender:'',order:''}])}>+ משתתף</button>
-        <ConvContext ctx={ctx} setCtx={setCtx}/>
+        <ConvContext ctx={ctx} setCtx={setCtx} onAddRoles={t=>setPeople(ps=>[...ps,...t.roles.filter(r=>!ps.some(x=>(x.role||'')===r.role)).map(r=>({name:'',role:r.role,desc:r.desc,label:'',gender:genderOfRole(r.role),order:''}))])}/>
         <RecorderSheetInput sheet={sheet} setSheet={setSheet} client={named}
           onPeople={list=>setPeople(ps=>{const cur=ps.filter(p=>p.name.trim());return [...cur,...list.filter(n=>!cur.some(p=>p.name.trim()===n||(p.full||'').includes(n))).map(n=>({name:n,full:'',role:'',label:'',gender:'',order:''}))];})}/>
         <div className="row" style={{marginTop:10}}>
