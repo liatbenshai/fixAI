@@ -2,12 +2,14 @@
 // תוספות לזיהוי דוברים במסך "עבודה חדשה": סוג השיחה ורמזים, דף מקליט, וזיהוי חכם עם Claude
 import {useMemo,useState} from 'react';
 import {CONV_TYPES} from '../lib/speakerHints.js';
+import {TEMPLATES,templateOf} from '../lib/convTemplates.js';
 import {readRecorderXlsx} from '../lib/recorderSheet.js';
 import {runSmart,applyToRaw,rowsForPeople,peopleOf} from '../lib/smartSpeakers.js';
 import {habitsForPrompt} from '../lib/speakerLearn.js';
 
 /* ---------- סוג השיחה ורמזים חופשיים ---------- */
-export function ConvContext({ctx,setCtx}){
+export function ConvContext({ctx,setCtx,onAddRoles}){
+  const tpl=TEMPLATES.find(t=>t.id===ctx.template)||templateOf(ctx.type);
   return (
     <div style={{marginTop:10}}>
       <div className="fields">
@@ -15,7 +17,13 @@ export function ConvContext({ctx,setCtx}){
           <input type="text" list="convTypes" value={ctx.type||''} placeholder="למשל ישיבת מועצה, שימוע, גישור, שיחה בין הורה לילד"
             onChange={e=>setCtx({...ctx,type:e.target.value})}/>
           <datalist id="convTypes">{CONV_TYPES.map(t=><option key={t} value={t}/>)}</datalist></div>
+        <div><label>תבנית שיחה</label>
+          <select value={ctx.template||(tpl?tpl.id:'')} onChange={e=>setCtx({...ctx,template:e.target.value})} title="התבנית מסבירה ל-Claude איך השיחה בנויה ומציעה תפקידים. היא לא קובעת שמות">
+            <option value="">ללא תבנית</option>{TEMPLATES.map(t=><option key={t.id} value={t.id}>{t.label}</option>)}</select></div>
       </div>
+      {tpl&&onAddRoles&&<div className="row" style={{marginTop:6}}>
+        <button type="button" className="btn btn-ghost btn-sm" onClick={()=>onAddRoles(tpl)}
+          title="מוסיף שורות עם תפקיד ותיאור. ממלאים רק את השם. שם נקבע רק לפי ראיה בטקסט, לא לפי התבנית">הוספת תפקידים מהתבנית: {tpl.roles.map(r=>r.role).join(', ')}</button></div>}
       <label style={{display:'block',marginTop:6}}>עוד רמזים לזיהוי (לא חובה)</label>
       <textarea rows={2} style={{width:'100%',minHeight:0}} value={ctx.notes||''} onChange={e=>setCtx({...ctx,notes:e.target.value})}
         placeholder={'למשל: הילד בן 8 ומדבר מעט. העו"ד של האישה מדברת הרבה. ההקלטה מתחילה באמצע הדיון.'}/>
