@@ -366,6 +366,7 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
     lastType.current=Date.now();
     if(e.key==='F9'){e.preventDefault();askName();return;}
     if(e.key==='F10'){e.preventDefault();openFix();return;}
+    if(e.key==='F7'){e.preventDefault();toggleUnsureHere();return;}
     if(!e.ctrlKey&&!e.altKey&&!e.metaKey&&!e.shiftKey)numbersOnLeave(e,typingOf(settings));
     if(/^Arrow(Up|Down)$/.test(e.key)&&!e.shiftKey&&!e.ctrlKey&&!e.altKey&&!e.metaKey){
       // מעבר בחץ לפסקה אחרת: הסמן נוחת בתחילת הפסקה (ליד הדובר), לא בסוף השורה. בתוך פסקה ארוכה החצים זזים כרגיל
@@ -564,7 +565,7 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
   const smartLines=()=>smartLinesOf(ed);
   const {vs,refreshSamples,sampleAction,playSample}=useSamples({ed,au,src,dur,workId:work.id,speakers,spRef,setSpeakers,dirty,setMsg});
   const {verTargets,verifyFor,unverify}=useVerify({ed,selRange,lastCaret,spRef,snapSp,recount,dirty,setMsg});
-  const {unsureAction}=useUnsure({ed,spRef,verTargets,snapSp,recount,dirty,setMsg});
+  const {unsureAction,toggleUnsureHere}=useUnsure({ed,spRef,verTargets,snapSp,recount,dirty,setMsg});
   const spAction2=(i,v)=>{
     if(v&&v.startsWith('samp:'))sampleAction(i,v);
     else if(unsureAction(i,v)){}

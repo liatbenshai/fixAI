@@ -148,6 +148,7 @@
 /* דובר לא בטוח: פס כתום מקווקו וסימן שאלה ליד שם הדובר (נפרד מירוק "מאומת" ומצהוב "לבדיקה" של הזיהוי החכם) */
 #editor p[data-spun]{box-shadow:inset -4px 0 0 #e07a1f;background:rgba(224,122,31,.08)}
 #editor p[data-spun] b.sp::after{content:' ?';color:#e07a1f;font-size:.95em}
+.btn-unsure{background:#fff3e6;border:1px solid #e07a1f;color:#c2610f;font-weight:700}
 .sp-unsure{color:#c2610f;font-weight:700;white-space:nowrap}
 #editor p.now{background:#eefaf7;box-shadow:inset -3px 0 0 #4fe0c5}
   #editor mark{background:transparent;color:inherit;border-bottom:1px dotted #d9a25b;padding:0}

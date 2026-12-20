@@ -46,9 +46,19 @@ export function useUnsure({ed,spRef,verTargets,snapSp,recount,dirty,setMsg}){
     next.scrollIntoView({block:'center'});
     const r=document.createRange();r.selectNodeContents(next);r.collapse(false);g.removeAllRanges();g.addRange(r);
   }
+  // כפתור/קיצור אחד (F7): הפסקאות המסומנות או של הסמן הן "לא בטוח" עם הדובר שכבר כתוב בהן. שוב על אותן פסקאות מסיר
+  function toggleUnsureHere(){
+    const ps=verTargets().filter(p=>spOf(p));
+    if(!ps.length){setMsg('מעמידים את הסמן בפסקה (או מסמנים כמה פסקאות) ולוחצים F7 או "? לא בטוח". הדובר שכתוב בפסקה נשאר, ורק מתווסף לו סימן שאלה.');return;}
+    if(ps.every(isUnsure)){clearUnsure(ps,'שסומנו');return;}
+    snapSp(`${ps.length} פסקאות, לא בטוח`);
+    ps.forEach(p=>setUnsure(p,true));
+    recount();dirty();setMsg(`${ps.length} פסקאות סומנו כ"דובר לא בטוח" (?). F7 שוב מסיר. אחר כך אפשר לשנות את כולן בבת אחת מ-⋯ של הדובר.`);
+  }
   // נתב של פעולות התפריט: מחזיר true אם טיפל
   function unsureAction(i,v){
     if(v==='uns')markUnsure(i);
+    else if(v==='uns:here')toggleUnsureHere();
     else if(v==='uns:sel')clearUnsure(verTargets(),'מסומנות');
     else if(v==='uns:clear'){const s=spRef.current[i];clearUnsure(unsureOf(ed,s&&s.name),'של '+(s&&s.name));}
     else if(v==='uns:all')clearUnsure(unsureOf(ed),'בתמליל');
@@ -58,5 +68,5 @@ export function useUnsure({ed,spRef,verTargets,snapSp,recount,dirty,setMsg}){
     else return false;
     return true;
   }
-  return {unsureAction};
+  return {unsureAction,toggleUnsureHere};
 }
