@@ -1,6 +1,6 @@
 import {useRef,useState} from 'react';
-import {shortOf} from '../../lib/names.js';
-import {setSpeakerOn} from './dom.js';
+import {shortOf} from '../../../lib/names.js';
+import {setSpeakerOn} from '../dom.js';
 
 // דוברים בתמליל: שינוי שם, החלפה, איחוד, מחיקה, אות, והעברת פסקאות מסומנות, עם ביטול לפעולה האחרונה.
 // הועבר מ-WorkScreen.js בלי שינוי התנהגות.

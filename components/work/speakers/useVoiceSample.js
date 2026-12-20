@@ -2,7 +2,7 @@
 // השמעת דגימת קול של דובר על נגן נפרד, כך שההקלטה הראשית נשארת בדיוק במקום שבו היא עמדה.
 // אם ההקלטה הראשית מנגנת, היא נעצרת בזמן הדגימה וממשיכה מאותה נקודה אחריה.
 import {useRef,useState,useEffect} from 'react';
-import {okSample} from '../../lib/voiceSample.js';
+import {okSample} from '../../../lib/voiceSample.js';
 
 export function useVoiceSample({au,src,setMsg}){
   const el=useRef(null),stopAt=useRef(0),resume=useRef(false),[now,setNow]=useState('');

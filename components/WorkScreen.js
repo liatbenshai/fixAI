@@ -24,17 +24,18 @@ import {renumber,cleanHtml,paraOf,spOf,textBefore,textAfter,bodyText,tidyLead,ca
 import {handleTab,handleEnter,handleBackspace} from './work/editorKeys.js';
 import PreCheckCard from './work/PreCheck.js';
 import {useLastPosition} from './work/useLastPosition.js';
-import {useSpeakerOps} from './work/useSpeakerOps.js';
+import {useSpeakerOps} from './work/speakers/useSpeakerOps.js';
+import {useSamples} from './work/speakers/useSamples.js';
+import {useVerify} from './work/speakers/useVerify.js';
+import {useFixBack} from './work/speakers/useFixBack.js';
+import {useSmart} from './work/speakers/useSmart.js';
+import {smartLines as smartLinesOf} from './work/speakers/lines.js';
 import {useApplyPlans} from './work/useApplyPlans.js';
 import MeetingDetails from './work/MeetingDetails.js';
-import SmartRedo,{defaultPeople,peopleForApply,manualPins,tnameOf} from './work/SmartRedo.js';
-import {runSmartLines} from '../lib/smartSpeakers.js';
-import {habitsForPrompt} from '../lib/speakerLearn.js';
+import SmartRedo from './work/SmartRedo.js';
 import ApplyRules from './work/ApplyRules.js';
 import NameSpeaker from './work/NameSpeaker.js';
 import FixSpeakerRun from './work/FixSpeakerRun.js';
-import {useVoiceSample} from './work/useVoiceSample.js';
-import {pickSamples,pinFromLine,pinFromTime,okSample,sampleStillValid} from '../lib/voiceSample.js';
 import SectionsPanel from './work/SectionsPanel.js';
 import {listSections,sectionOf,headingText,resequence} from '../lib/sections.js';
 import {findIssues} from '../lib/precheck.js';
@@ -557,63 +558,10 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
     return out;},[work.meta,settings.folders]);
   const {canUndoSp, snapSp, undoSp, renameSpeaker, swapSpeaker, setCode, selRange, spAction, setFull}=useSpeakerOps({ed,speakers,setSpeakers,spRef,recount,dirty,setMsg,kind,roster,onDrop:s=>{const d=[...new Set([...((work.meta&&work.meta.dropped)||[]),s.name,...(s.full?[s.full]:[])])];onSave({meta:{...(work.meta||{}),dropped:d}}).catch(()=>{});}});
 
-  /* ---------- דגימת קול לכל דובר + תיקון דובר לאחור ---------- */
-  const vs=useVoiceSample({au,src,setMsg});
-  const sampLines=()=>spParas().map(p=>({speaker:spOf(p).textContent.replace(/:\s*$/,''),man:!!p.dataset.spman,chk:!!p.dataset.spchk,t:p.dataset.t!=null&&p.dataset.t!==''?+p.dataset.t:null,text:bodyText(p).trim()}));
-  const endT=()=>{const x=a();return (x&&isFinite(x.duration)&&x.duration)||dur||null;};
-  // בוחר דגימה לדוברים שאין להם דגימה שהוצמדה ידנית. לא מסמן שינוי (dirty): הדגימה נשמרת עם השמירה הבאה
-  function refreshSamples(){
-    if(!ed.current)return;
-    const cur=spRef.current;if(!cur.length)return;
-    const ex={};cur.forEach(x=>{if(x.sample)ex[x.name]=x.sample;});
-    const next=pickSamples(sampLines(),endT(),ex);
-    let ch=false;
-    const list=cur.map(x=>{const n=next[x.name];const o=x.sample;
-      if(!n&&!o)return x;
-      if(n&&o&&n.t===o.t&&n.e===o.e&&!!n.pin===!!o.pin)return x;
-      if(!n&&o&&o.pin)return x;
-      ch=true;const y={...x};if(n)y.sample=n;else delete y.sample;return y;});
-    if(ch){spRef.current=list;setSpeakers(list);}
-  }
-  useEffect(()=>{const t=setTimeout(refreshSamples,900);return()=>clearTimeout(t);
-    // eslint-disable-next-line
-  },[work.id,dur,speakers.length]);
-  const spIdxOfCaret=()=>{const sel=getSelection();if(!sel.rangeCount||!ed.current.contains(sel.anchorNode))return -1;const p=paraOf(sel.getRangeAt(0).startContainer,ed.current);return p?spParas().indexOf(p):-1;};
-  function sampleAction(i,v){
-    const s=spRef.current[i];if(!s)return;
-    let n=null,msg='';
-    if(v==='samp:auto'){const list=spRef.current.map((x,k)=>{if(k!==i)return x;const y={...x};delete y.sample;return y;});spRef.current=list;setSpeakers(list);refreshSamples();dirty();setMsg(`הדגימה של "${s.name}" נבחרה מחדש אוטומטית.`);return;}
-    if(v==='samp:caret'){
-      const ix=spIdxOfCaret(),ls=sampLines();
-      if(ix<0||ls[ix].speaker!==s.name){setMsg(`הסמן צריך לעמוד בפסקה של "${s.name}". כך הדגימה באה רק מקטע שהדובר שלו ידוע.`);return;}
-      n=pinFromLine(ls,ix,endT());if(!n){setMsg('לפסקה הזו אין זמן או שהיא קצרה מדי לדגימה.');return;}
-      msg=`הפסקה הזו היא עכשיו הדגימה של "${s.name}".`;
-    }else if(v==='samp:now'){
-      const x=a();n=x&&src?pinFromTime(x.currentTime,endT()):null;
-      if(!n){setMsg('אין הקלטה פתוחה.');return;}
-      msg=`מיקום ההשמעה הנוכחי (${fmtTime(n.t,true)}) הוא עכשיו הדגימה של "${s.name}". ודאי שהדובר באמת מדבר שם.`;
-    }else return;
-    const list=spRef.current.map((x,k)=>k===i?{...x,sample:n}:x);spRef.current=list;setSpeakers(list);dirty();setMsg(msg);
-  }
-  // פסקאות היעד של אימות: הפסקאות המסומנות, ואם אין סימון, הפסקה של הסמן
-  function verTargets(){
-    const r=selRange.current&&ed.current.contains(selRange.current.commonAncestorContainer)?selRange.current:lastCaret.current;
-    if(!r||!ed.current.contains(r.commonAncestorContainer))return [];
-    return [...ed.current.querySelectorAll('p')].filter(p=>!/\b(h1|h2|h3|tagline)\b/.test(p.className)&&(r.collapsed?p===paraOf(r.startContainer,ed.current):r.intersectsNode(p)));
-  }
-  function verifyFor(i){
-    const sp=spRef.current[i];const ps=verTargets();
-    if(!sp||!ps.length){setMsg('קודם מסמנים בתמליל את הפסקאות (או מעמידים את הסמן בפסקה), ואז בוחרים "אימות".');return;}
-    snapSp(`אימות ${ps.length} פסקאות ל${sp.name}`);
-    ps.forEach(p=>setSpeakerOn(p,sp,true,true));
-    recount();dirty();setMsg(`${ps.length} פסקאות סומנו כ"${sp.name}" מאומת ✔. המערכת לא תשנה אותן, והן ישמשו עוגן לשאר הפסקאות. אפשר לבטל בכרטיס הדוברים.`);
-  }
-  function unverify(ps,what){
-    ps=ps.filter(isVerified);if(!ps.length){setMsg('אין כאן פסקאות מאומתות.');return;}
-    snapSp('הסרת אימות');
-    ps.forEach(p=>{setVerified(p,false);p.removeAttribute('data-spman');});
-    recount();dirty();setMsg(`האימות הוסר מ-${ps.length} פסקאות ${what}. הדובר נשאר, אבל הזיהוי הבא יכול לשנות אותו.`);
-  }
+  /* ---------- דגימת קול, אימות, תיקון לאחור (F10), זיהוי חכם: components/work/speakers/ ---------- */
+  const smartLines=()=>smartLinesOf(ed);
+  const {vs,refreshSamples,sampleAction,playSample}=useSamples({ed,au,src,dur,workId:work.id,speakers,spRef,setSpeakers,dirty,setMsg});
+  const {verTargets,verifyFor,unverify}=useVerify({ed,selRange,lastCaret,spRef,snapSp,recount,dirty,setMsg});
   const spAction2=(i,v)=>{
     if(v&&v.startsWith('samp:'))sampleAction(i,v);
     else if(v==='ver')verifyFor(i);
@@ -622,59 +570,7 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
     else if(v==='unver:all')unverify([...ed.current.querySelectorAll('p[data-spver]')],'בתמליל');
     else spAction(i,v);
   };
-  // לפני כל השמעה בודקים שהקטע עדיין של הדובר (אחרי החלפה, איחוד או זיהוי מחדש הפסקאות עוברות לאחרים). אם לא, בוחרים מחדש
-  const playSample=i=>{
-    const s=spRef.current[i];if(!s)return;
-    if(!sampleStillValid(sampLines(),s.name,s.sample)){
-      const wasPin=!!(s.sample&&s.sample.pin);
-      const list=spRef.current.map((x,k)=>{if(k!==i)return x;const y={...x};delete y.sample;return y;});spRef.current=list;setSpeakers(list);
-      refreshSamples();
-      if(wasPin)setMsg(`הדגימה שקבעת ל"${s.name}" כבר לא שלו (הפסקה עברה לדובר אחר), אז נבחרה אחרת.`);
-    }
-    const t=spRef.current[i];
-    if(!t||!okSample(t.sample)){setMsg(`אין עדיין קטע בטוח של "${s.name}" להשמעה. ב-⋯ של הדובר אפשר לקבוע אחד.`);return;}
-    vs.play(t.name,t.sample);
-  };
-  useEffect(()=>{
-    const h=e=>{
-      if(!e.ctrlKey||!e.shiftKey||e.altKey||e.metaKey)return;
-      const m=/^Digit([0-9])$/.exec(e.code);if(!m)return;
-      e.preventDefault();e.stopPropagation();
-      // 0: הדובר הבא ברשימה (עובר על כולם, גם מעל תשעה). שוב ושוב עד שמגיעים למי שמחפשים
-      if(m[1]==='0'){
-        const list=spRef.current;if(!list.length)return;
-        const at=vs.playing?list.findIndex(x=>x.name===vs.playing):lastSamp.current;
-        const n=list.length;let k=(at+1)%n,g=0;
-        while(g<n&&!list[k].sample){k=(k+1)%n;g++;}
-        lastSamp.current=k;vs.stop();setMsg('דגימה: '+list[k].name);playSample(k);return;
-      }
-      playSample(+m[1]-1);
-    };
-    window.addEventListener('keydown',h,true);
-    return()=>window.removeEventListener('keydown',h,true);
-  });
-  const lastSamp=useRef(-1);
-  // F10: תיקון דובר לאחור
-  const [fix,setFix]=useState(null);
-  function openFix(){
-    if(!ed.current)return;
-    const ps=spParas();if(!ps.length)return;
-    const sel=getSelection();const range=sel.rangeCount&&ed.current.contains(sel.anchorNode)?sel.getRangeAt(0).cloneRange():null;
-    let ix=range?ps.indexOf(paraOf(range.startContainer,ed.current)):-1;
-    if(ix<0){const all=[...ed.current.querySelectorAll('p')];const cp=range?paraOf(range.startContainer,ed.current):null;ix=cp?ps.filter(q=>all.indexOf(q)<all.indexOf(cp)).length-1:ps.length-1;}
-    if(ix<0)ix=0;
-    const from=Math.max(0,ix-19);
-    const win=ps.slice(from,ix+1);
-    setFix({ps:win,range,lines:win.map((p,k)=>({i:k,speaker:spOf(p).textContent.replace(/:\s*$/,''),text:bodyText(p).trim().slice(0,90)}))});
-  }
-  function closeFix(){const f=fix;setFix(null);if(f&&f.range)setTimeout(()=>{ed.current.focus({preventScroll:true});const s=getSelection();s.removeAllRanges();s.addRange(f.range);},0);}
-  function applyFix(idxs,name,ver){
-    const sp=ensureSpeaker(name);
-    snapSp(`${idxs.length} פסקאות ל${name}`);
-    idxs.forEach(k=>{const p=fix.ps[k];if(p&&p.isConnected)setSpeakerOn(p,sp,true,!!ver);});
-    recount();dirty();setMsg(`${idxs.length} פסקאות עברו ל"${name}"${ver?' (מאומת ✔)':''}. אפשר לבטל בכרטיס הדוברים.`);
-    closeFix();setTimeout(refreshSamples,300);
-  }
+  const {fix,openFix,closeFix,applyFix}=useFixBack({ed,ensureSpeaker,snapSp,recount,dirty,setMsg,refreshSamples});
   // כל מי שהוקלד כמשתתף (דוברי הלקוח, נוכחים, משתתפים...) מופיע ברשימת הדוברים, גם אם המערכת לא זיהתה שדיבר
   useEffect(()=>{
     const add=missingAttendees(settings,work,spRef.current);if(!add.length)return;
@@ -687,61 +583,7 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
   /* ---------- זיהוי דוברים מחדש (Claude) ---------- */
   const [smartOpen,setSmartOpen]=useState(false);
   const [detailsOpen,setDetailsOpen]=useState(false);
-  const spParas=()=>[...ed.current.querySelectorAll('p')].filter(p=>spOf(p));
-  const smartLines=()=>spParas().map(p=>({speaker:spOf(p).textContent.replace(/:\s*$/,''),man:!!p.dataset.spman,ver:isVerified(p),content:bodyText(p).trim(),t:p.dataset.t!=null&&p.dataset.t!==''?+p.dataset.t:null}));
-  function applySmart(assign,people){
-    snapSp('זיהוי דוברים חכם');
-    const ps=spParas();
-    const list=spRef.current.map(x=>({...x}));const used=new Set(list.map(x=>x.code));
-    const spFor=pp=>{
-      let o=list.find(x=>x.name===pp.tname);
-      if(!o){o={name:pp.tname,gender:pp.gender||'',...(pp.fullText?{full:pp.fullText}:{}),color:colorOf(list.length)};o.code=codeFor(o,used);used.add(o.code);list.push(o);}
-      else if(!o.gender&&pp.gender)o.gender=pp.gender;
-      return o;
-    };
-    let n=0,chk=0;
-    assign.forEach((a,k)=>{
-      const p=ps[k];if(!p)return;
-      if(isVerified(p))return;   // דובר מאומת גובר על כל החלטה של המערכת
-      p.removeAttribute('data-spchk');p.removeAttribute('title');
-      if(a.p>=0){const o=spFor(people[a.p]);if(o.name!==a.from)n++;setSpeakerOn(p,o,!!a.mine);}
-      if(!a.mine)p.removeAttribute('data-spman');
-      if((a.p>=0&&!a.sure)||a.mixed){p.dataset.spchk=((a.mixed?'נראה שמדברים כאן שניים. ':'')+(a.why||'לא בטוח')).trim();p.title='לבדיקה: '+p.dataset.spchk;chk++;}
-    });
-    // דוברים כלליים מהתוכנה (Speaker 1) שכבר לא נשארה להם אף פסקה יוצאים מהרשימה
-    const inUse=new Set(ps.map(p=>spOf(p)&&spOf(p).textContent.replace(/:\s*$/,'')));
-    const keep=list.filter(x=>inUse.has(x.name)||!/^(?:speaker|דובר|דוברת)\s*\d*$/i.test(x.name));
-    spRef.current=keep;setSpeakers(keep);recount();dirty();
-    setMsg(`זיהוי הדוברים הוחל: ${n} פסקאות קיבלו דובר אחר, ${assign.filter(a=>a.p<0).length} נשארו בלי זיהוי כי אין ראיה בטקסט${chk?`, ${chk} מסומנות בפס צהוב לבדיקה`:''}. אפשר לבטל בכרטיס הדוברים.`);
-  }
-  /* כפתור אחד: מריץ את הזיהוי מחדש על כל התמליל, כשהתיקונים הידניים (דובר שנבחר ידנית בפסקה) קבועים ומשמשים עוגן */
-  const [quickBusy,setQuickBusy]=useState('');
-  async function quickRedo(){
-    flush();
-    const fo=folderOf(settings,work);const meeting=kind==='meeting';
-    const named=defaultPeople(work,fo,spRef.current,meeting).filter(p=>p.name.trim());
-    if(named.length<2){setMsg('צריך לפחות שני דוברים עם שם. אפשר לפתוח "זיהוי דוברים מחדש" ולמלא משתתפים.');return;}
-    const useRole=!!(fo&&fo.roleLabels);
-    const lines=smartLines();
-    const {pins,unmatched}=manualPins(lines,named,useRole,meeting);
-    if(!Object.keys(pins).length){setMsg('עוד לא תיקנת דובר ידנית בפסקה, אז אין על מה להישען. מתקנים דובר (אות ו-Tab, F9 או בחירה בעכבר) ואז לוחצים שוב.');return;}
-    setQuickBusy('מזהה מחדש...');
-    try{
-      const ctx={type:(work.meta&&work.meta.ctx&&work.meta.ctx.type)||(fo&&fo.ctxType)||'',notes:(work.meta&&work.meta.ctx&&work.meta.ctx.notes)||''};
-      const habits=fo&&fo.habits?habitsForPrompt(fo.habits,named.map(p=>p.name.trim())):[];
-      const r=await runSmartLines({pins,lines,client:named.map(p=>({...p,label:tnameOf(p,useRole,meeting)!==p.name?tnameOf(p,useRole,meeting):''})),ctx,sheet:null,habits,folder:fo?fo.name:'',
-        onStep:(d,t)=>setQuickBusy(t>1?`מזהה... חלק ${Math.min(d+1,t)} מתוך ${t}`:'מזהה...')});
-      applySmart(r.assign,peopleForApply(r,named,useRole,meeting));
-      if(unmatched.length)setMsg(m=>m+' שים לב: תיקונים ל-'+unmatched.join(', ')+' לא נחשבו, כי השם לא ברשימת המשתתפים.');
-    }catch(x){setMsg('הזיהוי מחדש נכשל: '+x.message+(/ANTHROPIC|key|מפתח/i.test(x.message)?'':' (אם זה חוזר, בודקים שהמפתח של Claude מוגדר בשרת)'));}
-    setQuickBusy('');
-  }
-  function clearSpChecks(){ed.current.querySelectorAll('p[data-spchk]').forEach(p=>{p.removeAttribute('data-spchk');p.removeAttribute('title');});dirty();}
-  function saveSmartPeople(named,ctx,useRole){
-    onSave({meta:{...(work.meta||{}),client:named,ctx:ctx.type||ctx.notes?ctx:undefined}}).catch(()=>{});
-    const f=folderOf(settings,work);
-    if(f&&setSettings)setSettings({folders:(settings.folders||[]).map(x=>x.id===f.id?{...x,roleLabels:useRole||undefined,...(ctx.type?{ctxType:ctx.type}:{})}:x)});
-  }
+  const {applySmart,quickBusy,quickRedo,clearSpChecks,saveSmartPeople}=useSmart({ed,spRef,setSpeakers,snapSp,recount,dirty,setMsg,flush,settings,setSettings,work,kind,onSave});
   function setKind(v){onSave({meta:{...(work.meta||{}),kind:v}}).catch(()=>{});}
   // בדיקת זכר/נקבה: מסמנת בתמליל "אני יודע" אצל דוברת וכו'. names: רק הדוברים האלה (ברירת מחדל: כולם)
   function checkGender(list,names,quiet){
