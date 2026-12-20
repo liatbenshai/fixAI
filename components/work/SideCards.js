@@ -44,7 +44,12 @@ export function SpeakersCard({speakers,kind,setKind,counts,verCounts={},unsureCo
                     <select value={s.gender||''} onChange={e=>act.setGender(i,e.target.value)}><option value="">זכר/נקבה?</option><option value="m">זכר</option><option value="f">נקבה</option></select>
                     {!showAll&&<button className="lnk sp-close" onClick={()=>toggleSp(s.name,false)}>סגירה ▴</button>}</>}</td>
                   <td className="cnt">{act.samples&&<button className={'sp-play'+(act.samples.playing===s.name?' on':'')} onMouseDown={e=>e.preventDefault()} onClick={()=>act.samples.play(i)}
-                    title={s.sample?`השמעת דגימת קול של ${s.name} (Ctrl+Shift+${i+1}). ההקלטה הראשית נשארת במקום. שוב לעצירה.${(s.sample.q===1?' הפסקה קצרה, אז הדגימה קצרה.':s.sample.q===0?' דובר כללי של התוכנה (לא מזוהה בשם).':'')+(s.sample.m?'':' נבחרה אוטומטית מפסקה שלא סומנה לבדיקה.')}`:'עוד אין דגימה לדובר הזה. לחיצה תסביר למה'}>{act.samples.playing===s.name?'■':'▶'}{i<9&&<sup>{i+1}</sup>}</button>}({counts[s.name]||0}){unsureCounts[s.name]>0&&<span className="sp-unsure" title={'פסקאות של '+s.name+' שסומנו כלא בטוח. ב-⋯ אפשר לשנות או לאשר את כולן'}> ?{unsureCounts[s.name]}</span>}{verCounts[s.name]>0&&<span className="sp-ver" title={'פסקאות של '+s.name+' שסומנו כדובר מאומת (ודאי). המערכת לא משנה אותן'}> ✔{verCounts[s.name]}</span>}
+                    title={s.sample?`השמעת דגימת קול של ${s.name} (Ctrl+Shift+${i+1}). ההקלטה הראשית נשארת במקום. שוב לעצירה.${(s.sample.q===1?' הפסקה קצרה, אז הדגימה קצרה.':s.sample.q===0?' דובר כללי של התוכנה (לא מזוהה בשם).':'')+(s.sample.m?'':' נבחרה אוטומטית מפסקה שלא סומנה לבדיקה.')}`:'עוד אין דגימה לדובר הזה. לחיצה תסביר למה'}>{act.samples.playing===s.name?'■':'▶'}{i<9&&<sup>{i+1}</sup>}</button>}{act.samples&&<select className="spact samp-set" value="" onChange={e=>{act.spAction(i,e.target.value);e.target.value='';}} title="קביעת דגימת קול חדשה לדובר הזה. תמיד אפשרי, גם אם יש לו פסקאות לא בטוחות, ומשפיע רק על הדגימה (הפסקה שבחרת מסומנת כמאומתת)">
+                      <option value="">🎙</option>
+                      <option value="samp:caret">דגימה: הפסקה שהסמן בה (מסמן אותה מאומתת)</option>
+                      <option value="samp:now">דגימה: ממקום ההשמעה עכשיו</option>
+                      {(s.sample&&!s.sample.m)||(s.sample&&s.sample.pin)?<option value="samp:auto">דגימה: בחירה אוטומטית מחדש</option>:null}
+                    </select>}({counts[s.name]||0}){unsureCounts[s.name]>0&&<span className="sp-unsure" title={'פסקאות של '+s.name+' שסומנו כלא בטוח. ב-⋯ אפשר לשנות או לאשר את כולן'}> ?{unsureCounts[s.name]}</span>}{verCounts[s.name]>0&&<span className="sp-ver" title={'פסקאות של '+s.name+' שסומנו כדובר מאומת (ודאי). המערכת לא משנה אותן'}> ✔{verCounts[s.name]}</span>}
                     <select className="spact" value="" onChange={e=>act.spAction(i,e.target.value)} title="החלפה או איחוד עם דובר אחר">
                       <option value="">⋯</option>
                       <option value="sel">{s.name} לפסקאות המסומנות בתמליל</option>
@@ -57,9 +62,6 @@ export function SpeakersCard({speakers,kind,setKind,counts,verCounts={},unsureCo
                       {unsureCounts[s.name]>0&&speakers.map((o,j)=>j!==i&&<option key={'u'+j} value={'uns:to:'+j}>שינוי כל הלא-בטוחים של {s.name} ל{o.name}</option>)}
                       {unsureCounts[s.name]>0&&<option value="uns:sel">הסרת "לא בטוח" מהפסקאות המסומנות (הדובר נשאר)</option>}
                       {unsureCounts[s.name]>0&&<option value="uns:clear">הסרת "לא בטוח" מכל הפסקאות של {s.name} (הדובר נשאר)</option>}
-                      <option value="samp:caret">דגימת קול: הפסקה שהסמן בה</option>
-                      <option value="samp:now">דגימת קול: ממקום ההשמעה עכשיו</option>
-                      {s.sample&&!s.sample.m||s.sample&&s.sample.pin?<option value="samp:auto">דגימת קול: בחירה אוטומטית מחדש</option>:null}
                       {speakers.map((o,j)=>j!==i&&<option key={'s'+j} value={'swap:'+j}>החלפה עם {o.name}</option>)}
                       {speakers.map((o,j)=>j!==i&&<option key={'m'+j} value={'merge:'+j}>איחוד לתוך {o.name}</option>)}
                       {!counts[s.name]&&<option value="del">מחיקת הדובר</option>}
