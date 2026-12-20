@@ -91,12 +91,22 @@ export function caretAtOffset(p,k){
 export const VERIFIED_TITLE='דובר מאומת: סומן בוודאות, המערכת לא תשנה אותו';
 export const isVerified=p=>!!(p&&p.dataset&&p.dataset.spver);
 export function setVerified(p,on){
-  if(on){p.dataset.spver='1';p.dataset.spman='1';p.removeAttribute('data-spchk');p.title=VERIFIED_TITLE;}
+  if(on){setUnsure(p,false);p.dataset.spver='1';p.dataset.spman='1';p.removeAttribute('data-spchk');p.title=VERIFIED_TITLE;}
   else if(p.dataset.spver){p.removeAttribute('data-spver');if(p.title===VERIFIED_TITLE)p.removeAttribute('title');}
+}
+// unsure: המתמללת לא בטוחה מי הדובר בפסקה הזו. מצב נפרד ממאומת: הדובר שבפסקה הוא ההערכה הכי טובה, אבל היא פתוחה לבדיקה.
+// לא עוגן: אינו ידני ואינו מאומת, ולכן זיהוי חכם או זיהוי מחדש יכולים לשנות אותו (והסימון נשאר עד שהמתמללת מחליטה).
+// בחירה ידנית של דובר בפסקה, או אימות, מורידים את הסימון.
+export const UNSURE_TITLE='דובר לא בטוח: ההערכה הכי טובה, פתוחה לבדיקה. ב-⋯ של הדובר אפשר לשנות או לאשר את כל הלא-בטוחים בבת אחת';
+export const isUnsure=p=>!!(p&&p.dataset&&p.dataset.spun);
+export function setUnsure(p,on){
+  if(on){setVerified(p,false);p.removeAttribute('data-spman');p.removeAttribute('data-spchk');p.dataset.spun='1';p.title=UNSURE_TITLE;}
+  else if(p.dataset.spun){p.removeAttribute('data-spun');if(p.title===UNSURE_TITLE)p.removeAttribute('title');}
 }
 export function setSpeakerOn(p,sp,manual,verified){
   if(p.dataset.spver&&!manual&&!verified)return false;
   if(manual&&!verified)setVerified(p,false);
+  if(manual||verified)setUnsure(p,false);
   if(manual)p.dataset.spman='1';
   const old=spOf(p);if(old)old.remove();
   if(p.dataset.spchk){p.removeAttribute('data-spchk');p.removeAttribute('title');}   // דובר שנבחר ידנית: הסימון לבדיקה כבר לא רלוונטי
