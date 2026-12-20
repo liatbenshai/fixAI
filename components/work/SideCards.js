@@ -114,8 +114,8 @@ export function ReviewCard({nav,np,markNav,nextUnpunct,resolveMark,ruleOff,kwOff
               {nav.info&&nav.info.gen&&<span>{nav.info.gen==='f'?'דוברת':'דובר'}, אבל כתוב "{nav.info.word}". אולי <b>{nav.info.fix}</b>?</span>}
               <div className="row" style={{marginTop:4}}>
                 {nav.info&&nav.info.r&&(nav.info.auto
-                  ?<button className="btn btn-danger btn-sm" onClick={()=>resolveMark(nav.info.r.wrong)}>להחזיר</button>
-                  :<button className="btn btn-primary btn-sm" onClick={()=>resolveMark(nav.info.r.right)}>להחליף</button>)}
+                  ?<button className="btn btn-danger btn-sm" onClick={()=>resolveMark(nav.info.rw)}>להחזיר</button>
+                  :<button className="btn btn-primary btn-sm" onClick={()=>resolveMark(nav.info.rr)}>להחליף</button>)}
                 {nav.info&&nav.info.gen&&<button className="btn btn-primary btn-sm" onClick={()=>resolveMark(nav.info.fix)}>להחליף</button>}
                 <button className="btn btn-ok btn-sm" onClick={()=>resolveMark()}>✓ תקין</button>
               </div>

@@ -1,6 +1,7 @@
 'use client';
 import {useEffect,useRef,useState,useCallback,useMemo} from 'react';
 import {readParas,learnEdits,fmtTime,withCodes,headingOf} from '../lib/doc.js';
+import {markTexts} from '../lib/prefix.js';
 import {parseLines,tsSeconds} from '../lib/engine.js';
 import {CODES,colorOf,codeFor} from '../lib/speakers.js';
 import {rangeOf,metaWithRange} from '../lib/range.js';
@@ -870,7 +871,7 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
     ed.current.querySelectorAll('mark.cur').forEach(m=>m.classList.remove('cur'));
     if(ms[i])ms[i].classList.add('cur');
     let info=null;const m=ms[i];
-    if(m&&m.dataset.id){const r=rulesById.current.get(m.dataset.id);if(r){const c=m.dataset.ctx;info={auto:m.classList.contains('lrn-a'),r,ctx:c||'',cs:c&&r.contexts?r.contexts[c]:null};}}
+    if(m&&m.dataset.id){const r=rulesById.current.get(m.dataset.id);if(r){const c=m.dataset.ctx;info={auto:m.classList.contains('lrn-a'),r,ctx:c||'',cs:c&&r.contexts?r.contexts[c]:null,...(()=>{const t=markTexts(m.textContent,r.wrong,r.right,m.classList.contains('lrn-a'));return {rw:t.wrong,rr:t.right};})()};}}
     else if(m&&m.classList.contains('kw'))info={kw:true};
     else if(m&&m.classList.contains('gen'))info={gen:m.dataset.g,fix:m.dataset.fix};
     if(info&&m){
