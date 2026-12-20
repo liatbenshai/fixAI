@@ -50,3 +50,11 @@ test('פסקה מאומתת עדיפה על פסקה רגילה',()=>{
   const lines=[L('א',0),L('ב',9),L('א',20,null,{ver:true}),L('ב',30)];
   assert.equal(pickSamples(lines,40)['א'].t,20);
 });
+import {pinFromLine} from '../lib/voiceSample.js';
+test('דגימה שליאת קבעה לא נמחקת: ממקום ההשמעה נשארת, מפסקה נבדקת רק הפסקה עצמה',()=>{
+  const lines=[L('א',0),L('ב',4),L('א',20)];
+  assert.equal(sampleStillValid(lines,'א',pinFromTime(2,30)),true);
+  const pl=pinFromLine(lines,0,30);   // חלון של 4 שניות, נוגע רק בפסקה 0
+  assert.equal(sampleStillValid([L('א',0),L('ב',9)],'א',{t:0,e:6,pin:true,k:'p'}),true);
+  assert.equal(sampleStillValid([L('ב',0),L('ב',9)],'א',{t:0,e:6,pin:true,k:'p'}),false);
+});
