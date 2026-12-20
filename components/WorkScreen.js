@@ -599,28 +599,20 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
       if(!e.ctrlKey||!e.shiftKey||e.altKey||e.metaKey)return;
       const m=/^Digit([0-9])$/.exec(e.code);if(!m)return;
       e.preventDefault();e.stopPropagation();
-      // 0: עוצר דגימה שמתנגנת. אחרת מחכה 4 שניות לאות של דובר (גם מעל תשעה דוברים) ומשמיע אותו
+      // 0: הדובר הבא ברשימה (עובר על כולם, גם מעל תשעה). שוב ושוב עד שמגיעים למי שמחפשים
       if(m[1]==='0'){
-        if(vs.playing){vs.stop();return;}
-        pickLetter.current=Date.now()+4000;setMsg('מקלידים עכשיו את האות של הדובר כדי לשמוע את הדגימה שלו (Esc לביטול).');return;
+        const list=spRef.current;if(!list.length)return;
+        const at=vs.playing?list.findIndex(x=>x.name===vs.playing):lastSamp.current;
+        const n=list.length;let k=(at+1)%n,g=0;
+        while(g<n&&!list[k].sample){k=(k+1)%n;g++;}
+        lastSamp.current=k;vs.stop();setMsg('דגימה: '+list[k].name);playSample(k);return;
       }
       playSample(+m[1]-1);
     };
-    const k=e=>{
-      if(!pickLetter.current)return;
-      if(Date.now()>pickLetter.current){pickLetter.current=0;return;}
-      if(e.key==='Shift'||e.key==='Control'||e.key==='Alt')return;
-      pickLetter.current=0;
-      if(e.key==='Escape'){e.preventDefault();e.stopPropagation();setMsg('');return;}
-      const i=spRef.current.findIndex(x=>x.code&&x.code===e.key);
-      e.preventDefault();e.stopPropagation();
-      if(i<0){setMsg('אין דובר עם האות הזו.');return;}
-      setMsg('');playSample(i);
-    };
-    window.addEventListener('keydown',h,true);window.addEventListener('keydown',k,true);
-    return()=>{window.removeEventListener('keydown',h,true);window.removeEventListener('keydown',k,true);};
+    window.addEventListener('keydown',h,true);
+    return()=>window.removeEventListener('keydown',h,true);
   });
-  const pickLetter=useRef(0);
+  const lastSamp=useRef(-1);
   // F10: תיקון דובר לאחור
   const [fix,setFix]=useState(null);
   function openFix(){
