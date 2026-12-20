@@ -36,7 +36,7 @@ export function peopleForApply(res,named,useRole,meeting){
 // מספר האדם שנבחר ידנית בכל פסקה (לפי הדובר שמוצג בה)
 export function manualPins(lines,named,useRole,meeting){
   const pins={},unmatched=new Set();
-  lines.forEach((l,k)=>{if(!l.man)return;
+  lines.forEach((l,k)=>{if(!l.man&&!l.ver)return;
     const i=named.findIndex(p=>[tnameOf(p,useRole,meeting),p.name.trim(),(p.label||'').trim()].includes(l.speaker));
     if(i>=0)pins[k]=i;else unmatched.add(l.speaker);});
   return {pins,unmatched:[...unmatched]};
@@ -62,6 +62,7 @@ export default function SmartRedo({work,settings,folder,speakers,kind,getLines,o
       // תיקונים ידניים מהריצה הקודמת נשארים קבועים, והזיהוי מופץ ממנם לשאר התמליל
       const mp=manualPins(lines,named,useRole,meeting);const pins=mp.pins;const unmatched=new Set(mp.unmatched);
       if(res)res.assign.forEach((a,k)=>{if(a.mine&&a.p>=0)pins[k]=a.p;});
+      lines.forEach((l,k)=>{if(l.ver&&!(k in pins))unmatched.add(l.speaker);});
       const nPins=Object.keys(pins).length;
       if(unmatched.size)setErr('תיקנת ידנית פסקאות ל: '+[...unmatched].join(', ')+'. השם לא ברשימת המשתתפים כאן, אז התיקון לא נחשב כעוגן. מוסיפים אותו לרשימה ומריצים שוב.');
       const r=await runSmartLines({pins,lines,client:named.map(p=>({...p,label:tnameOf(p,useRole,meeting)!==p.name?tnameOf(p,useRole,meeting):''})),ctx,sheet,habits,folder:folder?folder.name:'',
@@ -83,7 +84,7 @@ export default function SmartRedo({work,settings,folder,speakers,kind,getLines,o
     return res.assign.map((a,k)=>({...a,k,changed:a.p>=0&&top[a.from]!==a.p})).filter(a=>showAll||a.mine||!a.sure||a.mixed||a.changed||a.p<0);
   },[res,showAll]);
   const fmt=s=>s==null||isNaN(s)?'':Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0');
-  const setA=(k,p)=>setRes(r=>({...r,assign:r.assign.map((a,i)=>i===k?{...a,p:+p,sure:true,why:'שינית ידנית',mine:true}:a)}));
+  const setA=(k,p)=>setRes(r=>({...r,assign:r.assign.map((a,i)=>i===k&&!a.ver?{...a,p:+p,sure:true,why:'שינית ידנית',mine:true}:a)}));
   const nMine=res?res.assign.filter(a=>a.mine&&a.p>=0).length:0;
   const cnt=res?{total:res.assign.length,unsure:res.assign.filter(a=>a.p>=0&&!a.sure).length,unknown:res.assign.filter(a=>a.p<0).length,mixed:res.assign.filter(a=>a.mixed).length}:null;
 
@@ -125,9 +126,9 @@ export default function SmartRedo({work,settings,folder,speakers,kind,getLines,o
             {review.map(a=>(<tr key={a.k}>
               <td style={{whiteSpace:'nowrap'}}>{fmt(a.t)}<small className="cnt" style={{display:'block'}}>היה: {a.from}</small></td>
               <td className="ex" style={{maxWidth:300}}>{a.text.slice(0,120)}{a.text.length>120?'...':''}</td>
-              <td><select value={a.p} onChange={e=>setA(a.k,e.target.value)}><option value={-1}>בלי שינוי ({a.from})</option>
+              <td><select value={a.p} disabled={!!a.ver} title={a.ver?'דובר מאומת. להסרת האימות: כרטיס הדוברים ⋯':''} onChange={e=>setA(a.k,e.target.value)}><option value={-1}>בלי שינוי ({a.from})</option>
                 {res.people.map((p,i)=><option key={i} value={i}>{tnameOf(named[i]||p,useRole,meeting)}</option>)}</select>
-                <small className="sp-ev">{a.anchor?'דף המקליט: '+a.anchor+'. ':''}{a.mixed?'נראה שמדברים כאן שניים. ':''}{!a.sure&&!a.mine?'לא בטוח. ':''}{a.why}</small></td></tr>))}
+                <small className="sp-ev">{a.ver?'✔ דובר מאומת, לא משתנה. ':''}{a.anchor?'דף המקליט: '+a.anchor+'. ':''}{a.mixed?'נראה שמדברים כאן שניים. ':''}{!a.sure&&!a.mine?'לא בטוח. ':''}{a.why}</small></td></tr>))}
             {!review.length&&<tr><td colSpan={3} className="hint">אין פסקאות שצריך לבדוק.</td></tr>}
           </tbody></table></div>
         </div>}

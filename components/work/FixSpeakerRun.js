@@ -12,11 +12,11 @@ export default function FixSpeakerRun({lines,speakers,start,onApply,onClose}){
   // eslint-disable-next-line
   },[]);
   const [sel,setSel]=useState(init);
-  const [name,setName]=useState('');
+  const [name,setName]=useState('');const [ver,setVer]=useState(false);
   const cur=lines[last]&&lines[last].speaker;
   const toggle=k=>setSel(x=>{const y=new Set(x);y.has(k)?y.delete(k):y.add(k);return y;});
   const allOf=n=>setSel(new Set(lines.map((l,k)=>l.speaker===n?k:-1).filter(k=>k>=0)));
-  const go=n=>{const ks=[...sel].sort((a,b)=>a-b);if(!ks.length||!n)return;onApply(ks.map(k=>lines[k].i),n);};
+  const go=n=>{const ks=[...sel].sort((a,b)=>a-b);if(!ks.length||!n)return;onApply(ks.map(k=>lines[k].i),n,ver);};
   const key=e=>{
     if(e.key==='Escape'){e.preventDefault();onClose();return;}
     if(e.target.tagName==='INPUT'){if(e.key==='Enter'&&name.trim()){e.preventDefault();go(name.trim());}return;}
@@ -36,6 +36,7 @@ export default function FixSpeakerRun({lines,speakers,start,onApply,onClose}){
           {[...new Set(lines.map(l=>l.speaker))].map(n=><button key={n} className="btn btn-ghost btn-sm" onClick={()=>allOf(n)} title="מסמן את כל הפסקאות של הדובר הזה ברשימה">כל של {n}</button>)}
           <button className="btn btn-ghost btn-sm" onClick={()=>setSel(new Set())}>ניקוי סימון</button>
         </div>
+        <label className="hint" style={{display:'block',margin:'8px 0 0'}}><input type="checkbox" checked={ver} onChange={e=>setVer(e.target.checked)}/> ✔ אני בטוחה בדובר (מזהה את הקול): לסמן כמאומת, והמערכת לא תשנה</label>
         <div className="row" style={{marginTop:8}}><b>הדובר הנכון ({sel.size} פסקאות):</b></div>
         <div className="row">{speakers.map(s=>(
           <button key={s.name} className="btn btn-primary btn-sm" disabled={!sel.size} style={{background:s.color||undefined}} onClick={()=>go(s.name)}>{s.code?s.code+' · ':''}{s.name}</button>))}</div>
