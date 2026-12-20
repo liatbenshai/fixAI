@@ -1046,7 +1046,7 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
             <button className="btn btn-run btn-sm" onClick={restoreDraft}>לשחזר אותו</button>
             <button className="btn btn-ghost btn-sm" onClick={()=>{delDraft(draftKey);setDraft(null);}}>להשאיר את מה שבענן</button></div>}
           <div className={'ws-page'+(focusPct()?' has-line':'')} ref={pageRef}>
-            <div ref={ed} id="editor" contentEditable suppressContentEditableWarning spellCheck={false}
+            <div ref={ed} id="editor" data-kind={kind} contentEditable suppressContentEditableWarning spellCheck={false}
               onKeyDown={onKeyDown} onKeyUp={e=>{if(/^(Enter|Tab|Backspace|Arrow(Up|Down)|Page(Up|Down))$/.test(e.key)||(e.ctrlKey&&/^(Home|End)$/.test(e.key)))followCaret();}}
               onInput={onInput} onPaste={onPaste} onMouseDown={onMouseDown} onClick={onClick}/>
           </div>

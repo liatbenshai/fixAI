@@ -5,7 +5,7 @@ import {listTemplates,addTemplate,renameTemplate,replaceTemplateFile,deleteTempl
 import {PLACEHOLDERS} from '../lib/template.js';
 import {exportWord,DEFAULT_TITLE,TITLE_PRESETS,speakerLabel} from '../lib/export.js';
 import {forgetFields,varsFor} from '../lib/fields.js';
-import {fullNamesFor} from '../lib/names.js';
+import {fullNamesFor,kindOf} from '../lib/names.js';
 import {orderOf,folderOf,baseName,rememberLists} from '../lib/folders.js';
 import FieldsForm,{useTemplateFields} from './FieldsForm.js';
 import LearnedList from './LearnedList.js';
@@ -39,7 +39,7 @@ function ExportWorkCard({work,settings,setSettings,rules,refreshRules,onSaveWork
   const paras=useMemo(()=>{const d=document.createElement('div');d.innerHTML=work.html||'';return readParas(d);},[work.html]);
   const info={fName:(m0.fNameEdited&&m0.fName)||baseName(m0.audioName)||m0.fName||work.name,fLen:m0.fLen||(m0.duration?fmtTime(m0.duration,true):''),fDate:m0.fDate||'',
     order:orderOf(settings,work,m0.fOrder||''),workName:work.name,vars:varsFor(settings,work),fullNames:fullNamesFor(settings,work,speakers),
-    rangeNote:rangeNote(m0),docTitle:m0.docTitle||(wFolder&&wFolder.docTitle)||'',genders:Object.fromEntries(speakers.map(s=>[s.name,s.gender||'']))};
+    kind:kindOf(settings,work),rangeNote:rangeNote(m0),docTitle:m0.docTitle||(wFolder&&wFolder.docTitle)||'',genders:Object.fromEntries(speakers.map(s=>[s.name,s.gender||'']))};
   function chooseTpl(v){setTplOwn(v);onSaveWork({meta:{...m0,template:v||undefined}}).catch(()=>{});}
   async function doExport(){
     if(busy)return;setBusy(true);setMsg('');
