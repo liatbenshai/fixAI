@@ -90,3 +90,21 @@ test('description helpers',()=>{
   assert.equal(templateOf('שיחה בין הורה לילד').id,'family');
   assert.ok(guideOf('phone').length>50);
 });
+
+test('floor passing, titles and self introduction count as evidence',()=>{
+  const raw2=`Speaker 1: (0:01) : שמי דנה, ואני פותחת את הישיבה.
+Speaker 2: (0:05) : נעבור עכשיו לרויטל.
+Speaker 3: (0:09) : תודה, אני רוצה להתחיל.
+Speaker 2: (0:15) : מר כהן, יש לך שאלה?
+Speaker 4: (0:19) : כן, שאלה אחת.`;
+  const r=assignKnown(raw2,[{name:'דנה לוי'},{name:'רויטל שפירא'},{name:'יוסי כהן'}]);
+  const by=Object.fromEntries(r.map(x=>[x.orig,x.name]));
+  assert.equal(by['Speaker 1'],'דנה לוי');
+  assert.equal(by['Speaker 3'],'רויטל שפירא');
+  assert.equal(by['Speaker 4'],'יוסי כהן');
+  assert.equal(by['Speaker 2'],'');
+});
+test('a name mentioned in the third person is not an address',()=>{
+  const r=assignKnown(`Speaker 1: (0:01) : רויטל אמרה שהיא תגיע.\nSpeaker 2: (0:05) : אוקיי.`,[{name:'רויטל'},{name:'דנה'}]);
+  r.forEach(x=>assert.equal(x.name,''));
+});
