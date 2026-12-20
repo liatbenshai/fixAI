@@ -4,7 +4,7 @@ import {readParas,learnEdits,fmtTime} from '../lib/doc.js';
 import {listTemplates,addTemplate,renameTemplate,replaceTemplateFile,deleteTemplate,readDocxFile,MISSING,templateIdFor,templateB64} from '../lib/templates.js';
 import {PLACEHOLDERS} from '../lib/template.js';
 import {exportWord,DEFAULT_TITLE,TITLE_PRESETS,speakerLabel} from '../lib/export.js';
-import {forgetFields,varsFor} from '../lib/fields.js';
+import {forgetFields,varsFor,inheritedVars} from '../lib/fields.js';
 import {fullNamesFor,kindOf} from '../lib/names.js';
 import {orderOf,folderOf,baseName,rememberLists} from '../lib/folders.js';
 import FieldsForm,{useTemplateFields} from './FieldsForm.js';
@@ -84,7 +84,7 @@ function ExportWorkCard({work,settings,setSettings,rules,refreshRules,onSaveWork
         <div><span>אורך</span><b>{info.fLen||'—'}</b></div>
         <div><span>מספר הזמנה</span><b>{info.order||'—'}</b></div>
       </div>
-      {tplFields.length>0&&<FieldsForm fields={tplFields} own={m0.vars} inherited={(wFolder&&wFolder.vars)||{}} from={wFolder?'התיקייה':''} dateDefault={m0.fDate||''}
+      {tplFields.length>0&&<FieldsForm fields={tplFields} own={m0.vars} inherited={inheritedVars(wFolder,tplFields)} from={wFolder?'התיקייה':''} dateDefault={m0.fDate||''}
         onCommit={v=>{onSaveWork({meta:{...(work.meta||{}),vars:v}}).catch(()=>{});const r=rememberLists(settings,m0.folder,v,tplFields);if(r)setSettings(r);}}/>}
       <button className="btn btn-primary" style={{width:'100%',marginTop:8}} disabled={busy||!paras.length} onClick={doExport}>{busy?'מכינה את הקובץ...':'הורדת קובץ Word'}</button>
       {issues.length>0&&<p className="hint" style={{marginTop:6}}>⚠ בבדיקה לפני ייצוא נמצאו {issues.length} מקומות שכדאי להעיף עליהם מבט (מספרים, תאריכים, דוברים, פיסוק). אפשר לעבור עליהם במסך העבודה, בכפתור "בדיקה לפני ייצוא".</p>}

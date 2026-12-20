@@ -14,7 +14,7 @@ import {folderOf,orderOf,baseName,rememberLists} from '../lib/folders.js';
 import {listTemplates,templateIdFor} from '../lib/templates.js';
 import {exportWord} from '../lib/export.js';
 import FieldsForm,{useTemplateFields} from './FieldsForm.js';
-import {varsFor} from '../lib/fields.js';
+import {varsFor,inheritedVars} from '../lib/fields.js';
 import {fullNamesFor} from '../lib/names.js';
 import {followCaretWindow} from '../lib/typewriter.js';
 import {fmtTime} from '../lib/doc.js';
@@ -327,7 +327,7 @@ export default function FixTab({rules,settings,setSettings,refreshRules,work=nul
           </div>
           {tplFields.length>0&&<><h3 style={{margin:'14px 0 2px',fontSize:15}}>שדות של דף הייצוא</h3>
             <p className="hint">המערכת מצאה את השדות האלה בדף. מה שממלאים כאן נשמר לעבודה הזו.{fFolder?' שדה ריק נלקח מהתיקייה.':''}</p>
-            <FieldsForm fields={tplFields} own={work?(work.meta||{}).vars:looseVars} inherited={(fFolder&&fFolder.vars)||{}} from={fFolder?'התיקייה':''} dateDefault={meta.fDate} onCommit={saveVars}/></>}
+            <FieldsForm fields={tplFields} own={work?(work.meta||{}).vars:looseVars} inherited={inheritedVars(fFolder,tplFields)} from={fFolder?'התיקייה':''} dateDefault={meta.fDate} onCommit={saveVars}/></>}
         </div>
       </div>
 

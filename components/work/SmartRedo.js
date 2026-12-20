@@ -25,7 +25,7 @@ export function defaultPeople(work,folder,speakers,meeting){
   const out=[],seen=new Set();
   const gone=new Set(((work.meta&&work.meta.dropped)||[]));
   const add=c=>{const n=(c.name||'').trim();if(!n||GENERIC.test(n)||seen.has(n)||gone.has(n)||(c.full&&gone.has(c.full)))return;seen.add(n);out.push({name:n,full:c.full||'',role:c.role||'',desc:c.desc||'',label:c.label||'',gender:c.gender||'',order:c.order||''});};
-  ((work.meta&&work.meta.client)||[]).forEach(add);((folder&&folder.client)||[]).forEach(add);
+  ((work.meta&&work.meta.client)||[]).forEach(add);
   speakers.forEach(s=>{if(!out.some(o=>o.label===s.name||tnameOf(o,false,meeting)===s.name))add({name:s.name,full:s.full,gender:s.gender});});
   return out;
 }
@@ -58,7 +58,7 @@ export default function SmartRedo({work,settings,folder,speakers,kind,getLines,o
     setErr('');
     try{
       const lines=getLines();
-      const habits=folder&&folder.habits?habitsForPrompt(folder.habits,null):[];
+      const habits=folder&&folder.habits?habitsForPrompt(folder.habits,named.map(p=>p.name.trim())):[];
       // תיקונים ידניים מהריצה הקודמת נשארים קבועים, והזיהוי מופץ ממנם לשאר התמליל
       const mp=manualPins(lines,named,useRole,meeting);const pins=mp.pins;const unmatched=new Set(mp.unmatched);
       if(res)res.assign.forEach((a,k)=>{if(a.mine&&a.p>=0)pins[k]=a.p;});
