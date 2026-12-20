@@ -96,7 +96,7 @@ export function SmartPanel({raw,client,ctx,sheet,folder,onApply,onUndo}){
   const [res,setRes]=useState(null);   // {assign, people, ...}
   const [orig,setOrig]=useState(null); // הפלט לפני הזיהוי
   const [showAll,setShowAll]=useState(false);
-  const habits=folder&&folder.habits?habitsForPrompt(folder.habits,null):[];
+  const habits=folder&&folder.habits?habitsForPrompt(folder.habits,(client||[]).map(p=>(p.name||'').trim()).filter(Boolean)):[];
   async function go(){
     setErr('');
     try{

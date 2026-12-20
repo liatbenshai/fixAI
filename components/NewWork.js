@@ -5,6 +5,8 @@ import {readTextFile} from '../lib/files.js';
 import {parseLines} from '../lib/engine.js';
 import {assignKnown} from '../lib/speakers.js';
 import {fmtTime,dateFromName} from '../lib/doc.js';
+import {isListField} from '../lib/people.js';
+import {inheritedVars} from '../lib/fields.js';
 import {foldersOf,newFolderId,rememberLists} from '../lib/folders.js';
 import {listTemplates} from '../lib/templates.js';
 import FieldsForm,{useTemplateFields} from './FieldsForm.js';
@@ -45,7 +47,7 @@ export function NewWork({rules,settings,setSettings,folderId,onCreated,onCancel}
   const [recDate,setRecDate]=useState('');
   const [order,setOrder]=useState('');
   const [audio,setAudio]=useState(null);   // {file, handle, duration}
-  const [client,setClient]=useState(()=>{const f=folders.find(x=>x.id===folderId);return f&&f.client&&f.client.length?f.client.map(c=>({...c})):[{name:'',gender:''},{name:'',gender:''}];});
+  const [client,setClient]=useState(()=>{const f=folders.find(x=>x.id===folderId);return [{name:'',gender:''},{name:'',gender:''}];});   // דוברי הדיון הקודם לא נכנסים לבד: מוצעים מתחת לטבלה
   // סוג השיחה ורמזים, דף מקליט, וסיכום הזיהוי החכם
   const [ctx,setCtx]=useState(()=>{const f=folders.find(x=>x.id===folderId);return {type:(f&&f.ctxType)||'',notes:''};});
   const [sheet,setSheet]=useState(null);
@@ -60,7 +62,6 @@ export function NewWork({rules,settings,setSettings,folderId,onCreated,onCancel}
   // בחירת תיקייה ממלאת את הדוברים של הלקוח ששמורים בה
   function chooseFolder(id){
     setFolder(id);const f=folders.find(x=>x.id===id);
-    if(f&&f.client&&f.client.length&&!client.some(c=>c.name.trim()))setClient(f.client.map(c=>({...c})));
     if(f&&f.ctxType&&!ctx.type)setCtx(x=>({...x,type:f.ctxType}));
   }
   const [manual,setManual]=useState({});   // שינויים ידניים בשיוך: orig -> {name, gender}
@@ -107,6 +108,9 @@ export function NewWork({rules,settings,setSettings,folderId,onCreated,onCancel}
     const auto=!c.name.trim()||c.autoName;
     return {...c,full:v,...(p&&auto?{name:p.name,autoName:true}:{}),...(p&&p.gender&&!c.gender?{gender:p.gender}:{})};
   }));
+  // דוברי הדיון הקודם בתיקייה: הצעה בלבד, מי שלא נבחר לא נכנס לעבודה
+  const prevPeople=((fo&&fo.client)||[]).filter(c=>(c.name||'').trim()&&!client.some(x=>x.name.trim()===c.name.trim()));
+  const prevLists=Object.entries((fo&&fo.vars)||{}).filter(([k,v])=>v&&String(v).trim()&&nwFields.some(f=>f.name===k&&isListField(f.name,f.def))&&!(wVars[k]||'').trim());
   const [paste,setPaste]=useState(null);
   function addPasted(){
     const list=String(paste||'').split(/\n/).map(personOf).filter(Boolean);
@@ -188,6 +192,7 @@ export function NewWork({rules,settings,setSettings,folderId,onCreated,onCancel}
                 <option value="">מין</option><option value="f">אישה</option><option value="m">גבר</option></select>
               {client.length>1&&<button className="btn btn-ghost btn-sm" onClick={()=>setClient(cs=>cs.filter((x,j)=>j!==i))}>✕</button>}
             </div>))}
+          {prevPeople.length>0&&<p className="hint" style={{margin:'4px 0'}}>מהדיון הקודם בתיקייה (לא נבחרו, מוסיפים רק מי שנמצא גם בדיון הזה): {prevPeople.map(c=><button key={c.name} className="lnk" style={{marginInlineEnd:8}} onClick={()=>setClient(cs=>[...cs.filter(x=>x.name.trim()||(x.full||'').trim()),{...c}])}>+ {c.full||c.name}</button>)}</p>}
           <div className="row"><button className="btn btn-ghost btn-sm" onClick={()=>setClient(cs=>[...cs,{name:'',gender:''}])}>+ דובר נוסף</button>
             <button className="btn btn-ghost btn-sm" onClick={()=>setPaste(paste==null?'':null)} title="מדביקים רשימת נוכחים מפרוטוקול קודם, שורה לכל אחד">הדבקת רשימה</button></div>
           <datalist id="roleSuggest">{ROLE_SUGGEST.map(r=><option key={r} value={r}/>)}</datalist>
@@ -222,7 +227,8 @@ export function NewWork({rules,settings,setSettings,folderId,onCreated,onCancel}
           </div>
           {nwFields.length>0&&<div style={{marginTop:10}}>
             <p className="hint" style={{margin:'0 0 4px'}}>פרטים לדף הייצוא של העבודה הזו{fo?' (ריק = מה שמוגדר בתיקייה)':''}. אפשר לשנות גם אחר כך במסך העבודה. הנוכחים נלקחים מרשימת הדוברים.</p>
-            <FieldsForm fields={nwFields} own={wVars} inherited={(fo&&fo.vars)||{}} from={fo?'התיקייה':''} onCommit={setWVars}/></div>}
+            <FieldsForm fields={nwFields} own={wVars} inherited={inheritedVars(fo,nwFields)} from={fo?'התיקייה':''} onCommit={setWVars}/>
+            {prevLists.length>0&&<p className="hint" style={{margin:'4px 0'}}>מהדיון הקודם בתיקייה: {prevLists.map(([k])=><button key={k} className="lnk" style={{marginInlineEnd:8}} onClick={()=>setWVars(v=>({...v,[k]:fo.vars[k]}))}>למלא "{k}" משם</button>)}</p>}</div>}
         </div>
         <div className="card">
           <h2><span className="step">4</span> שיוך הדוברים</h2>

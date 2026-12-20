@@ -26,6 +26,7 @@ import PreCheckCard from './work/PreCheck.js';
 import {useLastPosition} from './work/useLastPosition.js';
 import {useSpeakerOps} from './work/useSpeakerOps.js';
 import {useApplyPlans} from './work/useApplyPlans.js';
+import MeetingDetails from './work/MeetingDetails.js';
 import SmartRedo,{defaultPeople,peopleForApply,manualPins,tnameOf} from './work/SmartRedo.js';
 import {runSmartLines} from '../lib/smartSpeakers.js';
 import {habitsForPrompt} from '../lib/speakerLearn.js';
@@ -549,9 +550,9 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
     onUndoPoint:()=>{rulesUndo.current=ed.current.innerHTML;setCanUndoRules(true);}});
 
   const kind=kindOf(settings,work);
-  // רשימת המשתתפים של הלקוח: מהעבודה ומהתיקייה (שם מלא ותפקיד בישיבה)
+  // רשימת המשתתפים של הדיון הזה בלבד (שם מלא ותפקיד בישיבה). דוברים מהדיון הקודם בתיקייה לא נכנסים לבד
   const roster=useMemo(()=>{const out=[],seen=new Set();
-    [...((work.meta&&work.meta.client)||[]),...((folderOf(settings,work)||{}).client||[])].forEach(c=>{const n=(c.name||'').trim();if(n&&!seen.has(n)){seen.add(n);out.push(c);}});
+    ((work.meta&&work.meta.client)||[]).forEach(c=>{const n=(c.name||'').trim();if(n&&!seen.has(n)){seen.add(n);out.push(c);}});
     return out;},[work.meta,settings.folders]);
   const {canUndoSp, snapSp, undoSp, renameSpeaker, swapSpeaker, setCode, selRange, spAction, setFull}=useSpeakerOps({ed,speakers,setSpeakers,spRef,recount,dirty,setMsg,kind,roster,onDrop:s=>{const d=[...new Set([...((work.meta&&work.meta.dropped)||[]),s.name,...(s.full?[s.full]:[])])];onSave({meta:{...(work.meta||{}),dropped:d}}).catch(()=>{});}});
 
@@ -646,6 +647,7 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
   const {rulesPlan, setRulesPlan, rulesUndo, canUndoRules, setCanUndoRules, openRules, verbPlan, setVerbPlan, openVerbs, applyVerbs, applyRules, spellPlan, setSpellPlan, spellBusy, openSpell, punctPlan, setPunctPlan, openPunct, applyPunct, applySpell, undoRules}=useApplyPlans({ed,flush,rules,settings,work,kind,spRef,recount,dirty,setMsg});
   /* ---------- זיהוי דוברים מחדש (Claude) ---------- */
   const [smartOpen,setSmartOpen]=useState(false);
+  const [detailsOpen,setDetailsOpen]=useState(false);
   const spParas=()=>[...ed.current.querySelectorAll('p')].filter(p=>spOf(p));
   const smartLines=()=>spParas().map(p=>({speaker:spOf(p).textContent.replace(/:\s*$/,''),man:!!p.dataset.spman,content:bodyText(p).trim(),t:p.dataset.t!=null&&p.dataset.t!==''?+p.dataset.t:null}));
   function applySmart(assign,people){
@@ -686,7 +688,7 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
     setQuickBusy('מזהה מחדש...');
     try{
       const ctx={type:(work.meta&&work.meta.ctx&&work.meta.ctx.type)||(fo&&fo.ctxType)||'',notes:(work.meta&&work.meta.ctx&&work.meta.ctx.notes)||''};
-      const habits=fo&&fo.habits?habitsForPrompt(fo.habits,null):[];
+      const habits=fo&&fo.habits?habitsForPrompt(fo.habits,named.map(p=>p.name.trim())):[];
       const r=await runSmartLines({pins,lines,client:named.map(p=>({...p,label:tnameOf(p,useRole,meeting)!==p.name?tnameOf(p,useRole,meeting):''})),ctx,sheet:null,habits,folder:fo?fo.name:'',
         onStep:(d,t)=>setQuickBusy(t>1?`מזהה... חלק ${Math.min(d+1,t)} מתוך ${t}`:'מזהה...')});
       applySmart(r.assign,peopleForApply(r,named,useRole,meeting));
@@ -1061,7 +1063,7 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
         <aside className="ws-side">
           {kind==='meeting'&&<SectionsPanel heads={heads} active={activeHead} hasAudio={!!src} act={{add:addSection,go:goSection}}/>}
           <SpeakersCard speakers={speakers} kind={kind} setKind={setKind} counts={counts} roster={roster} canUndoSp={canUndoSp}
-            act={{swapSpeaker,setCode,renameSpeaker,setGender,spAction:spAction2,openFix,samples:{play:playSample,playing:vs.playing},setFull,undoSp,checkGender,openSmart:()=>{flush();setSmartOpen(true);},quickRedo,quickBusy,clearSpChecks,askName,addSpeaker:askNew}}/>
+            act={{swapSpeaker,setCode,renameSpeaker,setGender,spAction:spAction2,openFix,samples:{play:playSample,playing:vs.playing},setFull,undoSp,checkGender,openSmart:()=>{flush();setSmartOpen(true);},openDetails:()=>setDetailsOpen(true),quickRedo,quickBusy,clearSpChecks,askName,addSpeaker:askNew}}/>
           <TimeMarksCard tms={tms} goMark={goMark} delMark={delMark}/>
           <ReviewCard nav={nav} np={np} markNav={markNav} nextUnpunct={nextUnpunct} resolveMark={resolveMark} ruleOff={ruleOff} kwOff={kwOff} rulesAct={{open:openRules,verbs:()=>openVerbs(false),undo:undoRules,canUndo:canUndoRules,spell:openSpell,spellBusy,teach:teach.start,punct:openPunct}}/>
           <TagsCard allTags={allTags} blockCount={tags.block.length} tagClick={tagClick} onNote={note.start}/>
@@ -1080,6 +1082,7 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
         {rulesPlan&&<ApplyRules plan={rulesPlan} onApply={applyRules} onClose={()=>setRulesPlan(null)}/>}
         {punctPlan&&<ApplyRules plan={punctPlan} title="פיסוק לפי התיקונים שלי" emptyText="אין כאן הצעות מהלמידה: המערכת עוד לא למדה מספיק מהתיקונים שלך, או שהכול כבר מתאים. כללי האקדמיה (פסיק לפני ו' החיבור, נקודתיים לפני ציטוט) נמצאים בכפתור 'פיסוק לפי האקדמיה' בכרטיס הסיום." hint={`${punctPlan.changes.length} מקומות שבהם, לפי מה שתיקנת בעבודות קודמות, חסר או מיותר פסיק או נקודה. אפשר להוריד את הסימון ממה שלא רוצים.`} emptyText="אין הצעות פיסוק: או שעוד לא נלמד מספיק, או שהכול כבר מתאים ✓" onApply={applyPunct} onClose={()=>setPunctPlan(null)}/>}
         {spellPlan&&<ApplyRules plan={spellPlan} title="שגיאות כתיב ברורות (Claude)" onApply={applySpell} onClose={()=>setSpellPlan(null)}/>}
+        {detailsOpen&&<MeetingDetails work={work} settings={settings} folder={folderOf(settings,work)} onSave={onSave} onClose={()=>setDetailsOpen(false)}/>}
         {smartOpen&&<SmartRedo work={work} settings={settings} folder={folderOf(settings,work)} speakers={speakers} kind={kind}
           getLines={smartLines} onApply={applySmart} onSavePeople={saveSmartPeople} onClose={()=>setSmartOpen(false)}/>}
     </div>
