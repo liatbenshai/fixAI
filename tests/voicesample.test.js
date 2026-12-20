@@ -29,3 +29,15 @@ test('דגימה שהוצמדה לא נדרסת',()=>{
 test('הצמדה לפי מקום ההשמעה',()=>{
   const p=pinFromTime(100,103);assert.equal(p.e,103);assert.equal(p.pin,true);
 });
+import {sampleStillValid} from '../lib/voiceSample.js';
+test('דגימה שהפסקה שלה עברה לדובר אחר כבר לא תקפה',()=>{
+  const lines=[L('א',0),L('ב',9),L('א',20)];
+  assert.equal(sampleStillValid(lines,'א',{t:0,e:6}),true);
+  lines[0].speaker='ב';
+  assert.equal(sampleStillValid(lines,'א',{t:0,e:6}),false);
+});
+test('קטע שחורג לפסקה של דובר אחר לא תקף, וגם פסקה מסומנת לבדיקה',()=>{
+  const lines=[L('א',0),L('ב',4),L('א',20)];
+  assert.equal(sampleStillValid(lines,'א',{t:0,e:6}),false);
+  assert.equal(sampleStillValid([L('א',0,null,{chk:'x'}),L('ב',9)],'א',{t:0,e:6}),false);
+});

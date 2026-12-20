@@ -34,7 +34,7 @@ import ApplyRules from './work/ApplyRules.js';
 import NameSpeaker from './work/NameSpeaker.js';
 import FixSpeakerRun from './work/FixSpeakerRun.js';
 import {useVoiceSample} from './work/useVoiceSample.js';
-import {pickSamples,pinFromLine,pinFromTime,okSample} from '../lib/voiceSample.js';
+import {pickSamples,pinFromLine,pinFromTime,okSample,sampleStillValid} from '../lib/voiceSample.js';
 import SectionsPanel from './work/SectionsPanel.js';
 import {listSections,sectionOf,headingText,resequence} from '../lib/sections.js';
 import {findIssues} from '../lib/precheck.js';
@@ -595,7 +595,19 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
     const list=spRef.current.map((x,k)=>k===i?{...x,sample:n}:x);spRef.current=list;setSpeakers(list);dirty();setMsg(msg);
   }
   const spAction2=(i,v)=>{if(v&&v.startsWith('samp:'))sampleAction(i,v);else spAction(i,v);};
-  const playSample=i=>{const s=spRef.current[i];if(!s)return;if(!okSample(s.sample)){refreshSamples();}vs.play(s.name,(spRef.current[i]||s).sample);};
+  // לפני כל השמעה בודקים שהקטע עדיין של הדובר (אחרי החלפה, איחוד או זיהוי מחדש הפסקאות עוברות לאחרים). אם לא, בוחרים מחדש
+  const playSample=i=>{
+    const s=spRef.current[i];if(!s)return;
+    if(!sampleStillValid(sampLines(),s.name,s.sample)){
+      const wasPin=!!(s.sample&&s.sample.pin);
+      const list=spRef.current.map((x,k)=>{if(k!==i)return x;const y={...x};delete y.sample;return y;});spRef.current=list;setSpeakers(list);
+      refreshSamples();
+      if(wasPin)setMsg(`הדגימה שקבעת ל"${s.name}" כבר לא שלו (הפסקה עברה לדובר אחר), אז נבחרה אחרת.`);
+    }
+    const t=spRef.current[i];
+    if(!t||!okSample(t.sample)){setMsg(`אין עדיין קטע בטוח של "${s.name}" להשמעה. ב-⋯ של הדובר אפשר לקבוע אחד.`);return;}
+    vs.play(t.name,t.sample);
+  };
   useEffect(()=>{
     const h=e=>{
       if(!e.ctrlKey||!e.shiftKey||e.altKey||e.metaKey)return;
