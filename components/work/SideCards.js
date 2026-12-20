@@ -43,10 +43,14 @@ export function SpeakersCard({speakers,kind,setKind,counts,roster,canUndoSp,act}
                       onBlur={e=>act.renameSpeaker(i,e.target.value)} onKeyDown={e=>{if(e.key==='Enter'){e.preventDefault();e.target.blur();}if(e.key==='Escape'){e.target.value=s.name;e.target.blur();}}}/>
                     <select value={s.gender||''} onChange={e=>act.setGender(i,e.target.value)}><option value="">זכר/נקבה?</option><option value="m">זכר</option><option value="f">נקבה</option></select>
                     {!showAll&&<button className="lnk sp-close" onClick={()=>toggleSp(s.name,false)}>סגירה ▴</button>}</>}</td>
-                  <td className="cnt">({counts[s.name]||0})
+                  <td className="cnt">{act.samples&&<button className={'sp-play'+(act.samples.playing===s.name?' on':'')} disabled={!s.sample&&!counts[s.name]} onMouseDown={e=>e.preventDefault()} onClick={()=>act.samples.play(i)}
+                    title={s.sample?`השמעת דגימת קול של ${s.name} (Ctrl+Shift+${i+1}). ההקלטה הראשית נשארת במקום. שוב לעצירה.${s.sample.m?'':' הדגימה נבחרה אוטומטית מפסקה שלא סומנה לבדיקה.'}`:'עוד אין דגימה לדובר הזה (אין פסקה בטוחה עם זמן). ⋯ מאפשר לקבוע אחת'}>{act.samples.playing===s.name?'■':'▶'}{i<9&&<sup>{i+1}</sup>}</button>}({counts[s.name]||0})
                     <select className="spact" value="" onChange={e=>act.spAction(i,e.target.value)} title="החלפה או איחוד עם דובר אחר">
                       <option value="">⋯</option>
                       <option value="sel">{s.name} לפסקאות המסומנות בתמליל</option>
+                      <option value="samp:caret">דגימת קול: הפסקה שהסמן בה</option>
+                      <option value="samp:now">דגימת קול: ממקום ההשמעה עכשיו</option>
+                      {s.sample&&!s.sample.m||s.sample&&s.sample.pin?<option value="samp:auto">דגימת קול: בחירה אוטומטית מחדש</option>:null}
                       {speakers.map((o,j)=>j!==i&&<option key={'s'+j} value={'swap:'+j}>החלפה עם {o.name}</option>)}
                       {speakers.map((o,j)=>j!==i&&<option key={'m'+j} value={'merge:'+j}>איחוד לתוך {o.name}</option>)}
                       {!counts[s.name]&&<option value="del">מחיקת הדובר</option>}
@@ -61,11 +65,13 @@ export function SpeakersCard({speakers,kind,setKind,counts,roster,canUndoSp,act}
             {canUndoSp&&<div className="sp-undo"><button className="btn btn-primary btn-sm" onClick={act.undoSp}>↶ ביטול: {canUndoSp}</button></div>}
             <button className="btn btn-ghost btn-sm" onClick={act.addSpeaker}>+ דובר</button>{' '}
             <button className="btn btn-ghost btn-sm" onClick={()=>act.checkGender(speakers)} title="מסמן מקומות כמו &quot;אני יודע&quot; אצל דוברת">בדיקת זכר/נקבה</button>
+            <div style={{marginTop:6}}><button className="btn btn-ghost btn-sm" onMouseDown={e=>e.preventDefault()} onClick={act.openFix} title="טעית בדובר בכמה פסקאות אחרונות? מסמנים אותן ובוחרים את הדובר הנכון. מקלדת: F10">תיקון דובר לאחור (F10)</button></div>
             <div style={{marginTop:6}}><button className="btn btn-ghost btn-sm" onMouseDown={e=>e.preventDefault()} onClick={act.askName} title="שם לדובר של הפסקה שבה הסמן עומד. מקלדת: F9">שם לדובר של הפסקה (F9)</button></div>
             <div style={{marginTop:6}}><button className="btn btn-run btn-sm" disabled={!!act.quickBusy} onMouseDown={e=>e.preventDefault()} onClick={act.quickRedo} title="אחרי שתיקנת דובר בפסקה אחת או כמה: מריץ את הזיהוי מחדש על כל התמליל, והתיקונים שלך קבועים ומשמשים עוגן. אפשר לבטל למעלה">{act.quickBusy||'↻ זיהוי מחדש לפי התיקונים שלי'}</button></div>
             <div style={{marginTop:6}}><button className="btn btn-primary btn-sm" onClick={act.openSmart} title="ממלאים משתתפים ותפקידים, ו-Claude משייך מחדש כל פסקה">זיהוי דוברים מחדש</button>{' '}
               <button className="btn btn-ghost btn-sm" onClick={act.clearSpChecks} title="מוריד את הפסים הצהובים של פסקאות לבדיקה">ניקוי סימוני בדיקה</button></div>
             <datalist id="clientNames">{roster.map(c=><option key={c.name} value={c.name}>{c.full||''}</option>)}</datalist>
+            <p className="tip"><b>דגימת קול:</b> ▶ ליד כל דובר משמיע משפט מייצג שלו בלי להזיז את ההקלטה (Ctrl+Shift+1..9 לפי סדר הדוברים, Ctrl+Shift+0 לעצירה). הדגימה נבחרת רק מפסקה שהדובר שלה ודאי (תיקון ידני עדיף, פסקה מסומנת לבדיקה לא נבחרת), ואפשר להחליף אותה ב-⋯. <b>F10:</b> תיקון דובר לאחור.</p>
             <p className="tip"><b>F9 בתוך התמליל:</b> נותנים שם לדובר של הפסקה שבה הסמן עומד, בלי לעצור את ההקלטה. כל דובר מוצג בשורה אחת. לחיצה על השם (או על "הצג פרטים" למעלה) פותחת את הפרטים, ושינוי השם משנה אותו בכל התמליל. ב-⋯ אפשר להחליף בין שני דוברים, לאחד דובר לתוך אחר, או לתת דובר לכל הפסקאות שסימנת בעכבר. לשינוי האות של דובר: לוחצים על האות ומקלידים אחרת. להחלפת דובר בפסקה אחת: מקלידים את האות ואז Tab. בתחילת פסקה זה מחליף את הדובר שלה, ובאמצע פסקה זה פותח פסקה חדשה לדובר הזה.</p>
           </div>
   );
