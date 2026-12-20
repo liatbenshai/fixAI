@@ -142,7 +142,10 @@
   #editor p::before{content:attr(data-n);position:absolute;right:0;top:0;width:36px;text-align:center;color:#8a99a6;font-size:.85rem;cursor:pointer}
   #editor p:hover::before{color:var(--primary)}
   #editor b.sp{position:absolute;right:46px;top:0;width:96px;font-weight:700;font-size:.92rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;user-select:none}
-  #editor p.now{background:#eefaf7;box-shadow:inset -3px 0 0 #4fe0c5}
+  #editor p[data-spver]{box-shadow:inset -4px 0 0 #1f9d55;background:rgba(31,157,85,.07)}
+#editor p[data-spver] b.sp::after{content:' ✔';color:#1f9d55;font-size:.8em}
+.sp-ver{color:#1f9d55;font-weight:700;white-space:nowrap}
+#editor p.now{background:#eefaf7;box-shadow:inset -3px 0 0 #4fe0c5}
   #editor mark{background:transparent;color:inherit;border-bottom:1px dotted #d9a25b;padding:0}
   #editor mark.lrn-a{background:transparent;color:inherit;border-bottom:2px solid #8fd3ae}
   #editor mark.spf{background:transparent;color:inherit;border-bottom:2px dotted #4f9d6e}

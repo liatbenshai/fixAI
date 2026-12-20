@@ -20,7 +20,7 @@ import {updateRule} from '../lib/db.js';
 import {genderHits} from '../lib/gender.js';
 import {kindOf,missingAttendees} from '../lib/names.js';
 import {folderOf} from '../lib/folders.js';
-import {renumber,cleanHtml,paraOf,spOf,textBefore,textAfter,bodyText,tidyLead,caretToStart,tidyInner,caretAtOffset,setSpeakerOn} from './work/dom.js';
+import {renumber,cleanHtml,paraOf,spOf,textBefore,textAfter,bodyText,tidyLead,caretToStart,tidyInner,caretAtOffset,setSpeakerOn,setVerified,isVerified} from './work/dom.js';
 import {handleTab,handleEnter,handleBackspace} from './work/editorKeys.js';
 import PreCheckCard from './work/PreCheck.js';
 import {useLastPosition} from './work/useLastPosition.js';
@@ -49,7 +49,7 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
   const Pref=useRef(P);Pref.current=P;
   const [speakers,setSpeakers]=useState(()=>withCodes(work.speakers||[]));
   const spRef=useRef(speakers);spRef.current=speakers;
-  const [counts,setCounts]=useState({});
+  const [counts,setCounts]=useState({});const [verCounts,setVerCounts]=useState({});
   const [src,setSrc]=useState(null);
   const [file,setFile]=useState(null);
   const [noPic,setNoPic]=useState(false);   // קובץ וידאו בלי תמונה (למשל mp4 של קול בלבד): מנגנים בלי חלון וידאו
@@ -99,7 +99,8 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
   },[flush]);
   const recount=useCallback(()=>{
     const c={};ed.current&&ed.current.querySelectorAll('b.sp').forEach(b=>{const n=b.textContent.replace(/:\s*$/,'');c[n]=(c[n]||0)+1;});
-    setCounts(c);refreshHeads();
+    setCounts(c);
+    const vc={};ed.current&&ed.current.querySelectorAll('p[data-spver]').forEach(p=>{const b=p.querySelector('b.sp');if(!b)return;const n=b.textContent.replace(/:\s*$/,'');vc[n]=(vc[n]||0)+1;});setVerCounts(vc);refreshHeads();
   },[]);
   // סעיפי הישיבה לפאנל: נקראים מהעורך אחרי כל שינוי מבני, ובדיחוי אחרי הקלדה (כותרת שנערכה)
   const [heads,setHeads]=useState([]);const [activeHead,setActiveHead]=useState(null);
@@ -594,7 +595,33 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
     }else return;
     const list=spRef.current.map((x,k)=>k===i?{...x,sample:n}:x);spRef.current=list;setSpeakers(list);dirty();setMsg(msg);
   }
-  const spAction2=(i,v)=>{if(v&&v.startsWith('samp:'))sampleAction(i,v);else spAction(i,v);};
+  // פסקאות היעד של אימות: הפסקאות המסומנות, ואם אין סימון, הפסקה של הסמן
+  function verTargets(){
+    const r=selRange.current&&ed.current.contains(selRange.current.commonAncestorContainer)?selRange.current:lastCaret.current;
+    if(!r||!ed.current.contains(r.commonAncestorContainer))return [];
+    return [...ed.current.querySelectorAll('p')].filter(p=>!/\b(h1|h2|h3|tagline)\b/.test(p.className)&&(r.collapsed?p===paraOf(r.startContainer,ed.current):r.intersectsNode(p)));
+  }
+  function verifyFor(i){
+    const sp=spRef.current[i];const ps=verTargets();
+    if(!sp||!ps.length){setMsg('קודם מסמנים בתמליל את הפסקאות (או מעמידים את הסמן בפסקה), ואז בוחרים "אימות".');return;}
+    snapSp(`אימות ${ps.length} פסקאות ל${sp.name}`);
+    ps.forEach(p=>setSpeakerOn(p,sp,true,true));
+    recount();dirty();setMsg(`${ps.length} פסקאות סומנו כ"${sp.name}" מאומת ✔. המערכת לא תשנה אותן, והן ישמשו עוגן לשאר הפסקאות. אפשר לבטל בכרטיס הדוברים.`);
+  }
+  function unverify(ps,what){
+    ps=ps.filter(isVerified);if(!ps.length){setMsg('אין כאן פסקאות מאומתות.');return;}
+    snapSp('הסרת אימות');
+    ps.forEach(p=>{setVerified(p,false);p.removeAttribute('data-spman');});
+    recount();dirty();setMsg(`האימות הוסר מ-${ps.length} פסקאות ${what}. הדובר נשאר, אבל הזיהוי הבא יכול לשנות אותו.`);
+  }
+  const spAction2=(i,v)=>{
+    if(v&&v.startsWith('samp:'))sampleAction(i,v);
+    else if(v==='ver')verifyFor(i);
+    else if(v==='unver:sel')unverify(verTargets(),'מסומנות');
+    else if(v==='unver:sp'){const n=spRef.current[i]&&spRef.current[i].name;unverify([...ed.current.querySelectorAll('p[data-spver]')].filter(p=>spOf(p)&&spOf(p).textContent.replace(/:\s*$/,'')===n),'של '+n);}
+    else if(v==='unver:all')unverify([...ed.current.querySelectorAll('p[data-spver]')],'בתמליל');
+    else spAction(i,v);
+  };
   // לפני כל השמעה בודקים שהקטע עדיין של הדובר (אחרי החלפה, איחוד או זיהוי מחדש הפסקאות עוברות לאחרים). אם לא, בוחרים מחדש
   const playSample=i=>{
     const s=spRef.current[i];if(!s)return;
@@ -641,11 +668,11 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
     setFix({ps:win,range,lines:win.map((p,k)=>({i:k,speaker:spOf(p).textContent.replace(/:\s*$/,''),text:bodyText(p).trim().slice(0,90)}))});
   }
   function closeFix(){const f=fix;setFix(null);if(f&&f.range)setTimeout(()=>{ed.current.focus({preventScroll:true});const s=getSelection();s.removeAllRanges();s.addRange(f.range);},0);}
-  function applyFix(idxs,name){
+  function applyFix(idxs,name,ver){
     const sp=ensureSpeaker(name);
     snapSp(`${idxs.length} פסקאות ל${name}`);
-    idxs.forEach(k=>{const p=fix.ps[k];if(p&&p.isConnected)setSpeakerOn(p,sp,true);});
-    recount();dirty();setMsg(`${idxs.length} פסקאות עברו ל"${name}". אפשר לבטל בכרטיס הדוברים.`);
+    idxs.forEach(k=>{const p=fix.ps[k];if(p&&p.isConnected)setSpeakerOn(p,sp,true,!!ver);});
+    recount();dirty();setMsg(`${idxs.length} פסקאות עברו ל"${name}"${ver?' (מאומת ✔)':''}. אפשר לבטל בכרטיס הדוברים.`);
     closeFix();setTimeout(refreshSamples,300);
   }
   // כל מי שהוקלד כמשתתף (דוברי הלקוח, נוכחים, משתתפים...) מופיע ברשימת הדוברים, גם אם המערכת לא זיהתה שדיבר
@@ -661,7 +688,7 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
   const [smartOpen,setSmartOpen]=useState(false);
   const [detailsOpen,setDetailsOpen]=useState(false);
   const spParas=()=>[...ed.current.querySelectorAll('p')].filter(p=>spOf(p));
-  const smartLines=()=>spParas().map(p=>({speaker:spOf(p).textContent.replace(/:\s*$/,''),man:!!p.dataset.spman,content:bodyText(p).trim(),t:p.dataset.t!=null&&p.dataset.t!==''?+p.dataset.t:null}));
+  const smartLines=()=>spParas().map(p=>({speaker:spOf(p).textContent.replace(/:\s*$/,''),man:!!p.dataset.spman,ver:isVerified(p),content:bodyText(p).trim(),t:p.dataset.t!=null&&p.dataset.t!==''?+p.dataset.t:null}));
   function applySmart(assign,people){
     snapSp('זיהוי דוברים חכם');
     const ps=spParas();
@@ -675,6 +702,7 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
     let n=0,chk=0;
     assign.forEach((a,k)=>{
       const p=ps[k];if(!p)return;
+      if(isVerified(p))return;   // דובר מאומת גובר על כל החלטה של המערכת
       p.removeAttribute('data-spchk');p.removeAttribute('title');
       if(a.p>=0){const o=spFor(people[a.p]);if(o.name!==a.from)n++;setSpeakerOn(p,o,!!a.mine);}
       if(!a.mine)p.removeAttribute('data-spman');
@@ -1074,7 +1102,7 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
 
         <aside className="ws-side">
           {kind==='meeting'&&<SectionsPanel heads={heads} active={activeHead} hasAudio={!!src} act={{add:addSection,go:goSection}}/>}
-          <SpeakersCard speakers={speakers} kind={kind} setKind={setKind} counts={counts} roster={roster} canUndoSp={canUndoSp}
+          <SpeakersCard speakers={speakers} kind={kind} setKind={setKind} counts={counts} verCounts={verCounts} roster={roster} canUndoSp={canUndoSp}
             act={{swapSpeaker,setCode,renameSpeaker,setGender,spAction:spAction2,openFix,samples:{play:playSample,playing:vs.playing},setFull,undoSp,checkGender,openSmart:()=>{flush();setSmartOpen(true);},openDetails:()=>setDetailsOpen(true),quickRedo,quickBusy,clearSpChecks,askName,addSpeaker:askNew}}/>
           <TimeMarksCard tms={tms} goMark={goMark} delMark={delMark}/>
           <ReviewCard nav={nav} np={np} markNav={markNav} nextUnpunct={nextUnpunct} resolveMark={resolveMark} ruleOff={ruleOff} kwOff={kwOff} rulesAct={{open:openRules,verbs:()=>openVerbs(false),undo:undoRules,canUndo:canUndoRules,spell:openSpell,spellBusy,teach:teach.start,punct:openPunct}}/>

@@ -86,7 +86,17 @@ export function caretAtOffset(p,k){
   if(last){const r=document.createRange();r.setStart(last,last.data.length);r.collapse(true);const s=getSelection();s.removeAllRanges();s.addRange(r);}
 }
 // manual: הדובר נקבע ידנית (קוד, בחירה, שם). הסימון נשמר ו"זיהוי דוברים מחדש" לא דורס אותו, אלא משתמש בו כעוגן
-export function setSpeakerOn(p,sp,manual){
+// verified: ודאי (המתמללת מזהה את הקול). גובר על כל החלטה של המערכת: כל פעולה אוטומטית (זיהוי חכם, זיהוי מחדש, כללים) מדלגת עליו.
+// רק בחירה ידנית אחרת של המתמללת (manual בלי verified) משנה פסקה מאומתת, והיא מורידה את האימות.
+export const VERIFIED_TITLE='דובר מאומת: סומן בוודאות, המערכת לא תשנה אותו';
+export const isVerified=p=>!!(p&&p.dataset&&p.dataset.spver);
+export function setVerified(p,on){
+  if(on){p.dataset.spver='1';p.dataset.spman='1';p.removeAttribute('data-spchk');p.title=VERIFIED_TITLE;}
+  else if(p.dataset.spver){p.removeAttribute('data-spver');if(p.title===VERIFIED_TITLE)p.removeAttribute('title');}
+}
+export function setSpeakerOn(p,sp,manual,verified){
+  if(p.dataset.spver&&!manual&&!verified)return false;
+  if(manual&&!verified)setVerified(p,false);
   if(manual)p.dataset.spman='1';
   const old=spOf(p);if(old)old.remove();
   if(p.dataset.spchk){p.removeAttribute('data-spchk');p.removeAttribute('title');}   // דובר שנבחר ידנית: הסימון לבדיקה כבר לא רלוונטי
@@ -97,6 +107,8 @@ export function setSpeakerOn(p,sp,manual){
     p.insertBefore(b,p.firstChild);
   }
   tidyLead(p);
+  if(verified)setVerified(p,true);
+  return true;
 }
 
 
