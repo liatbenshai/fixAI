@@ -1,7 +1,9 @@
 'use client';
 // דובר לא בטוח: סימון פסקאות שהמתמללת לא בטוחה מי הדובר שלהן, ושינוי המוני אחר כך.
 // מצב נפרד ממאומת: הפסקה היא "לבדיקה" ולא עוגן, וזיהוי חכם/מחדש יכול לשנות אותה. הסימון עצמו ב-components/work/dom.js (setUnsure, isUnsure).
-import {spOf,setSpeakerOn,setUnsure,isUnsure} from '../dom.js';
+import {spOf,setSpeakerOn,setUnsure,isUnsure,isVerified,setVerified} from '../dom.js';
+
+const setVerifiedOff=p=>{setVerified(p,false);p.removeAttribute('data-spman');};
 
 const nameOf=p=>{const b=spOf(p);return b?b.textContent.replace(/:\s*$/,''):'';};
 export const unsureOf=(ed,name)=>[...ed.current.querySelectorAll('p[data-spun]')].filter(p=>name==null||nameOf(p)===name);
@@ -46,19 +48,27 @@ export function useUnsure({ed,spRef,verTargets,snapSp,recount,dirty,setMsg}){
     next.scrollIntoView({block:'center'});
     const r=document.createRange();r.selectNodeContents(next);r.collapse(false);g.removeAllRanges();g.addRange(r);
   }
-  // כפתור/קיצור אחד (F7): הפסקאות המסומנות או של הסמן הן "לא בטוח" עם הדובר שכבר כתוב בהן. שוב על אותן פסקאות מסיר
-  function toggleUnsureHere(){
-    const ps=verTargets().filter(p=>spOf(p));
-    if(!ps.length){setMsg('מעמידים את הסמן בפסקה (או מסמנים כמה פסקאות) ולוחצים F7 או "? לא בטוח". הדובר שכתוב בפסקה נשאר, ורק מתווסף לו סימן שאלה.');return;}
-    if(ps.every(isUnsure)){clearUnsure(ps,'שסומנו');return;}
-    snapSp(`${ps.length} פסקאות, לא בטוח`);
-    ps.forEach(p=>setUnsure(p,true));
-    recount();dirty();setMsg(`${ps.length} פסקאות סומנו כ"דובר לא בטוח" (?). F7 שוב מסיר. אחר כך אפשר לשנות את כולן בבת אחת מ-⋯ של הדובר.`);
+  // סימון בתוך התמליל: הפסקאות (מסומנות, או של הסמן) מקבלות "לא בטוח" / "מאומת" / בלי סימון. הדובר שכתוב בפסקה נשאר.
+  // kind: 'unsure' | 'ver' | 'clear'. סימון שכבר קיים בכל הפסקאות מוסר (שוב F6 = ביטול)
+  function markParas(kind,paras){
+    const ps=(paras||verTargets()).filter(p=>spOf(p));
+    if(!ps.length){setMsg('מעמידים את הסמן בפסקה (או מסמנים כמה פסקאות) ואז F6 = לא בטוח, Shift+F6 = מאומת. או קליק ימני על שם הדובר.');return;}
+    if(kind==='clear'||(kind==='unsure'&&ps.every(isUnsure))||(kind==='ver'&&ps.every(isVerified))){
+      snapSp('הסרת סימון דובר');ps.forEach(p=>{setUnsure(p,false);if(isVerified(p)){setVerifiedOff(p);}});
+      recount();dirty();setMsg(`הסימון הוסר מ-${ps.length} פסקאות. הדובר נשאר.`);return;
+    }
+    if(kind==='unsure'){
+      snapSp(`${ps.length} פסקאות, לא בטוח`);ps.forEach(p=>setUnsure(p,true));
+      recount();dirty();setMsg(`${ps.length} פסקאות סומנו "דובר לא בטוח" (?). F6 שוב מבטל. אפשר לשנות את כולן בבת אחת ב-⋯ של הדובר.`);return;
+    }
+    snapSp(`אימות ${ps.length} פסקאות`);
+    ps.forEach(p=>{const sp=spRef.current.find(x=>x.name===nameOf(p));if(sp)setSpeakerOn(p,sp,true,true);});
+    recount();dirty();setMsg(`${ps.length} פסקאות סומנו "דובר מאומת" ✔. Shift+F6 שוב מבטל.`);
   }
   // נתב של פעולות התפריט: מחזיר true אם טיפל
   function unsureAction(i,v){
     if(v==='uns')markUnsure(i);
-    else if(v==='uns:here')toggleUnsureHere();
+    else if(v==='uns:here')markParas('unsure');
     else if(v==='uns:sel')clearUnsure(verTargets(),'מסומנות');
     else if(v==='uns:clear'){const s=spRef.current[i];clearUnsure(unsureOf(ed,s&&s.name),'של '+(s&&s.name));}
     else if(v==='uns:all')clearUnsure(unsureOf(ed),'בתמליל');
@@ -68,5 +78,5 @@ export function useUnsure({ed,spRef,verTargets,snapSp,recount,dirty,setMsg}){
     else return false;
     return true;
   }
-  return {unsureAction,toggleUnsureHere};
+  return {unsureAction,markParas};
 }

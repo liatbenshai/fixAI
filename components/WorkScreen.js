@@ -20,7 +20,7 @@ import {updateRule} from '../lib/db.js';
 import {genderHits} from '../lib/gender.js';
 import {kindOf,missingAttendees} from '../lib/names.js';
 import {folderOf} from '../lib/folders.js';
-import {renumber,cleanHtml,paraOf,spOf,textBefore,textAfter,bodyText,tidyLead,caretToStart,tidyInner,caretAtOffset,setSpeakerOn,setVerified,isVerified} from './work/dom.js';
+import {renumber,cleanHtml,paraOf,spOf,textBefore,textAfter,bodyText,tidyLead,caretToStart,tidyInner,caretAtOffset,setSpeakerOn,setVerified,isVerified,isUnsure} from './work/dom.js';
 import {handleTab,handleEnter,handleBackspace} from './work/editorKeys.js';
 import PreCheckCard from './work/PreCheck.js';
 import {useLastPosition} from './work/useLastPosition.js';
@@ -30,6 +30,7 @@ import {useVerify} from './work/speakers/useVerify.js';
 import {useFixBack} from './work/speakers/useFixBack.js';
 import {useSmart} from './work/speakers/useSmart.js';
 import {useUnsure} from './work/speakers/useUnsure.js';
+import ParaMenu from './work/speakers/ParaMenu.js';
 import {smartLines as smartLinesOf} from './work/speakers/lines.js';
 import {useApplyPlans} from './work/useApplyPlans.js';
 import MeetingDetails from './work/MeetingDetails.js';
@@ -366,7 +367,7 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
     lastType.current=Date.now();
     if(e.key==='F9'){e.preventDefault();askName();return;}
     if(e.key==='F10'){e.preventDefault();openFix();return;}
-    if(e.key==='F7'){e.preventDefault();toggleUnsureHere();return;}
+    if(e.key==='F6'){e.preventDefault();markParas(e.shiftKey?'ver':'unsure');return;}
     if(!e.ctrlKey&&!e.altKey&&!e.metaKey&&!e.shiftKey)numbersOnLeave(e,typingOf(settings));
     if(/^Arrow(Up|Down)$/.test(e.key)&&!e.shiftKey&&!e.ctrlKey&&!e.altKey&&!e.metaKey){
       // מעבר בחץ לפסקה אחרת: הסמן נוחת בתחילת הפסקה (ליד הדובר), לא בסוף השורה. בתוך פסקה ארוכה החצים זזים כרגיל
@@ -565,7 +566,19 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
   const smartLines=()=>smartLinesOf(ed);
   const {vs,refreshSamples,sampleAction,playSample}=useSamples({ed,au,src,dur,workId:work.id,speakers,spRef,setSpeakers,dirty,setMsg});
   const {verTargets,verifyFor,unverify}=useVerify({ed,selRange,lastCaret,spRef,snapSp,recount,dirty,setMsg});
-  const {unsureAction,toggleUnsureHere}=useUnsure({ed,spRef,verTargets,snapSp,recount,dirty,setMsg});
+  // קליק ימני על שם הדובר או על מספר השורה של פסקה: תפריט סימון (לא בטוח / מאומת). בשאר הפסקה נשאר התפריט הרגיל של הדפדפן
+  const [paraMenu,setParaMenu]=useState(null);
+  function onParaMenu(e){
+    const p=paraOf(e.target,ed.current);if(!p||!spOf(p))return;
+    const onName=!!e.target.closest&&!!e.target.closest('b.sp');
+    const r=p.getBoundingClientRect();
+    if(!onName&&!(e.target===p&&e.clientX>r.right-150))return;
+    e.preventDefault();
+    const sr=selRange.current;
+    const ps=sr&&ed.current.contains(sr.commonAncestorContainer)&&sr.intersectsNode(p)?[...ed.current.querySelectorAll('p')].filter(q=>spOf(q)&&sr.intersectsNode(q)):[p];
+    setParaMenu({x:Math.min(e.clientX,innerWidth-230),y:Math.min(e.clientY,innerHeight-130),ps,count:ps.length,state:ps.every(isUnsure)?'unsure':ps.every(isVerified)?'ver':''});
+  }
+  const {unsureAction,markParas}=useUnsure({ed,spRef,verTargets,snapSp,recount,dirty,setMsg});
   const spAction2=(i,v)=>{
     if(v&&v.startsWith('samp:'))sampleAction(i,v);
     else if(unsureAction(i,v)){}
@@ -937,7 +950,8 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
           <div className={'ws-page'+(focusPct()?' has-line':'')} ref={pageRef}>
             <div ref={ed} id="editor" data-kind={kind} contentEditable suppressContentEditableWarning spellCheck={false}
               onKeyDown={onKeyDown} onKeyUp={e=>{if(/^(Enter|Tab|Backspace|Arrow(Up|Down)|Page(Up|Down))$/.test(e.key)||(e.ctrlKey&&/^(Home|End)$/.test(e.key)))followCaret();}}
-              onInput={onInput} onPaste={onPaste} onMouseDown={onMouseDown} onClick={onClick}/>
+              onInput={onInput} onPaste={onPaste} onMouseDown={onMouseDown} onClick={onClick} onContextMenu={onParaMenu}/>
+            {paraMenu&&<ParaMenu {...paraMenu} onPick={k=>markParas(k,paraMenu.ps)} onClose={()=>setParaMenu(null)}/>}
           </div>
           {(focusPct()>0||lineDrag!=null)&&<div className={'focusline'+(lineDrag!=null?' drag':'')} style={{top:(lineDrag??focusPct())+'%'}}>
             <span className="fl-handle" onPointerDown={dragLine} title="קו הכתיבה: גררי למעלה או למטה">▸</span></div>}

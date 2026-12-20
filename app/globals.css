@@ -443,3 +443,12 @@ body.ws-focus .tabs,body.ws-focus .update-banner{display:none}
 .sp-play:disabled{opacity:.3;cursor:default}
 .sp-play.on{color:#c0392b}
 .sp-play sup{font-size:8px;margin-inline-start:1px}
+
+/* תפריט סימון דובר בתוך התמליל */
+.pm-bg{position:fixed;inset:0;z-index:90}
+.pm{position:fixed;background:#fff;border:1px solid #c9d3dc;border-radius:8px;box-shadow:0 6px 24px rgba(15,30,45,.22);padding:4px;min-width:210px;direction:rtl}
+.pm-h{font-size:.8rem;color:#6b7b88;padding:2px 10px}
+.pm-item{display:block;width:100%;text-align:right;background:none;border:0;padding:8px 10px;border-radius:6px;font:inherit;cursor:pointer}
+.pm-item:hover{background:#eef3f7}
+.pm-item.on{font-weight:700}
+#editor b.sp{cursor:context-menu}
