@@ -3,7 +3,7 @@
 // הועבר מ-WorkScreen.js בלי שינוי התנהגות. הלוגיקה עצמה ב-lib/voiceSample.js, ההשמעה ב-useVoiceSample.js.
 import {useEffect,useRef} from 'react';
 import {fmtTime} from '../../../lib/doc.js';
-import {paraOf} from '../dom.js';
+import {paraOf,setVerified,isVerified} from '../dom.js';
 import {pickSamples,pinFromLine,pinFromTime,okSample,sampleStillValid,whyNone} from '../../../lib/voiceSample.js';
 import {useVoiceSample} from './useVoiceSample.js';
 import {sampLines as sampLinesOf,spParas as spParasOf} from './lines.js';
@@ -40,7 +40,10 @@ export function useSamples({ed,au,src,dur,workId,speakers,spRef,setSpeakers,dirt
       const ix=spIdxOfCaret(),ls=sampLines();
       if(ix<0||ls[ix].speaker!==s.name){setMsg(`הסמן צריך לעמוד בפסקה של "${s.name}". כך הדגימה באה רק מקטע שהדובר שלו ידוע.`);return;}
       n=pinFromLine(ls,ix,endT());if(!n){setMsg('לפסקה הזו אין זמן או שהיא קצרה מדי לדגימה.');return;}
-      msg=`הפסקה הזו היא עכשיו הדגימה של "${s.name}".`;
+      // קבעת את הפסקה כדגימה, כלומר שמעת שזה הוא: זה גם האימות שלה, פעם אחת. לא צריך לסמן "מאומת" בנפרד, והאימות נשאר גם בשאר המקומות
+      const pp=spParas()[ix];let nv='';
+      if(pp&&!isVerified(pp)){setVerified(pp,true);nv=' הפסקה גם סומנה כמאומתת.';}
+      msg=`הפסקה הזו היא עכשיו הדגימה של "${s.name}".${nv}`;
     }else if(v==='samp:now'){
       const x=a();n=x&&src?pinFromTime(x.currentTime,endT()):null;
       if(!n){setMsg('אין הקלטה פתוחה.');return;}

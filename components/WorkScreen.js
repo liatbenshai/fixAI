@@ -20,7 +20,7 @@ import {updateRule} from '../lib/db.js';
 import {genderHits} from '../lib/gender.js';
 import {kindOf,missingAttendees} from '../lib/names.js';
 import {folderOf} from '../lib/folders.js';
-import {renumber,cleanHtml,paraOf,spOf,textBefore,textAfter,bodyText,tidyLead,caretToStart,tidyInner,caretAtOffset,setSpeakerOn,setVerified,isVerified} from './work/dom.js';
+import {renumber,cleanHtml,paraOf,spOf,textBefore,textAfter,bodyText,tidyLead,caretToStart,tidyInner,caretAtOffset,setSpeakerOn,setVerified,isVerified,isUnsure} from './work/dom.js';
 import {handleTab,handleEnter,handleBackspace} from './work/editorKeys.js';
 import PreCheckCard from './work/PreCheck.js';
 import {useLastPosition} from './work/useLastPosition.js';
@@ -29,6 +29,8 @@ import {useSamples} from './work/speakers/useSamples.js';
 import {useVerify} from './work/speakers/useVerify.js';
 import {useFixBack} from './work/speakers/useFixBack.js';
 import {useSmart} from './work/speakers/useSmart.js';
+import {useUnsure} from './work/speakers/useUnsure.js';
+import ParaMenu from './work/speakers/ParaMenu.js';
 import {smartLines as smartLinesOf} from './work/speakers/lines.js';
 import {useApplyPlans} from './work/useApplyPlans.js';
 import MeetingDetails from './work/MeetingDetails.js';
@@ -50,7 +52,7 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
   const Pref=useRef(P);Pref.current=P;
   const [speakers,setSpeakers]=useState(()=>withCodes(work.speakers||[]));
   const spRef=useRef(speakers);spRef.current=speakers;
-  const [counts,setCounts]=useState({});const [verCounts,setVerCounts]=useState({});
+  const [counts,setCounts]=useState({});const [verCounts,setVerCounts]=useState({});const [unsureCounts,setUnsureCounts]=useState({});
   const [src,setSrc]=useState(null);
   const [file,setFile]=useState(null);
   const [noPic,setNoPic]=useState(false);   // קובץ וידאו בלי תמונה (למשל mp4 של קול בלבד): מנגנים בלי חלון וידאו
@@ -101,7 +103,8 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
   const recount=useCallback(()=>{
     const c={};ed.current&&ed.current.querySelectorAll('b.sp').forEach(b=>{const n=b.textContent.replace(/:\s*$/,'');c[n]=(c[n]||0)+1;});
     setCounts(c);
-    const vc={};ed.current&&ed.current.querySelectorAll('p[data-spver]').forEach(p=>{const b=p.querySelector('b.sp');if(!b)return;const n=b.textContent.replace(/:\s*$/,'');vc[n]=(vc[n]||0)+1;});setVerCounts(vc);refreshHeads();
+    const vc={};ed.current&&ed.current.querySelectorAll('p[data-spver]').forEach(p=>{const b=p.querySelector('b.sp');if(!b)return;const n=b.textContent.replace(/:\s*$/,'');vc[n]=(vc[n]||0)+1;});setVerCounts(vc);
+    const uc={};ed.current&&ed.current.querySelectorAll('p[data-spun]').forEach(p=>{const b=p.querySelector('b.sp');if(!b)return;const n=b.textContent.replace(/:\s*$/,'');uc[n]=(uc[n]||0)+1;});setUnsureCounts(uc);refreshHeads();
   },[]);
   // סעיפי הישיבה לפאנל: נקראים מהעורך אחרי כל שינוי מבני, ובדיחוי אחרי הקלדה (כותרת שנערכה)
   const [heads,setHeads]=useState([]);const [activeHead,setActiveHead]=useState(null);
@@ -364,6 +367,7 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
     lastType.current=Date.now();
     if(e.key==='F9'){e.preventDefault();askName();return;}
     if(e.key==='F10'){e.preventDefault();openFix();return;}
+    if(e.key==='F6'){e.preventDefault();markParas(e.shiftKey?'ver':'unsure');return;}
     if(!e.ctrlKey&&!e.altKey&&!e.metaKey&&!e.shiftKey)numbersOnLeave(e,typingOf(settings));
     if(/^Arrow(Up|Down)$/.test(e.key)&&!e.shiftKey&&!e.ctrlKey&&!e.altKey&&!e.metaKey){
       // מעבר בחץ לפסקה אחרת: הסמן נוחת בתחילת הפסקה (ליד הדובר), לא בסוף השורה. בתוך פסקה ארוכה החצים זזים כרגיל
@@ -562,8 +566,22 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
   const smartLines=()=>smartLinesOf(ed);
   const {vs,refreshSamples,sampleAction,playSample}=useSamples({ed,au,src,dur,workId:work.id,speakers,spRef,setSpeakers,dirty,setMsg});
   const {verTargets,verifyFor,unverify}=useVerify({ed,selRange,lastCaret,spRef,snapSp,recount,dirty,setMsg});
+  // קליק ימני על שם הדובר או על מספר השורה של פסקה: תפריט סימון (לא בטוח / מאומת). בשאר הפסקה נשאר התפריט הרגיל של הדפדפן
+  const [paraMenu,setParaMenu]=useState(null);
+  function onParaMenu(e){
+    const p=paraOf(e.target,ed.current);if(!p||!spOf(p))return;
+    const onName=!!e.target.closest&&!!e.target.closest('b.sp');
+    const r=p.getBoundingClientRect();
+    if(!onName&&!(e.target===p&&e.clientX>r.right-150))return;
+    e.preventDefault();
+    const sr=selRange.current;
+    const ps=sr&&ed.current.contains(sr.commonAncestorContainer)&&sr.intersectsNode(p)?[...ed.current.querySelectorAll('p')].filter(q=>spOf(q)&&sr.intersectsNode(q)):[p];
+    setParaMenu({x:Math.min(e.clientX,innerWidth-230),y:Math.min(e.clientY,innerHeight-130),ps,count:ps.length,state:ps.every(isUnsure)?'unsure':ps.every(isVerified)?'ver':''});
+  }
+  const {unsureAction,markParas}=useUnsure({ed,spRef,verTargets,snapSp,recount,dirty,setMsg});
   const spAction2=(i,v)=>{
     if(v&&v.startsWith('samp:'))sampleAction(i,v);
+    else if(unsureAction(i,v)){}
     else if(v==='ver')verifyFor(i);
     else if(v==='unver:sel')unverify(verTargets(),'מסומנות');
     else if(v==='unver:sp'){const n=spRef.current[i]&&spRef.current[i].name;unverify([...ed.current.querySelectorAll('p[data-spver]')].filter(p=>spOf(p)&&spOf(p).textContent.replace(/:\s*$/,'')===n),'של '+n);}
@@ -932,7 +950,8 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
           <div className={'ws-page'+(focusPct()?' has-line':'')} ref={pageRef}>
             <div ref={ed} id="editor" data-kind={kind} contentEditable suppressContentEditableWarning spellCheck={false}
               onKeyDown={onKeyDown} onKeyUp={e=>{if(/^(Enter|Tab|Backspace|Arrow(Up|Down)|Page(Up|Down))$/.test(e.key)||(e.ctrlKey&&/^(Home|End)$/.test(e.key)))followCaret();}}
-              onInput={onInput} onPaste={onPaste} onMouseDown={onMouseDown} onClick={onClick}/>
+              onInput={onInput} onPaste={onPaste} onMouseDown={onMouseDown} onClick={onClick} onContextMenu={onParaMenu}/>
+            {paraMenu&&<ParaMenu {...paraMenu} onPick={k=>markParas(k,paraMenu.ps)} onClose={()=>setParaMenu(null)}/>}
           </div>
           {(focusPct()>0||lineDrag!=null)&&<div className={'focusline'+(lineDrag!=null?' drag':'')} style={{top:(lineDrag??focusPct())+'%'}}>
             <span className="fl-handle" onPointerDown={dragLine} title="קו הכתיבה: גררי למעלה או למטה">▸</span></div>}
@@ -944,7 +963,7 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
 
         <aside className="ws-side">
           {kind==='meeting'&&<SectionsPanel heads={heads} active={activeHead} hasAudio={!!src} act={{add:addSection,go:goSection}}/>}
-          <SpeakersCard speakers={speakers} kind={kind} setKind={setKind} counts={counts} verCounts={verCounts} roster={roster} canUndoSp={canUndoSp}
+          <SpeakersCard speakers={speakers} kind={kind} setKind={setKind} counts={counts} verCounts={verCounts} unsureCounts={unsureCounts} roster={roster} canUndoSp={canUndoSp}
             act={{swapSpeaker,setCode,renameSpeaker,setGender,spAction:spAction2,openFix,samples:{play:playSample,playing:vs.playing},setFull,undoSp,checkGender,openSmart:()=>{flush();setSmartOpen(true);},openDetails:()=>setDetailsOpen(true),quickRedo,quickBusy,clearSpChecks,askName,addSpeaker:askNew}}/>
           <TimeMarksCard tms={tms} goMark={goMark} delMark={delMark}/>
           <ReviewCard nav={nav} np={np} markNav={markNav} nextUnpunct={nextUnpunct} resolveMark={resolveMark} ruleOff={ruleOff} kwOff={kwOff} rulesAct={{open:openRules,verbs:()=>openVerbs(false),undo:undoRules,canUndo:canUndoRules,spell:openSpell,spellBusy,teach:teach.start,punct:openPunct}}/>
