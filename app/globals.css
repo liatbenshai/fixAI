@@ -145,6 +145,10 @@
   #editor p[data-spver]{box-shadow:inset -4px 0 0 #1f9d55;background:rgba(31,157,85,.07)}
 #editor p[data-spver] b.sp::after{content:' ✔';color:#1f9d55;font-size:.8em}
 .sp-ver{color:#1f9d55;font-weight:700;white-space:nowrap}
+/* דובר לא בטוח: פס כתום מקווקו וסימן שאלה ליד שם הדובר (נפרד מירוק "מאומת" ומצהוב "לבדיקה" של הזיהוי החכם) */
+#editor p[data-spun]{box-shadow:inset -4px 0 0 #e07a1f;background:rgba(224,122,31,.08)}
+#editor p[data-spun] b.sp::after{content:' ?';color:#e07a1f;font-size:.95em}
+.sp-unsure{color:#c2610f;font-weight:700;white-space:nowrap}
 #editor p.now{background:#eefaf7;box-shadow:inset -3px 0 0 #4fe0c5}
   #editor mark{background:transparent;color:inherit;border-bottom:1px dotted #d9a25b;padding:0}
   #editor mark.lrn-a{background:transparent;color:inherit;border-bottom:2px solid #8fd3ae}

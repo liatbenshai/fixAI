@@ -29,6 +29,7 @@ import {useSamples} from './work/speakers/useSamples.js';
 import {useVerify} from './work/speakers/useVerify.js';
 import {useFixBack} from './work/speakers/useFixBack.js';
 import {useSmart} from './work/speakers/useSmart.js';
+import {useUnsure} from './work/speakers/useUnsure.js';
 import {smartLines as smartLinesOf} from './work/speakers/lines.js';
 import {useApplyPlans} from './work/useApplyPlans.js';
 import MeetingDetails from './work/MeetingDetails.js';
@@ -50,7 +51,7 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
   const Pref=useRef(P);Pref.current=P;
   const [speakers,setSpeakers]=useState(()=>withCodes(work.speakers||[]));
   const spRef=useRef(speakers);spRef.current=speakers;
-  const [counts,setCounts]=useState({});const [verCounts,setVerCounts]=useState({});
+  const [counts,setCounts]=useState({});const [verCounts,setVerCounts]=useState({});const [unsureCounts,setUnsureCounts]=useState({});
   const [src,setSrc]=useState(null);
   const [file,setFile]=useState(null);
   const [noPic,setNoPic]=useState(false);   // קובץ וידאו בלי תמונה (למשל mp4 של קול בלבד): מנגנים בלי חלון וידאו
@@ -101,7 +102,8 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
   const recount=useCallback(()=>{
     const c={};ed.current&&ed.current.querySelectorAll('b.sp').forEach(b=>{const n=b.textContent.replace(/:\s*$/,'');c[n]=(c[n]||0)+1;});
     setCounts(c);
-    const vc={};ed.current&&ed.current.querySelectorAll('p[data-spver]').forEach(p=>{const b=p.querySelector('b.sp');if(!b)return;const n=b.textContent.replace(/:\s*$/,'');vc[n]=(vc[n]||0)+1;});setVerCounts(vc);refreshHeads();
+    const vc={};ed.current&&ed.current.querySelectorAll('p[data-spver]').forEach(p=>{const b=p.querySelector('b.sp');if(!b)return;const n=b.textContent.replace(/:\s*$/,'');vc[n]=(vc[n]||0)+1;});setVerCounts(vc);
+    const uc={};ed.current&&ed.current.querySelectorAll('p[data-spun]').forEach(p=>{const b=p.querySelector('b.sp');if(!b)return;const n=b.textContent.replace(/:\s*$/,'');uc[n]=(uc[n]||0)+1;});setUnsureCounts(uc);refreshHeads();
   },[]);
   // סעיפי הישיבה לפאנל: נקראים מהעורך אחרי כל שינוי מבני, ובדיחוי אחרי הקלדה (כותרת שנערכה)
   const [heads,setHeads]=useState([]);const [activeHead,setActiveHead]=useState(null);
@@ -562,8 +564,10 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
   const smartLines=()=>smartLinesOf(ed);
   const {vs,refreshSamples,sampleAction,playSample}=useSamples({ed,au,src,dur,workId:work.id,speakers,spRef,setSpeakers,dirty,setMsg});
   const {verTargets,verifyFor,unverify}=useVerify({ed,selRange,lastCaret,spRef,snapSp,recount,dirty,setMsg});
+  const {unsureAction}=useUnsure({ed,spRef,verTargets,snapSp,recount,dirty,setMsg});
   const spAction2=(i,v)=>{
     if(v&&v.startsWith('samp:'))sampleAction(i,v);
+    else if(unsureAction(i,v)){}
     else if(v==='ver')verifyFor(i);
     else if(v==='unver:sel')unverify(verTargets(),'מסומנות');
     else if(v==='unver:sp'){const n=spRef.current[i]&&spRef.current[i].name;unverify([...ed.current.querySelectorAll('p[data-spver]')].filter(p=>spOf(p)&&spOf(p).textContent.replace(/:\s*$/,'')===n),'של '+n);}
@@ -944,7 +948,7 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
 
         <aside className="ws-side">
           {kind==='meeting'&&<SectionsPanel heads={heads} active={activeHead} hasAudio={!!src} act={{add:addSection,go:goSection}}/>}
-          <SpeakersCard speakers={speakers} kind={kind} setKind={setKind} counts={counts} verCounts={verCounts} roster={roster} canUndoSp={canUndoSp}
+          <SpeakersCard speakers={speakers} kind={kind} setKind={setKind} counts={counts} verCounts={verCounts} unsureCounts={unsureCounts} roster={roster} canUndoSp={canUndoSp}
             act={{swapSpeaker,setCode,renameSpeaker,setGender,spAction:spAction2,openFix,samples:{play:playSample,playing:vs.playing},setFull,undoSp,checkGender,openSmart:()=>{flush();setSmartOpen(true);},openDetails:()=>setDetailsOpen(true),quickRedo,quickBusy,clearSpChecks,askName,addSpeaker:askNew}}/>
           <TimeMarksCard tms={tms} goMark={goMark} delMark={delMark}/>
           <ReviewCard nav={nav} np={np} markNav={markNav} nextUnpunct={nextUnpunct} resolveMark={resolveMark} ruleOff={ruleOff} kwOff={kwOff} rulesAct={{open:openRules,verbs:()=>openVerbs(false),undo:undoRules,canUndo:canUndoRules,spell:openSpell,spellBusy,teach:teach.start,punct:openPunct}}/>
