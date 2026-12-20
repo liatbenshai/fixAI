@@ -4,7 +4,7 @@
 import {useEffect,useRef} from 'react';
 import {fmtTime} from '../../../lib/doc.js';
 import {paraOf} from '../dom.js';
-import {pickSamples,pinFromLine,pinFromTime,okSample,sampleStillValid} from '../../../lib/voiceSample.js';
+import {pickSamples,pinFromLine,pinFromTime,okSample,sampleStillValid,whyNone} from '../../../lib/voiceSample.js';
 import {useVoiceSample} from './useVoiceSample.js';
 import {sampLines as sampLinesOf,spParas as spParasOf} from './lines.js';
 
@@ -58,7 +58,7 @@ export function useSamples({ed,au,src,dur,workId,speakers,spRef,setSpeakers,dirt
       if(wasPin)setMsg(`הדגימה שקבעת ל"${s.name}" כבר לא שלו (הפסקה עברה לדובר אחר), אז נבחרה אחרת.`);
     }
     const t=spRef.current[i];
-    if(!t||!okSample(t.sample)){setMsg(`אין עדיין קטע בטוח של "${s.name}" להשמעה. ב-⋯ של הדובר אפשר לקבוע אחד.`);return;}
+    if(!t||!okSample(t.sample)){setMsg(whyNone(sampLines(),s.name));return;}
     vs.play(t.name,t.sample);
   };
   useEffect(()=>{
