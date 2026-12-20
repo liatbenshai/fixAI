@@ -6,6 +6,7 @@ import {useRef,useState} from 'react';
 import {addRules,updateRule} from '../../lib/db.js';
 import {tokens,ctxMatch,ctxLabel} from '../../lib/learn.js';
 import {applyTeach,normSpace} from '../../lib/teachApply.js';
+import {normRule} from '../../lib/prefix.js';
 import {addOkWords,isWord} from '../../lib/hebDict.js';
 import {personPair} from '../../lib/verbs.js';
 import {captureView,restoreView} from './dom.js';
@@ -69,19 +70,21 @@ export function useTeachPopup({ed,rules,settings,setSettings,refreshRules,setMsg
     try{
       const key=ctxKey(scope);
       if(scope!=='all'&&!key)throw new Error('כדי ללמוד לפי הקשר צריך לכתוב מילה לפני או מילה אחרי. אחרת בחרי "תמיד".');
+      // נשמר כתיקון של המילה הבסיסית: חל גם עם תחיליות (ירייה, בירייה, לירייה)
+      const nr=normRule(wrong,right);
       if(!key){
-        const ex=rules.find(r=>r.source==='manual'&&r.wrong===wrong);
-        if(ex)await updateRule(ex.id,{right,mode:'always',word:true});
-        else await addRules([{wrong,right,word:true,source:'manual',mode:'always'}]);
+        const ex=rules.find(r=>r.source==='manual'&&r.wrong===nr.wrong);
+        if(ex)await updateRule(ex.id,{right:nr.right,mode:'always',word:true});
+        else await addRules([{wrong:nr.wrong,right:nr.right,word:true,source:'manual',mode:'always'}]);
       }else{
-        const wr=tokens(wrong).join(' ');
+        const wr=tokens(nr.wrong).join(' ');
         const ctx={[key]:{fixed:0,kept:0,mode:'always'}};
-        const ex=rules.find(r=>r.wrong===wr&&r.right===right&&r.source!=='manual');
+        const ex=rules.find(r=>r.wrong===wr&&r.right===nr.right&&r.source!=='manual');
         if(ex)await updateRule(ex.id,{contexts:{...(ex.contexts||{}),...ctx}});
-        else await addRules([{wrong:wr,right,source:'context',mode:'learn',contexts:ctx}]);
+        else await addRules([{wrong:wr,right:nr.right,source:'context',mode:'learn',contexts:ctx}]);
       }
       // כללים שנלמדו בעבר ומתקנים את המילה הזאת למשהו אחר: לא בתוקף יותר (רק בכלל "תמיד")
-      if(!key)for(const r of rules.filter(r=>r.source!=='manual'&&r.wrong===wrong&&r.right!==right&&r.mode!=='off'))await updateRule(r.id,{mode:'off'});
+      if(!key)for(const r of rules.filter(r=>r.source!=='manual'&&r.wrong===nr.wrong&&r.right!==nr.right&&r.mode!=='off'))await updateRule(r.id,{mode:'off'});
       onUndoPoint&&onUndoPoint();
       const n=applyHere(wrong,right,key);
       refreshRules&&refreshRules();recount&&recount();dirty&&dirty();

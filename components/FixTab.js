@@ -2,6 +2,7 @@
 import {useState,useRef,useEffect} from 'react';
 import {runPipeline,analyzeSpeakers,parseLines,escHtml,DEFAULT_PARAMS,isForeignGlitch} from '../lib/engine.js';
 import {makeLearnFn,learnFromPair,contentOfLines,confidence,ctxLabel} from '../lib/learn.js';
+import {markTexts} from '../lib/prefix.js';
 import {isWord,isOk,loadDict} from '../lib/hebDict.js';
 import {saveLearning,saveJob} from '../lib/db.js';
 import {buildDocx} from '../lib/docx.js';
@@ -161,7 +162,7 @@ export default function FixTab({rules,settings,setSettings,refreshRules,work=nul
     const m=ms[cur];
     if(m&&m.dataset.id&&run.current){
       const r=run.current.rulesById.get(m.dataset.id);
-      if(r){const c=m.dataset.ctx;info={auto:m.classList.contains('lrn-a'),r,ctx:c||'',cs:c&&r.contexts?r.contexts[c]:null};}
+      if(r){const c=m.dataset.ctx;info={auto:m.classList.contains('lrn-a'),r,ctx:c||'',cs:c&&r.contexts?r.contexts[c]:null,...(()=>{const t=markTexts(m.textContent,r.wrong,r.right,m.classList.contains('lrn-a'));return {rw:t.wrong,rr:t.right};})()};}
     }
     setNav({cur,count:ms.length,info});
   }
@@ -386,8 +387,8 @@ export default function FixTab({rules,settings,setSettings,refreshRules,work=nul
                 ?<span className="ex">(בהקשר: {ctxLabel(nav.info.ctx)}{nav.info.cs&&nav.info.cs.mode==='always'?', כלל ידני':nav.info.cs?`, תיקנת ${nav.info.cs.fixed||0}, השארת ${nav.info.cs.kept||0}`:''})</span>
                 :<span className="ex">(תיקנת {nav.info.r.fixed} פעמים, השארת {nav.info.r.kept}, ביטחון {Math.round(confidence(nav.info.r)*100)}%)</span>}
               {nav.info.auto
-                ?<button className="btn btn-danger btn-sm" onClick={()=>unwrapCurrent(nav.info.r.wrong)}>↶ להחזיר ל"{nav.info.r.wrong}"</button>
-                :<button className="btn btn-primary btn-sm" onClick={()=>unwrapCurrent(nav.info.r.right)}>להחליף ב"{nav.info.r.right}"</button>}
+                ?<button className="btn btn-danger btn-sm" onClick={()=>unwrapCurrent(nav.info.rw)}>↶ להחזיר ל"{nav.info.r.wrong}"</button>
+                :<button className="btn btn-primary btn-sm" onClick={()=>unwrapCurrent(nav.info.rr)}>להחליף ב"{nav.info.r.right}"</button>}
             </div>}
           </div>}
           <div id="preview" ref={pv}
