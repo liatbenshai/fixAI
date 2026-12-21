@@ -108,3 +108,10 @@ test('a name mentioned in the third person is not an address',()=>{
   const r=assignKnown(`Speaker 1: (0:01) : רויטל אמרה שהיא תגיע.\nSpeaker 2: (0:05) : אוקיי.`,[{name:'רויטל'},{name:'דנה'}]);
   r.forEach(x=>assert.equal(x.name,''));
 });
+
+test('shared first name (two Yosefs) identifies nobody',()=>{
+  const r=assignKnown(`Speaker 1: (0:05) : יוסף, מה העניינים?
+Speaker 2: (0:07) : בסדר. אדיר נמצא איתנו על הקו.
+Speaker 1: (0:13) : יוסף, אנחנו קיבלנו היום העברה.`,[{name:'יוסף בר לב'},{name:'עו"ד יוסף עטון'},{name:'אדיר חסיד'}]);
+  assert.equal(r.find(x=>x.orig==='Speaker 2').name,'');
+});
