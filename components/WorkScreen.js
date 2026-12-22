@@ -36,6 +36,8 @@ import {useApplyPlans} from './work/useApplyPlans.js';
 import MeetingDetails from './work/MeetingDetails.js';
 import SmartRedo from './work/SmartRedo.js';
 import ApplyRules from './work/ApplyRules.js';
+import CrossFix from './work/CrossFix.js';
+import {fixesFromEdits,mergeFixes} from '../lib/crossFix.js';
 import NameSpeaker from './work/NameSpeaker.js';
 import FixSpeakerRun from './work/FixSpeakerRun.js';
 import SectionsPanel from './work/SectionsPanel.js';
@@ -847,11 +849,28 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
     setStyleNote(null);
   }
 
+  /* ---------- תיקון חוזר בקבצי הלקוח ---------- */
+  const [cross,setCross]=useState(null);           // {fixes,auto}
+  const lastFixes=useRef([]);
+  async function openCross(){
+    flush();
+    try{
+      const fresh=await fixesFromEdits({baseline:work.baseline,learnedFrom:work.learned_from,paras:readParas(ed.current),settings});
+      const all=mergeFixes(lastFixes.current,fresh);lastFixes.current=all;
+      if(!all.length){setMsg('עוד לא תיקנת מילים בתמליל הזה, אז אין מה להציע בקבצים האחרים.');return;}
+      setCross({fixes:all,auto:false});
+    }catch(e){setMsg('הבדיקה בקבצים האחרים נכשלה: '+e.message);}
+  }
+
   /* ---------- סיום ולמידה ---------- */
   // fromExport: למידה אוטומטית אחרי ייצוא (העבודה גמורה), בלי לסמן אותה כסגורה
   async function finish(fromExport){
     if(busy)return;setBusy(true);if(!fromExport)setMsg('');
     try{
+      // התיקונים נקראים לפני הלמידה (אחריה "הבסיס" כבר כולל אותם), ומוצעים בקבצים האחרים של הלקוח
+      let fresh=[];
+      try{fresh=await fixesFromEdits({baseline:work.baseline,learnedFrom:work.learned_from,paras:readParas(ed.current),settings});}catch(e){}
+      lastFixes.current=mergeFixes(lastFixes.current,fresh);
       const res=await learnEdits({rules,settings,baseline:work.baseline,learnedFrom:work.learned_from,
         paras:readParas(ed.current),name:work.name,raw:work.raw});
       clearTimeout(saveT.current);saveT.current=null;
@@ -864,6 +883,7 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
       setSaved('נשמר בענן '+new Date().toLocaleTimeString('he-IL',{hour:'2-digit',minute:'2-digit'}));
       if(!res.none)await refreshRules();
       setMsg(res.msg);
+      if(lastFixes.current.length&&(work.meta||{}).folder)setCross({fixes:lastFixes.current,auto:true});
     }catch(e){setMsg('הלמידה לא נשמרה: '+e.message);}
     setBusy(false);
   }
@@ -971,7 +991,7 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
           <SpeakersCard speakers={speakers} kind={kind} setKind={setKind} counts={counts} verCounts={verCounts} unsureCounts={unsureCounts} roster={roster} canUndoSp={canUndoSp}
             act={{swapSpeaker,setCode,renameSpeaker,setGender,spAction:spAction2,openFix,samples:{play:playSample,playing:vs.playing},setFull,undoSp,checkGender,openSmart:()=>{flush();setSmartOpen(true);},openDetails:()=>setDetailsOpen(true),quickRedo,quickBusy,clearSpChecks,askName,addSpeaker:askNew}}/>
           <TimeMarksCard tms={tms} goMark={goMark} delMark={delMark}/>
-          <ReviewCard nav={nav} np={np} markNav={markNav} nextUnpunct={nextUnpunct} resolveMark={resolveMark} ruleOff={ruleOff} kwOff={kwOff} rulesAct={{open:openRules,verbs:()=>openVerbs(false),undo:undoRules,canUndo:canUndoRules,spell:openSpell,spellBusy,teach:teach.start,punct:openPunct}}/>
+          <ReviewCard nav={nav} np={np} markNav={markNav} nextUnpunct={nextUnpunct} resolveMark={resolveMark} ruleOff={ruleOff} kwOff={kwOff} rulesAct={{cross:openCross,open:openRules,verbs:()=>openVerbs(false),undo:undoRules,canUndo:canUndoRules,spell:openSpell,spellBusy,teach:teach.start,punct:openPunct}}/>
           <TagsCard allTags={allTags} blockCount={tags.block.length} tagClick={tagClick} onNote={note.start}/>
           <VisualCard key={vkey} open={!!vnote} t={vnote&&vnote.t} fmt={VS.format} isVideo={isVid} onOpen={openVisual} onSubmit={submitVisual} onCancel={()=>closeVisual(true)}/>
           {pre&&<PreCheckCard issues={pre.issues} only={pre.only} fromExport={pre.fromExport} onJump={jumpIssue} onRecheck={()=>runPreCheck(pre.fromExport,pre.only)}
@@ -985,6 +1005,7 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
         {nameAsk&&<NameSpeaker cur={nameAsk.cur} add={nameAsk.add} speakers={speakers} roster={roster} onAll={nameAll} onThis={nameThis} onAdd={nameAdd} onClose={closeName}/>}
         {verbPlan&&<ApplyRules plan={verbPlan} onApply={applyVerbs} onClose={()=>setVerbPlan(null)} title="התאמת גוף בפעלים"
           hint="הפועל לא מתאים לכינוי שלפניו (למשל: אני יהיה ← אני אהיה, אנחנו יהיה ← אנחנו נהיה). אלה הצעות בלבד (גוף ראשון עתיד נבדק לכל פועל, מול המילון): אפשר להוריד את הסימון ממה שלא נכון. הפעלים שהמערכת מכירה: להיות, לבוא, ללכת, לעשות, לקבל, לדעת, לרצות ועוד." emptyText="לא נמצאו פעלים שלא מתאימים לכינוי ✓"/>}
+        {cross&&<CrossFix work={work} fixes={cross.fixes} settings={settings} auto={cross.auto} onClose={()=>setCross(null)}/>}
         {rulesPlan&&<ApplyRules plan={rulesPlan} onApply={applyRules} onClose={()=>setRulesPlan(null)}/>}
         {punctPlan&&<ApplyRules plan={punctPlan} title="פיסוק לפי התיקונים שלי" emptyText="אין כאן הצעות מהלמידה: המערכת עוד לא למדה מספיק מהתיקונים שלך, או שהכול כבר מתאים. כללי האקדמיה (פסיק לפני ו' החיבור, נקודתיים לפני ציטוט) נמצאים בכפתור 'פיסוק לפי האקדמיה' בכרטיס הסיום." hint={`${punctPlan.changes.length} מקומות שבהם, לפי מה שתיקנת בעבודות קודמות, חסר או מיותר פסיק או נקודה. אפשר להוריד את הסימון ממה שלא רוצים.`} emptyText="אין הצעות פיסוק: או שעוד לא נלמד מספיק, או שהכול כבר מתאים ✓" onApply={applyPunct} onClose={()=>setPunctPlan(null)}/>}
         {spellPlan&&<ApplyRules plan={spellPlan} title="שגיאות כתיב ברורות (Claude)" onApply={applySpell} onClose={()=>setSpellPlan(null)}/>}
