@@ -3,7 +3,7 @@
 const GROUPS=[
   ['auto','מעכשיו יתוקן לבד','lg-auto'],
   ['flag','יסומן לך לבדיקה בפעם הבאה','lg-flag'],
-  ['off','נרשם. עוד תיקון אחד או שניים וזה יתוקן לבד','lg-off'],
+  ['off','נרשם. עוד תיקון וזה יתוקן לבד','lg-off'],
 ];
 export default function LearnedList({items,open:open0=false}){
   if(!items||!items.length)return null;
@@ -17,7 +17,7 @@ export default function LearnedList({items,open:open0=false}){
           <b>{title}</b>
           <ul>{l.map((i,n)=><li key={n}><span className="w">{i.wrong}</span> ← <span className="r">{i.right}</span>
             {i.became&&k!=='off'?<span className="new">חדש</span>:null}
-            {k==='off'&&i.left?<span className="ex"> (עוד {i.left})</span>:null}</li>)}</ul>
+            {k==='off'&&i.left?<span className="ex"> ({i.valid?'מילה תקינה בעברית, ':''}עוד תיקון {i.left>1?i.left+' ':''}וייתקן לבד)</span>:null}</li>)}</ul>
         </div>);})}
     </details>
   );
