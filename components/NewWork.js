@@ -18,6 +18,7 @@ import RangeInputs from './work/RangeInputs.js';
 import {rangeOf} from '../lib/range.js';
 import {ConvContext,RecorderSheetInput,SmartPanel} from './SpeakerExtras.js';
 import {roleOfC} from './work/SmartRedo.js';
+import RecSummary from './RecSummary.js';
 import {scratchWork,processedWork} from '../lib/newWorkBuild.js';
 
 /* ---------- עבודה חדשה: קליטה ועיבוד ראשוני ---------- */
@@ -66,6 +67,7 @@ export function NewWork({rules,settings,setSettings,folderId,onCreated,onCancel}
   }
   const [manual,setManual]=useState({});   // שינויים ידניים בשיוך: orig -> {name, gender}
   const [busy,setBusy]=useState(false);
+  const [showSum,setShowSum]=useState(false);
   const [err,setErr]=useState('');
 
   function gotName(fname){
@@ -254,12 +256,14 @@ export function NewWork({rules,settings,setSettings,folderId,onCreated,onCancel}
               </tr>))}
           </tbody></table>}
           <div className="row">
-            <button className="btn btn-run" onClick={go} disabled={busy}>{busy?'מעבדת...':!raw.trim()&&audio?'פתיחת מסך העבודה לתמלול מההתחלה':'עיבוד ופתיחת מסך העבודה'}</button>
+            <button className="btn btn-run" onClick={()=>{if(!raw.trim()&&!audio){go();return;}setErr('');setShowSum(true);}} disabled={busy}>{busy?'מעבדת...':!raw.trim()&&audio?'פתיחת מסך העבודה לתמלול מההתחלה':'עיבוד ופתיחת מסך העבודה'}</button>
           </div>
           {onCancel&&<div className="row"><button className="btn btn-ghost btn-sm" onClick={onCancel}>חזרה לרשימת העבודות</button></div>}
           {err&&<p className="err">{err}</p>}
         </div>
       </div>
+      {showSum&&<RecSummary raw={raw} rows={rows} names={names} prevNames={prevPeople.map(c=>c.name)} duration={audio?audio.duration:null} busy={busy}
+        onGo={async()=>{await go();setShowSum(false);}} onBack={()=>setShowSum(false)}/>}
     </div>
   );
 }
