@@ -303,8 +303,9 @@ test('punctuation learning (Dec 11)',async()=>{
   let S={};
   for(let i=0;i<2;i++)S=learnPunct('הוא אמר שלום לכולם. אבל הישיבה נפתחה','הוא אמר, שלום לכולם. אבל, הישיבה נפתחה',S).stats;
   const d=decide(S,'הוא','אמר','שלום','');
-  assert.strictEqual(d.to,',');assert.strictEqual(d.auto,false);
-  assert.strictEqual(autoPunct('הוא אמר שלום ואבל',S),'הוא אמר שלום ואבל');   // עדיין רק הצעה
+  assert.strictEqual(d.to,',');assert.strictEqual(d.auto,true);   // כמו מילים: אוטומטי אחרי שני תיקונים עקביים (Dec 22)
+  assert.strictEqual(autoPunct('הוא אמר שלום ואבל',S),'הוא אמר, שלום ואבל');
+  assert.strictEqual(autoPunct('הם סיפרו שלום ואבל',S),'הם סיפרו שלום ואבל');   // הקשר אחר לא נפגע
   for(let i=0;i<4;i++)S=learnPunct('הוא אמר שלום לכולם','הוא אמר, שלום לכולם',S).stats;
   assert.strictEqual(decide(S,'הוא','אמר','שלום','').auto,true);
   assert.strictEqual(autoPunct('כולם אמר שלום ועוד','כולם אמר שלום ועוד'.length?S:S),'כולם אמר, שלום ועוד');
