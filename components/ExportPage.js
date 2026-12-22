@@ -1,6 +1,6 @@
 'use client';
 import {useEffect,useMemo,useState} from 'react';
-import {readParas,learnEdits,fmtTime} from '../lib/doc.js';
+import {readParas,learnEdits,fmtTime,dateFromName,isoToHeb} from '../lib/doc.js';
 import {listTemplates,addTemplate,renameTemplate,replaceTemplateFile,deleteTemplate,readDocxFile,MISSING,templateIdFor,templateB64} from '../lib/templates.js';
 import {PLACEHOLDERS} from '../lib/template.js';
 import {exportWord,DEFAULT_TITLE,TITLE_PRESETS,speakerLabel} from '../lib/export.js';
@@ -37,7 +37,7 @@ function ExportWorkCard({work,settings,setSettings,rules,refreshRules,onSaveWork
   const speakers=work.speakers||[];
   // הפסקאות של התמליל, מתוך מה שנשמר במסך העבודה
   const paras=useMemo(()=>{const d=document.createElement('div');d.innerHTML=work.html||'';return readParas(d);},[work.html]);
-  const info={fName:(m0.fNameEdited&&m0.fName)||baseName(m0.audioName)||m0.fName||work.name,fLen:m0.fLen||(m0.duration?fmtTime(m0.duration,true):''),fDate:m0.fDate||'',
+  const info={fName:(m0.fNameEdited&&m0.fName)||baseName(m0.audioName)||m0.fName||work.name,fLen:m0.fLen||(m0.duration?fmtTime(m0.duration,true):''),fDate:m0.fDate||(dateFromName(m0.audioName||m0.fName||'')?isoToHeb(dateFromName(m0.audioName||m0.fName||'')):''),
     order:orderOf(settings,work,m0.fOrder||''),workName:work.name,vars:varsFor(settings,work),fullNames:fullNamesFor(settings,work,speakers),
     kind:kindOf(settings,work),rangeNote:rangeNote(m0),docTitle:m0.docTitle||(wFolder&&wFolder.docTitle)||'',genders:Object.fromEntries(speakers.map(s=>[s.name,s.gender||'']))};
   function chooseTpl(v){setTplOwn(v);onSaveWork({meta:{...m0,template:v||undefined}}).catch(()=>{});}
