@@ -1,6 +1,6 @@
 'use client';
 import {useEffect,useRef,useState,useCallback,useMemo} from 'react';
-import {readParas,learnEdits,fmtTime,withCodes,headingOf} from '../lib/doc.js';
+import {readParas,learnEdits,previewLearning,fmtTime,withCodes,headingOf} from '../lib/doc.js';
 import {markTexts} from '../lib/prefix.js';
 import {parseLines,tsSeconds} from '../lib/engine.js';
 import {CODES,colorOf,codeFor} from '../lib/speakers.js';
@@ -864,6 +864,11 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
   }
 
   /* ---------- סיום ולמידה ---------- */
+  const [learnPrev,setLearnPrev]=useState(null);
+  async function previewLearn(){
+    try{setLearnPrev(await previewLearning({rules,settings,baseline:work.baseline,learnedFrom:work.learned_from,paras:readParas(ed.current)}));}
+    catch(e){setMsg('התצוגה נכשלה: '+e.message);}
+  }
   // fromExport: למידה אוטומטית אחרי ייצוא (העבודה גמורה), בלי לסמן אותה כסגורה
   async function finish(fromExport){
     if(busy)return;setBusy(true);if(!fromExport)setMsg('');
@@ -999,7 +1004,7 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
           <VisualCard key={vkey} open={!!vnote} t={vnote&&vnote.t} fmt={VS.format} isVideo={isVid} onOpen={openVisual} onSubmit={submitVisual} onCancel={()=>closeVisual(true)}/>
           {pre&&<PreCheckCard issues={pre.issues} only={pre.only} fromExport={pre.fromExport} onJump={jumpIssue} onRecheck={()=>runPreCheck(pre.fromExport,pre.only)}
             onExport={()=>{flush();setPre(null);goExport&&goExport();}} onClose={()=>setPre(null)}/>}
-          <FinishCard busy={busy} msg={msg} lastLearn={m0.lastLearn} onExport={exportClick} onPreCheck={()=>runPreCheck(false)} onPunctSuggest={()=>runPreCheck(false,'academy')}
+          <FinishCard busy={busy} msg={msg} lastLearn={m0.lastLearn} preview={learnPrev} onPreview={previewLearn} onExport={exportClick} onPreCheck={()=>runPreCheck(false)} onPunctSuggest={()=>runPreCheck(false,'academy')}
             onFinish={()=>finish(false)} onReview={()=>{flush();goReview();}}/>
         </aside>
       </div>

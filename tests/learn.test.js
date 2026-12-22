@@ -81,3 +81,10 @@ test('מילה קצרה ותקינה לא מסומנת לפי כלל אוטומ�
   const f=makeLearnFn([r],undefined,{isWord});
   assert.strictEqual(f('להגיד לך תקשיב',{auto:0,flag:0}),'להגיד לך תקשיב');
 });
+
+test('adjacent fixed words are learned word by word',()=>{
+  const L=learnFromPair('הוא הגיש בטבעה ובטבעה','הוא הגיש בתביעה ובתביעה',[]);
+  const w=L.candidates.map(c=>c.wrong);
+  assert.ok(!w.some(x=>x.includes(' ')),'no phrase rule: '+w);
+  assert.ok(w.length>=1);
+});

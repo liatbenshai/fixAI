@@ -190,15 +190,18 @@ export function VisualCard({open,t,fmt,isVideo,onOpen,onSubmit,onCancel}){
 }
 
 /* ייצוא, סיום ולמידה, מעבר לסקירה */
-export function FinishCard({busy,msg,lastLearn,onExport,onFinish,onReview,onPreCheck,onPunctSuggest}){
+export function FinishCard({busy,msg,lastLearn,preview,onPreview,onExport,onFinish,onReview,onPreCheck,onPunctSuggest}){
   return (
           <div className="side-card">
             <button className="btn btn-primary" style={{width:'100%',marginBottom:6}} onClick={onExport}>ייצוא ל-Word…</button>
             <button className="btn btn-run" onClick={onFinish} disabled={busy}>{busy?'לומדת...':'סיום ולמידה'}</button>
+            <button className="btn btn-ghost btn-sm" style={{marginTop:4}} onClick={onPreview} title="מראה מה המערכת תלמד מהתיקונים שעשית עד עכשיו. לא שומר כלום, השמירה רק ב'סיום ולמידה' או בייצוא">מה ילמד מהתיקונים שלי עד עכשיו</button>
+            {preview&&(preview.length?<LearnedList items={preview} open/>:<p className="tip">עוד לא תיקנת מילים בתמליל הזה, אז אין מה ללמוד.</p>)}
             {lastLearn&&<p className="tip" style={{marginTop:4}}>למידה אחרונה: {new Date(lastLearn.at).toLocaleString('he-IL',{day:'numeric',month:'numeric',hour:'2-digit',minute:'2-digit'})}. {lastLearn.msg}</p>}
             {lastLearn&&<LearnedList items={lastLearn.items}/>}
             {msg&&<div className="learnmsg">{msg}</div>}
             <div className="row"><button className="btn btn-ghost btn-sm" onClick={onPreCheck}>בדיקה לפני ייצוא</button><button className="btn btn-ghost btn-sm" onClick={onPunctSuggest} title="פסיק לפני ו' החיבור, נקודתיים לפני ציטוט, סימן כפול. לא תלוי בלמידה">פיסוק לפי האקדמיה</button><button className="btn btn-ghost btn-sm" onClick={onReview}>לסקירה ←</button></div>
+            <p className="tip">הלמידה נשמרת רק ב"סיום ולמידה" או בייצוא. עד אז התיקונים רק בתמליל הזה.</p>
             <p className="tip">שמירה אוטומטית תוך שתי שניות. לחיצה על מספר שורה, או Ctrl ולחיצה על מילה, מקפיצה את ההקלטה לשם.</p>
           </div>
   );
