@@ -46,6 +46,7 @@ import {findIssues} from '../lib/precheck.js';
 import {loadDict,isWord,addOkWords} from '../lib/hebDict.js';
 import {isVideoFile,visualOf,formatVisual,insertAfterIndex} from '../lib/visual.js';
 import {matches} from '../lib/shortcuts.js';
+import useAudioTools from './work/useAudioTools.js';
 import {onPedal,onPedalStatus,autoConnectPedal,connectPedal,DEFAULT_PLAYER} from '../lib/pedal.js';
 
 const MARK_SEL='mark.lrn-a,mark.lrn-f,mark.kw,mark.gen';
@@ -947,13 +948,15 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
     window.addEventListener('keydown',onKey);document.addEventListener('fullscreenchange',onFs);
     return ()=>{window.removeEventListener('keydown',onKey);document.removeEventListener('fullscreenchange',onFs);};
   },[focusOn]);
+  const setPlayerP=patch=>setSettings({player:{...(settings.player||{}),...patch}});
+  const tools=useAudioTools({au,src,volume:P.volume==null?1:+P.volume,boost:!!P.boost,setPlayer:setPlayerP});
   const isVid=isVideoFile(file);
   const Media=isVid?'video':'audio';
   const vsize=P.videoSize||'m';
   const vprops=isVid?{className:'pl-video vs-'+vsize+((noPic||P.hideVideo)?' off':''),playsInline:true,onClick:toggle,title:'לחיצה: הפעלה ועצירה'}:{};
   return (
     <div className={'ws'+(focusOn?' focus':'')}>
-      <PlayerBar focus={focusOn} onFocus={()=>setFocus(!focusOn)} work={work} onRename={v=>onSave({name:v}).catch(()=>{})} file={file} pedal={pedal} onConnectPedal={()=>connectPedal().catch(e=>setErr(e.message))}
+      <PlayerBar tools={tools} volume={P.volume==null?1:+P.volume} boost={!!P.boost} focus={focusOn} onFocus={()=>setFocus(!focusOn)} work={work} onRename={v=>onSave({name:v}).catch(()=>{})} file={file} pedal={pedal} onConnectPedal={()=>connectPedal().catch(e=>setErr(e.message))}
         saved={saved} src={src} handle={handle} reopen={reopen} openAudio={openAudio} onPickFile={loadFile}
         cur={cur} dur={dur} playing={playing} jump={jump} toggle={toggle} rate={P.rate||1}
         setRate={v=>setSettings({player:{...(settings.player||{}),rate:v}})} isVideo={isVid&&!noPic} videoSize={vsize} hideVideo={!!P.hideVideo}

@@ -452,3 +452,14 @@ body.ws-focus .tabs,body.ws-focus .update-banner{display:none}
 .pm-item:hover{background:#eef3f7}
 .pm-item.on{font-weight:700}
 #editor b.sp{cursor:context-menu}
+
+/* כלי שמע נוספים בנגן */
+.pl-tools{display:flex;gap:10px;justify-content:center;align-items:center;flex-wrap:wrap;padding-bottom:8px;font-size:.8rem}
+.pl-tools label{display:inline-flex;align-items:center;gap:6px}
+.pl-tools input[type=range]{width:90px}
+.tl-grp{display:inline-flex;gap:4px}
+.tl{background:#123a3a;color:#e8f4f3;border:1px solid #3d6f6c;border-radius:14px;padding:3px 10px;font-family:'Heebo';font-size:.8rem;cursor:pointer}
+.tl:hover:not(:disabled){background:#1a4b4a}
+.tl:disabled{opacity:.45;cursor:default}
+.tl.on{background:#4fe0c5;color:#0e3534;border-color:#4fe0c5}
+.ws.focus .player.mini .pl-tools{display:none}
