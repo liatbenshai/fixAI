@@ -12,7 +12,7 @@ import {pedalSupported} from '../../lib/pedal.js';
 const Arrow=({right})=><svg width="18" height="10" viewBox="0 0 18 10" aria-hidden="true" style={{transform:right?'none':'scaleX(-1)'}}><path d="M1 1l4 4-4 4M8 1l4 4-4 4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/></svg>;
 
 export default function PlayerBar({work,onRename,file,pedal,onConnectPedal,saved,src,handle,reopen,openAudio,onPickFile,
-  cur,dur,playing,jump,toggle,rate,setRate,seekTo,err,children,onRange,isVideo,videoSize,hideVideo,setVideo,focus,onFocus}){
+  cur,dur,playing,jump,toggle,rate,setRate,seekTo,err,children,onRange,isVideo,videoSize,hideVideo,setVideo,focus,onFocus,tools,volume,boost}){
   const rg=rangeOf(work.meta);
   const pct=dur?Math.min(100,cur/dur*100):0;
   return (
@@ -41,7 +41,18 @@ export default function PlayerBar({work,onRename,file,pedal,onConnectPedal,saved
             <select className="rate" value={String(rate)} onChange={e=>setRate(+e.target.value)} title="מהירות">
               {[0.5,0.6,0.7,0.8,0.9,1,1.1,1.2,1.3,1.5,1.75,2].map(v=><option key={v} value={String(v)}>×{v}</option>)}
             </select>
-          </div></>}
+          </div>
+          {tools&&<div className="pl-tools" dir="rtl">
+            <label title="עוצמת השמע"><span aria-hidden="true">🔊</span>
+              <input type="range" min={0} max={1} step={0.05} value={volume} onChange={e=>tools.setVolume(+e.target.value)} aria-label="עוצמה"/></label>
+            <button type="button" className={'tl'+(boost?' on':'')} onClick={()=>tools.setBoost(!boost)} title="מסנן רעשי רקע נמוכים, מדגיש את הדיבור ומחזק קטעים שקטים">הגברת דיבור</button>
+            <span className="tl-grp" title="חזרה על קטע: מסמנים התחלה וסוף והנגן חוזר עליו">
+              <button type="button" className="tl" onClick={tools.setA}>התחלה{tools.loop.a!=null?' '+clock(tools.loop.a):''}</button>
+              <button type="button" className="tl" onClick={tools.setB}>סוף{tools.loop.b!=null?' '+clock(tools.loop.b):''}</button>
+              <button type="button" className={'tl'+(tools.loop.on?' on':'')} onClick={tools.toggleLoop} disabled={tools.loop.a==null||tools.loop.b==null||tools.loop.b<=tools.loop.a}>↻ לולאה</button>
+              {(tools.loop.a!=null||tools.loop.b!=null)&&<button type="button" className="tl" onClick={tools.clearLoop} title="ניקוי הקטע">✕</button>}
+            </span>
+          </div>}</>}
         {src&&rg&&<div className="pl-range" style={{margin:'4px 0'}}>
           <RangeInputs compact key={work.id+'|'+(rg?rg.start+'-'+rg.end:'')} getCur={()=>cur} range={rg} onChange={onRange}/>
           {rg&&<div className="pl-meta" style={{color:'#ffd27a',fontWeight:600}} dir="rtl">⚠ תמלול חלקי: ההשמעה מוגבלת ל-{clock(rg.start)} עד {rg.end!=null?clock(rg.end):'סוף ההקלטה'} ונעצרת בסיום הטווח</div>}
