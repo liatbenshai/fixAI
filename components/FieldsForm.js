@@ -4,7 +4,7 @@
 import {useEffect,useState} from 'react';
 import {templateFields,isDateField,baseOfHeb,outValue} from '../lib/fields.js';
 import {parseDate,isoDate,hebDate,gregDate} from '../lib/hebdate.js';
-import {isListField} from '../lib/people.js';
+import {isListField,commaStyleOf} from '../lib/people.js';
 import {defText} from '../lib/template.js';
 import ListField from './ListField.js';
 
@@ -22,6 +22,7 @@ export default function FieldsForm({fields,own,inherited={},onCommit,compact=fal
   useEffect(()=>{setLoc(own||{});},[JSON.stringify(own||{})]);
   if(!fields.length)return null;
   const names=fields.map(f=>f.name);
+  const comma=commaStyleOf(fields.filter(f=>isListField(f.name,f.def)).map(f=>f.def));
   const all={...inherited,...Object.fromEntries(Object.entries(loc).filter(([,v])=>v!==''&&v!=null))};
   const commit=(k,v)=>{const n={...loc,[k]:v};if(v===''||v==null)delete n[k];setLoc(n);onCommit(n);};
   return (
@@ -48,7 +49,7 @@ export default function FieldsForm({fields,own,inherited={},onCommit,compact=fal
         // רשימת אנשים (נוכחים, משתתפים...): שורה לכל אחד, שם ותפקיד
         if(isListField(name,def))
           return <div key={name} className="ff-row ff-list"><label>{name}</label>
-            <ListField value={loc[name]||''} def={def} from={inh?from:''} placeholderText={inh?outValue(name,inherited):defText(def)}
+            <ListField comma={comma} value={loc[name]||''} def={def} from={inh?from:''} placeholderText={inh?outValue(name,inherited):defText(def)}
               onCommit={v=>commit(name,v)}/></div>;
         return <div key={name} className="ff-row"><label>{name}</label>
           <textarea rows={Math.max(1,String(loc[name]||'').split('\n').length)} className="ff-text" value={loc[name]||''} placeholder={ph}
