@@ -17,7 +17,7 @@ import FieldsForm,{useTemplateFields} from './FieldsForm.js';
 import {varsFor,inheritedVars} from '../lib/fields.js';
 import {fullNamesFor} from '../lib/names.js';
 import {followCaretWindow} from '../lib/typewriter.js';
-import {fmtTime} from '../lib/doc.js';
+import {fmtTime,dateFromName,isoToHeb} from '../lib/doc.js';
 import {convertText,numStylesOf,mergeNumStyles} from '../lib/numbers.js';
 import {typingBeforeKey,typingAfterWord,numbersOnLeave,typingOf,prePassOf} from '../lib/typing.js';
 import {rangeNote} from '../lib/range.js';
@@ -28,6 +28,7 @@ function autoLabels(rows){
   return rows.map(r=>({...r,label:r.name.trim()||(r.gender==='f'?'דוברת '+(++f):'דובר '+(++m))}));
 }
 
+const autoDate=m=>{const d=dateFromName(m.audioName||m.fName||'');return d?isoToHeb(d):'';};
 export default function FixTab({rules,settings,setSettings,refreshRules,work=null,onSaveWork=null}){
   const [raw,setRaw]=useState('');
   useEffect(()=>{loadDict();},[]);
@@ -79,7 +80,7 @@ export default function FixTab({rules,settings,setSettings,refreshRules,work=nul
     const m=work.meta||{};
     setRaw(work.raw||'');
     setRows((m.mapping||[]).map(r=>({orig:r.orig,name:r.name||'',suggested:false,why:'',gender:r.gender||'',count:r.count||0,gWhy:''})));
-    setMeta({fName:(m.fNameEdited&&m.fName)||baseName(m.audioName)||m.fName||work.name||'',fDate:m.fDate||'',fLen:m.fLen||(m.duration?fmtTime(m.duration,true):''),fYear:m.fYear||'',fOrder:m.fOrder||''});
+    setMeta({fName:(m.fNameEdited&&m.fName)||baseName(m.audioName)||m.fName||work.name||'',fDate:m.fDate||autoDate(m),fLen:m.fLen||(m.duration?fmtTime(m.duration,true):''),fYear:m.fYear||'',fOrder:m.fOrder||''});
     setReport(m.report||null);setForeign((m.foreign||[]).filter(f=>isForeignGlitch(f.token||"")));
     pv.current.innerHTML=work.html||'';
     run.current={baselineContent:work.baseline||'',rulesById:new Map(rules.map(r=>[r.id,r])),learnedFrom:work.learned_from||null};

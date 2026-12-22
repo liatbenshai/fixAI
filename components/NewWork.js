@@ -4,7 +4,7 @@ import {createWork} from '../lib/db.js';
 import {readTextFile} from '../lib/files.js';
 import {parseLines} from '../lib/engine.js';
 import {assignKnown} from '../lib/speakers.js';
-import {fmtTime,dateFromName} from '../lib/doc.js';
+import {fmtTime,dateFromName,timeFromName} from '../lib/doc.js';
 import {isListField} from '../lib/people.js';
 import {inheritedVars} from '../lib/fields.js';
 import {foldersOf,newFolderId,rememberLists} from '../lib/folders.js';
@@ -46,6 +46,7 @@ export function NewWork({rules,settings,setSettings,folderId,onCreated,onCancel}
   const [raw,setRaw]=useState('');
   const [name,setName]=useState('');
   const [recDate,setRecDate]=useState('');
+  const [recTime,setRecTime]=useState('');
   const [order,setOrder]=useState('');
   const [audio,setAudio]=useState(null);   // {file, handle, duration}
   const [client,setClient]=useState(()=>{const f=folders.find(x=>x.id===folderId);return [{name:'',gender:''},{name:'',gender:''}];});   // דוברי הדיון הקודם לא נכנסים לבד: מוצעים מתחת לטבלה
@@ -74,6 +75,7 @@ export function NewWork({rules,settings,setSettings,folderId,onCreated,onCancel}
     const base=fname.replace(/\.[^.]+$/,'');
     if(!name)setName(base);
     if(!recDate){const d=dateFromName(fname);if(d)setRecDate(d);}
+    if(!recTime){const t=timeFromName(fname);if(t)setRecTime(t);}
   }
   async function onAudio(file,handle){
     setAudio({file,handle,duration:null});gotName(file.name);
@@ -134,7 +136,7 @@ export function NewWork({rules,settings,setSettings,folderId,onCreated,onCancel}
   }
   const ctxMeta=()=>ctx.type.trim()||ctx.notes.trim()?{type:ctx.type.trim(),notes:ctx.notes.trim(),...(ctx.template?{template:ctx.template}:{})}:undefined;
   // תמלול מההתחלה: בלי פלט של תוכנה, רק הקלטה. נפתח מסך עבודה עם פסקה ריקה, והדוברים מהשלב השני מוכנים עם קודים
-  const buildArgs=()=>({names,rows,raw,settings,rules,useRole,meeting,recDate,fo,order,folder,audio,wVars,rng,ctxMeta:ctxMeta(),smartSum,name});
+  const buildArgs=()=>({names,rows,raw,settings,rules,useRole,meeting,recDate,recTime,fo,order,folder,audio,wVars,rng,ctxMeta:ctxMeta(),smartSum,name});
   async function goScratch(year){
     const w=await createWork(scratchWork(buildArgs(),year));
     if(audio.handle)await saveHandle(w.id,audio.handle);
@@ -226,6 +228,7 @@ export function NewWork({rules,settings,setSettings,folderId,onCreated,onCancel}
             {fo?<div><label>מספר הזמנה (מהתיקייה)</label><input type="text" value={fo.order||''} disabled/></div>
               :<div><label>מספר הזמנה</label><input type="text" value={order} onChange={e=>setOrder(e.target.value)}/></div>}
             <div><label>תאריך ההקלטה (גם שנה לתאריכים שנאמרו בלי שנה)</label><input type="date" value={recDate} onChange={e=>setRecDate(e.target.value)}/></div>
+            <div><label>שעת ההקלטה</label><input type="time" value={recTime} onChange={e=>setRecTime(e.target.value)}/></div>
           </div>
           {nwFields.length>0&&<div style={{marginTop:10}}>
             <p className="hint" style={{margin:'0 0 4px'}}>פרטים לדף הייצוא של העבודה הזו{fo?' (ריק = מה שמוגדר בתיקייה)':''}. אפשר לשנות גם אחר כך במסך העבודה. הנוכחים נלקחים מרשימת הדוברים.</p>
