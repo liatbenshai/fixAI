@@ -949,14 +949,14 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
     return ()=>{window.removeEventListener('keydown',onKey);document.removeEventListener('fullscreenchange',onFs);};
   },[focusOn]);
   const setPlayerP=patch=>setSettings({player:{...(settings.player||{}),...patch}});
-  const tools=useAudioTools({au,src,volume:P.volume==null?1:+P.volume,boost:!!P.boost,setPlayer:setPlayerP});
+  const tools=useAudioTools({au,src,volume:P.volume==null?1:+P.volume,mode:P.audioMode||(P.boost?'speech':'off'),setPlayer:setPlayerP});
   const isVid=isVideoFile(file);
   const Media=isVid?'video':'audio';
   const vsize=P.videoSize||'m';
   const vprops=isVid?{className:'pl-video vs-'+vsize+((noPic||P.hideVideo)?' off':''),playsInline:true,onClick:toggle,title:'לחיצה: הפעלה ועצירה'}:{};
   return (
     <div className={'ws'+(focusOn?' focus':'')}>
-      <PlayerBar tools={tools} volume={P.volume==null?1:+P.volume} boost={!!P.boost} focus={focusOn} onFocus={()=>setFocus(!focusOn)} work={work} onRename={v=>onSave({name:v}).catch(()=>{})} file={file} pedal={pedal} onConnectPedal={()=>connectPedal().catch(e=>setErr(e.message))}
+      <PlayerBar tools={tools} volume={P.volume==null?1:+P.volume} mode={P.audioMode||(P.boost?'speech':'off')} focus={focusOn} onFocus={()=>setFocus(!focusOn)} work={work} onRename={v=>onSave({name:v}).catch(()=>{})} file={file} pedal={pedal} onConnectPedal={()=>connectPedal().catch(e=>setErr(e.message))}
         saved={saved} src={src} handle={handle} reopen={reopen} openAudio={openAudio} onPickFile={loadFile}
         cur={cur} dur={dur} playing={playing} jump={jump} toggle={toggle} rate={P.rate||1}
         setRate={v=>setSettings({player:{...(settings.player||{}),rate:v}})} isVideo={isVid&&!noPic} videoSize={vsize} hideVideo={!!P.hideVideo}
