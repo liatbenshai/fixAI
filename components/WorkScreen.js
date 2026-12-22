@@ -37,6 +37,8 @@ import {useApplyPlans} from './work/useApplyPlans.js';
 import MeetingDetails from './work/MeetingDetails.js';
 import SmartRedo from './work/SmartRedo.js';
 import ApplyRules from './work/ApplyRules.js';
+import CrossFix from './work/CrossFix.js';
+import {fixesFromEdits,mergeFixes} from '../lib/crossFix.js';
 import NameSpeaker from './work/NameSpeaker.js';
 import FixSpeakerRun from './work/FixSpeakerRun.js';
 import SectionsPanel from './work/SectionsPanel.js';
@@ -44,6 +46,7 @@ import {listSections,sectionOf,headingText,resequence} from '../lib/sections.js'
 import {findIssues} from '../lib/precheck.js';
 import {loadDict,isWord,addOkWords} from '../lib/hebDict.js';
 import {isVideoFile,visualOf,formatVisual,insertAfterIndex} from '../lib/visual.js';
+import {matches} from '../lib/shortcuts.js';
 import {onPedal,onPedalStatus,autoConnectPedal,connectPedal,DEFAULT_PLAYER} from '../lib/pedal.js';
 
 const MARK_SEL='mark.lrn-a,mark.lrn-f,mark.kw,mark.gen';
@@ -51,6 +54,7 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
   const ed=useRef(null),au=useRef(null);
   const P={...DEFAULT_PLAYER,...(settings.player||{})};
   const Pref=useRef(P);Pref.current=P;
+  const SetRef=useRef(settings);SetRef.current=settings;
   const [speakers,setSpeakers]=useState(()=>withCodes(work.speakers||[]));
   const spRef=useRef(speakers);spRef.current=speakers;
   const [counts,setCounts]=useState({});const [verCounts,setVerCounts]=useState({});const [unsureCounts,setUnsureCounts]=useState({});
@@ -243,10 +247,10 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
   // מקשים במקום פדל (למשל אם תוכנת הפדל ממפה אותו למקשים)
   useEffect(()=>{
     const h=e=>{
-      const k=Pref.current.keys||{};
-      if(e.key===k.play){e.preventDefault();toggle();}
-      else if(e.key===k.back){e.preventDefault();jump(-(+Pref.current.pedalStep||3));}
-      else if(e.key===k.fwd){e.preventDefault();jump(+Pref.current.pedalStep||3);}
+      const st=SetRef.current;
+      if(matches(st,'pedalPlay',e)){e.preventDefault();toggle();}
+      else if(matches(st,'pedalBack',e)){e.preventDefault();jump(-(+Pref.current.pedalStep||3));}
+      else if(matches(st,'pedalFwd',e)){e.preventDefault();jump(+Pref.current.pedalStep||3);}
     };
     window.addEventListener('keydown',h);return ()=>window.removeEventListener('keydown',h);
     // eslint-disable-next-line
@@ -367,9 +371,12 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
   }
   function onKeyDown(e){
     lastType.current=Date.now();
-    if(e.key==='F9'){e.preventDefault();askName();return;}
-    if(e.key==='F10'){e.preventDefault();openFix();return;}
-    if(e.key==='F6'){e.preventDefault();markParas(e.shiftKey?'ver':'unsure');return;}
+    // הקיצורים הניתנים לשינוי: lib/shortcuts.js, ומסך "קיצורי מקלדת" בהגדרות
+    const sc=id=>matches(settings,id,e);
+    if(sc('nameSpeaker')){e.preventDefault();askName();return;}
+    if(sc('fixBack')){e.preventDefault();openFix();return;}
+    if(sc('markUnsure')){e.preventDefault();markParas('unsure');return;}
+    if(sc('markVerified')){e.preventDefault();markParas('ver');return;}
     if(!e.ctrlKey&&!e.altKey&&!e.metaKey&&!e.shiftKey)numbersOnLeave(e,typingOf(settings));
     if(/^Arrow(Up|Down)$/.test(e.key)&&!e.shiftKey&&!e.ctrlKey&&!e.altKey&&!e.metaKey){
       // מעבר בחץ לפסקה אחרת: הסמן נוחת בתחילת הפסקה (ליד הדובר), לא בסוף השורה. בתוך פסקה ארוכה החצים זזים כרגיל
@@ -381,11 +388,11 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
         navSnap.current=p?{p,text:p.textContent}:null;
       },0);
     }else if(/^(Arrow(Up|Down)|Page(Up|Down))$/.test(e.key))snapNav();
-    if(e.key==='F7'){e.preventDefault();openVisual();return;}
-    if(e.key==='F9'||(e.altKey&&!e.ctrlKey&&e.code==='Digit0')){e.preventDefault();note.start();return;}
+    if(sc('visualNote')){e.preventDefault();openVisual();return;}
+    if(sc('note')){e.preventDefault();note.start();return;}
     // Ctrl+4 (או F8): הוספת ערך להחלפה האוטומטית מהמילה שלפני הסמן
-    if(e.key==='F8'||(e.ctrlKey&&!e.altKey&&!e.shiftKey&&e.code==='Digit4')){e.preventDefault();acPop.start();return;}
-    if(e.ctrlKey&&!e.altKey&&!e.shiftKey&&e.code==='Digit5'){e.preventDefault();teach.start();return;}
+    if(sc('ac')){e.preventDefault();acPop.start();return;}
+    if(sc('teach')){e.preventDefault();teach.start();return;}
     // Alt+1..9: תגית לפי המספר שלה ברשימה
     if(e.altKey&&!e.ctrlKey&&/^Digit[1-9]$/.test(e.code)){const t=allTags[+e.code.slice(5)-1];if(t){e.preventDefault();insertTag(t,tags.block.includes(t));recount();dirty();}return;}
     const tr=typingOf(settings);
@@ -541,7 +548,7 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
   /* ---------- החלפה אוטומטית: הוספה בלי לצאת מהמסך ---------- */
   const ac=useAutocorrect();
   /* ---------- חיפוש והחלפה (Ctrl+H): components/work/FindBar.js ---------- */
-  const find=useFindReplace({ed,dirty,recount});
+  const find=useFindReplace({ed,dirty,recount,settings});
   const acPop=useAcPopup({ed,ac,setMsg,pageRef});
   // ללמד את המערכת (Ctrl+5): "צריך להיות..." או "המילה תקינה"
   // אחרי תיקון: ההקלטה קופצת למקום של הסמן בטקסט (רק כשהיא עצורה, כדי לא להפריע להשמעה)
@@ -844,11 +851,28 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
     setStyleNote(null);
   }
 
+  /* ---------- תיקון חוזר בקבצי הלקוח ---------- */
+  const [cross,setCross]=useState(null);           // {fixes,auto}
+  const lastFixes=useRef([]);
+  async function openCross(){
+    flush();
+    try{
+      const fresh=await fixesFromEdits({baseline:work.baseline,learnedFrom:work.learned_from,paras:readParas(ed.current),settings});
+      const all=mergeFixes(lastFixes.current,fresh);lastFixes.current=all;
+      if(!all.length){setMsg('עוד לא תיקנת מילים בתמליל הזה, אז אין מה להציע בקבצים האחרים.');return;}
+      setCross({fixes:all,auto:false});
+    }catch(e){setMsg('הבדיקה בקבצים האחרים נכשלה: '+e.message);}
+  }
+
   /* ---------- סיום ולמידה ---------- */
   // fromExport: למידה אוטומטית אחרי ייצוא (העבודה גמורה), בלי לסמן אותה כסגורה
   async function finish(fromExport){
     if(busy)return;setBusy(true);if(!fromExport)setMsg('');
     try{
+      // התיקונים נקראים לפני הלמידה (אחריה "הבסיס" כבר כולל אותם), ומוצעים בקבצים האחרים של הלקוח
+      let fresh=[];
+      try{fresh=await fixesFromEdits({baseline:work.baseline,learnedFrom:work.learned_from,paras:readParas(ed.current),settings});}catch(e){}
+      lastFixes.current=mergeFixes(lastFixes.current,fresh);
       const res=await learnEdits({rules,settings,baseline:work.baseline,learnedFrom:work.learned_from,
         paras:readParas(ed.current),name:work.name,raw:work.raw});
       clearTimeout(saveT.current);saveT.current=null;
@@ -861,6 +885,7 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
       setSaved('נשמר בענן '+new Date().toLocaleTimeString('he-IL',{hour:'2-digit',minute:'2-digit'}));
       if(!res.none)await refreshRules();
       setMsg(res.msg);
+      if(lastFixes.current.length&&(work.meta||{}).folder)setCross({fixes:lastFixes.current,auto:true});
     }catch(e){setMsg('הלמידה לא נשמרה: '+e.message);}
     setBusy(false);
   }
@@ -968,7 +993,7 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
           <SpeakersCard speakers={speakers} kind={kind} setKind={setKind} counts={counts} verCounts={verCounts} unsureCounts={unsureCounts} roster={roster} canUndoSp={canUndoSp}
             act={{swapSpeaker,setCode,renameSpeaker,setGender,spAction:spAction2,openFix,samples:{play:playSample,playing:vs.playing},setFull,undoSp,checkGender,openSmart:()=>{flush();setSmartOpen(true);},openDetails:()=>setDetailsOpen(true),quickRedo,quickBusy,clearSpChecks,askName,addSpeaker:askNew}}/>
           <TimeMarksCard tms={tms} goMark={goMark} delMark={delMark}/>
-          <ReviewCard nav={nav} np={np} markNav={markNav} nextUnpunct={nextUnpunct} resolveMark={resolveMark} ruleOff={ruleOff} kwOff={kwOff} rulesAct={{open:openRules,verbs:()=>openVerbs(false),undo:undoRules,canUndo:canUndoRules,spell:openSpell,spellBusy,teach:teach.start,punct:openPunct}}/>
+          <ReviewCard nav={nav} np={np} markNav={markNav} nextUnpunct={nextUnpunct} resolveMark={resolveMark} ruleOff={ruleOff} kwOff={kwOff} rulesAct={{cross:openCross,open:openRules,verbs:()=>openVerbs(false),undo:undoRules,canUndo:canUndoRules,spell:openSpell,spellBusy,teach:teach.start,punct:openPunct}}/>
           <TagsCard allTags={allTags} blockCount={tags.block.length} tagClick={tagClick} onNote={note.start}/>
           <VisualCard key={vkey} open={!!vnote} t={vnote&&vnote.t} fmt={VS.format} isVideo={isVid} onOpen={openVisual} onSubmit={submitVisual} onCancel={()=>closeVisual(true)}/>
           {pre&&<PreCheckCard issues={pre.issues} only={pre.only} fromExport={pre.fromExport} onJump={jumpIssue} onRecheck={()=>runPreCheck(pre.fromExport,pre.only)}
@@ -982,6 +1007,7 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
         {nameAsk&&<NameSpeaker cur={nameAsk.cur} add={nameAsk.add} speakers={speakers} roster={roster} onAll={nameAll} onThis={nameThis} onAdd={nameAdd} onClose={closeName}/>}
         {verbPlan&&<ApplyRules plan={verbPlan} onApply={applyVerbs} onClose={()=>setVerbPlan(null)} title="התאמת גוף בפעלים"
           hint="הפועל לא מתאים לכינוי שלפניו (למשל: אני יהיה ← אני אהיה, אנחנו יהיה ← אנחנו נהיה). אלה הצעות בלבד (גוף ראשון עתיד נבדק לכל פועל, מול המילון): אפשר להוריד את הסימון ממה שלא נכון. הפעלים שהמערכת מכירה: להיות, לבוא, ללכת, לעשות, לקבל, לדעת, לרצות ועוד." emptyText="לא נמצאו פעלים שלא מתאימים לכינוי ✓"/>}
+        {cross&&<CrossFix work={work} fixes={cross.fixes} settings={settings} auto={cross.auto} onClose={()=>setCross(null)}/>}
         {rulesPlan&&<ApplyRules plan={rulesPlan} onApply={applyRules} onClose={()=>setRulesPlan(null)}/>}
         {punctPlan&&<ApplyRules plan={punctPlan} title="פיסוק לפי התיקונים שלי" emptyText="אין כאן הצעות מהלמידה: המערכת עוד לא למדה מספיק מהתיקונים שלך, או שהכול כבר מתאים. כללי האקדמיה (פסיק לפני ו' החיבור, נקודתיים לפני ציטוט) נמצאים בכפתור 'פיסוק לפי האקדמיה' בכרטיס הסיום." hint={`${punctPlan.changes.length} מקומות שבהם, לפי מה שתיקנת בעבודות קודמות, חסר או מיותר פסיק או נקודה. אפשר להוריד את הסימון ממה שלא רוצים.`} emptyText="אין הצעות פיסוק: או שעוד לא נלמד מספיק, או שהכול כבר מתאים ✓" onApply={applyPunct} onClose={()=>setPunctPlan(null)}/>}
         {spellPlan&&<ApplyRules plan={spellPlan} title="שגיאות כתיב ברורות (Claude)" onApply={applySpell} onClose={()=>setSpellPlan(null)}/>}
