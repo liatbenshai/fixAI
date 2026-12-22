@@ -9,6 +9,7 @@ import {listTemplates} from '../../lib/templates.js';
 import {isDone,workPct,remainSec,folderStats,dueInfo} from '../../lib/progress.js';
 import {finishWork,purgeOld} from '../../lib/finish.js';
 import {NewWork,FolderForm,folderSummary} from '../NewWork.js';
+import BulkUpload from '../BulkUpload.js';
 
 const NONE='none';
 
@@ -19,6 +20,7 @@ export default function HomePage({rules,settings,setSettings,refreshRules,curren
   const [works,setWorks]=useState(null);
   const [err,setErr]=useState('');const [msg,setMsg]=useState('');
   const [adding,setAdding]=useState(null);   // null, או {folder}
+  const [bulk,setBulk]=useState(null);       // null, או {folder}: העלאת כמה הקלטות
   const [editF,setEditF]=useState(null);     // 'new' או id של תיקייה
   const [open,setOpen]=useState(null);       // התיקייה הפתוחה (id או NONE)
   const [busy,setBusy]=useState('');
@@ -37,6 +39,9 @@ export default function HomePage({rules,settings,setSettings,refreshRules,curren
     folderId={adding&&adding.folder}
     onCancel={works&&(works.length||folders.length)?()=>setAdding(null):null}
     onCreated={(w,file)=>{setAdding(null);onCreated(w,file);}}/>;
+
+  if(bulk)return <BulkUpload rules={rules} settings={settings} folderId={bulk.folder}
+    onDone={()=>{setBulk(null);setWorks(null);load();}} onCancel={()=>setBulk(null)}/>;
 
   const active=(works||[]).filter(w=>!isDone(w));
   const archived=(works||[]).filter(isDone).length;
@@ -98,6 +103,7 @@ export default function HomePage({rules,settings,setSettings,refreshRules,curren
             f&&<p className="hint" style={{marginTop:0}}>{folderSummary(f,tplList,settings)}</p>}
           <div className="row" style={{marginTop:0,marginBottom:10}}>
             <button className="btn btn-primary btn-sm" onClick={()=>setAdding({folder:f?f.id:''})}>+ קובץ לתיקייה</button>
+            <button className="btn btn-ghost btn-sm" onClick={()=>setBulk({folder:f?f.id:''})} title="בוחרים כמה הקלטות (ותמלולים) בבת אחת, ונוצרת עבודה לכל אחת">+ כמה הקלטות בבת אחת</button>
             {f&&editF!==f.id&&<button className="btn btn-ghost btn-sm" onClick={()=>setEditF(f.id)}>עריכת התיקייה</button>}
             {list.length>1&&<button className="btn btn-ok btn-sm" onClick={()=>finish(list,'כל העבודות בתיקייה')}>✓ כל התיקייה הסתיימה</button>}
             {f&&<button className="btn btn-danger btn-sm" onClick={()=>delFolder(f)}>מחיקת התיקייה</button>}
@@ -156,6 +162,7 @@ export default function HomePage({rules,settings,setSettings,refreshRules,curren
         <h2>העבודות שלי</h2>
         <div className="row" style={{marginTop:0,marginBottom:12}}>
           <button className="btn btn-primary" onClick={()=>setAdding({folder:''})}>+ עבודה חדשה</button>
+          <button className="btn btn-ghost" onClick={()=>setBulk({folder:''})} title="בוחרים כמה הקלטות (ותמלולים) בבת אחת, ונוצרת עבודה לכל אחת">+ כמה הקלטות בבת אחת</button>
           <button className="btn btn-ghost" onClick={()=>setEditF('new')}>+ תיקייה חדשה</button>
           {archived>0&&<span className="cnt">בארכיון: {archived} עבודות שהסתיימו</span>}
         </div>
