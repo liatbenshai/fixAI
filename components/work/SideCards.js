@@ -142,6 +142,7 @@ export function ReviewCard({nav,np,markNav,nextUnpunct,resolveMark,ruleOff,kwOff
             </div>}
             {rulesAct&&<div className="row" style={{marginTop:8}}>
               <button className="btn btn-ghost btn-sm" onClick={rulesAct.open} title="עובר על התמליל עם כל מה שהמערכת למדה עד היום, ומראה מה ישתנה לפני שמשנים">החלת הכללים של היום</button>
+              {rulesAct.cross&&<button className="btn btn-ghost btn-sm" onClick={rulesAct.cross} title="בודק אם התיקונים שעשית בתמליל הזה מופיעים גם בקבצים אחרים של הלקוח שעוד לא נמסרו, ומראה מה ישתנה לפני שמשנים">תיקון חוזר בקבצי הלקוח</button>}
               {rulesAct.teach&&<button className="btn btn-ghost btn-sm" onMouseDown={e=>e.preventDefault()} onClick={rulesAct.teach} title="מסמנים מילה בתמליל ולוחצים כאן (או Ctrl+5): מה היא צריכה להיות, או שהיא תקינה">ללמד מילה (Ctrl+5)</button>}
               {rulesAct.punct&&<button className="btn btn-ghost btn-sm" onClick={rulesAct.punct} title="הצעות לפסיקים ונקודות לפי מה שתיקנת בעבודות קודמות (הלמידה). שום דבר לא משתנה לפני שמאשרים. כללי האקדמיה נמצאים בכפתור 'פיסוק לפי האקדמיה' בכרטיס הסיום">פיסוק לפי התיקונים שלי</button>}
               {rulesAct.spell&&<button className="btn btn-ghost btn-sm" disabled={!!rulesAct.spellBusy} onClick={rulesAct.spell} title="Claude עובר על התמליל ומציע תיקון לשגיאות כתיב ברורות בלבד (מועץ עיר ← מועצת עיר). שום דבר לא משתנה לפני שמאשרים">{rulesAct.spellBusy||'שגיאות כתיב (Claude)'}</button>}
