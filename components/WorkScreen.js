@@ -43,6 +43,7 @@ import {listSections,sectionOf,headingText,resequence} from '../lib/sections.js'
 import {findIssues} from '../lib/precheck.js';
 import {loadDict,isWord,addOkWords} from '../lib/hebDict.js';
 import {isVideoFile,visualOf,formatVisual,insertAfterIndex} from '../lib/visual.js';
+import {matches} from '../lib/shortcuts.js';
 import {onPedal,onPedalStatus,autoConnectPedal,connectPedal,DEFAULT_PLAYER} from '../lib/pedal.js';
 
 const MARK_SEL='mark.lrn-a,mark.lrn-f,mark.kw,mark.gen';
@@ -50,6 +51,7 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
   const ed=useRef(null),au=useRef(null);
   const P={...DEFAULT_PLAYER,...(settings.player||{})};
   const Pref=useRef(P);Pref.current=P;
+  const SetRef=useRef(settings);SetRef.current=settings;
   const [speakers,setSpeakers]=useState(()=>withCodes(work.speakers||[]));
   const spRef=useRef(speakers);spRef.current=speakers;
   const [counts,setCounts]=useState({});const [verCounts,setVerCounts]=useState({});const [unsureCounts,setUnsureCounts]=useState({});
@@ -241,10 +243,10 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
   // מקשים במקום פדל (למשל אם תוכנת הפדל ממפה אותו למקשים)
   useEffect(()=>{
     const h=e=>{
-      const k=Pref.current.keys||{};
-      if(e.key===k.play){e.preventDefault();toggle();}
-      else if(e.key===k.back){e.preventDefault();jump(-(+Pref.current.pedalStep||3));}
-      else if(e.key===k.fwd){e.preventDefault();jump(+Pref.current.pedalStep||3);}
+      const st=SetRef.current;
+      if(matches(st,'pedalPlay',e)){e.preventDefault();toggle();}
+      else if(matches(st,'pedalBack',e)){e.preventDefault();jump(-(+Pref.current.pedalStep||3));}
+      else if(matches(st,'pedalFwd',e)){e.preventDefault();jump(+Pref.current.pedalStep||3);}
     };
     window.addEventListener('keydown',h);return ()=>window.removeEventListener('keydown',h);
     // eslint-disable-next-line
@@ -365,9 +367,12 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
   }
   function onKeyDown(e){
     lastType.current=Date.now();
-    if(e.key==='F9'){e.preventDefault();askName();return;}
-    if(e.key==='F10'){e.preventDefault();openFix();return;}
-    if(e.key==='F6'){e.preventDefault();markParas(e.shiftKey?'ver':'unsure');return;}
+    // הקיצורים הניתנים לשינוי: lib/shortcuts.js, ומסך "קיצורי מקלדת" בהגדרות
+    const sc=id=>matches(settings,id,e);
+    if(sc('nameSpeaker')){e.preventDefault();askName();return;}
+    if(sc('fixBack')){e.preventDefault();openFix();return;}
+    if(sc('markUnsure')){e.preventDefault();markParas('unsure');return;}
+    if(sc('markVerified')){e.preventDefault();markParas('ver');return;}
     if(!e.ctrlKey&&!e.altKey&&!e.metaKey&&!e.shiftKey)numbersOnLeave(e,typingOf(settings));
     if(/^Arrow(Up|Down)$/.test(e.key)&&!e.shiftKey&&!e.ctrlKey&&!e.altKey&&!e.metaKey){
       // מעבר בחץ לפסקה אחרת: הסמן נוחת בתחילת הפסקה (ליד הדובר), לא בסוף השורה. בתוך פסקה ארוכה החצים זזים כרגיל
@@ -379,11 +384,11 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
         navSnap.current=p?{p,text:p.textContent}:null;
       },0);
     }else if(/^(Arrow(Up|Down)|Page(Up|Down))$/.test(e.key))snapNav();
-    if(e.key==='F7'){e.preventDefault();openVisual();return;}
-    if(e.key==='F9'||(e.altKey&&!e.ctrlKey&&e.code==='Digit0')){e.preventDefault();note.start();return;}
+    if(sc('visualNote')){e.preventDefault();openVisual();return;}
+    if(sc('note')){e.preventDefault();note.start();return;}
     // Ctrl+4 (או F8): הוספת ערך להחלפה האוטומטית מהמילה שלפני הסמן
-    if(e.key==='F8'||(e.ctrlKey&&!e.altKey&&!e.shiftKey&&e.code==='Digit4')){e.preventDefault();acPop.start();return;}
-    if(e.ctrlKey&&!e.altKey&&!e.shiftKey&&e.code==='Digit5'){e.preventDefault();teach.start();return;}
+    if(sc('ac')){e.preventDefault();acPop.start();return;}
+    if(sc('teach')){e.preventDefault();teach.start();return;}
     // Alt+1..9: תגית לפי המספר שלה ברשימה
     if(e.altKey&&!e.ctrlKey&&/^Digit[1-9]$/.test(e.code)){const t=allTags[+e.code.slice(5)-1];if(t){e.preventDefault();insertTag(t,tags.block.includes(t));recount();dirty();}return;}
     const tr=typingOf(settings);
@@ -539,7 +544,7 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
   /* ---------- החלפה אוטומטית: הוספה בלי לצאת מהמסך ---------- */
   const ac=useAutocorrect();
   /* ---------- חיפוש והחלפה (Ctrl+H): components/work/FindBar.js ---------- */
-  const find=useFindReplace({ed,dirty,recount});
+  const find=useFindReplace({ed,dirty,recount,settings});
   const acPop=useAcPopup({ed,ac,setMsg,pageRef});
   // ללמד את המערכת (Ctrl+5): "צריך להיות..." או "המילה תקינה"
   // אחרי תיקון: ההקלטה קופצת למקום של הסמן בטקסט (רק כשהיא עצורה, כדי לא להפריע להשמעה)

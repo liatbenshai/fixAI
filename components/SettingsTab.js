@@ -1,4 +1,5 @@
 'use client';
+import ShortcutsCard from './ShortcutsCard.js';
 import {OPTIONS} from '../lib/files.js';
 import {runPipeline,stripAll,DEFAULT_PARAMS} from '../lib/engine.js';
 import {useEffect,useState} from 'react';
@@ -86,14 +87,7 @@ function PlayerCard({settings,setSettings}){
   const [st,setSt]=useState({connected:false});
   const [last,setLast]=useState(null);
   const [err,setErr]=useState('');
-  const [grab,setGrab]=useState(null);
   useEffect(()=>{autoConnectPedal();const a=onPedalStatus(setSt);const b=onPedal(e=>{if(e.type==='down')setLast(e.bit);});return ()=>{a();b();};},[]);
-  useEffect(()=>{
-    if(!grab)return;
-    const h=e=>{e.preventDefault();setP({keys:{...P.keys,[grab]:e.key}});setGrab(null);};
-    window.addEventListener('keydown',h,{once:true});return ()=>window.removeEventListener('keydown',h);
-    // eslint-disable-next-line
-  },[grab]);
   const bits=[...new Set([1,2,4,...Object.keys(P.pedalMap).map(Number),...(last?[last]:[])])].sort((a,b)=>a-b);
   return (
     <div className="card">
@@ -125,10 +119,7 @@ function PlayerCard({settings,setSettings}){
         <input type="checkbox" checked={!!P.autoScroll} onChange={e=>setP({autoScroll:e.target.checked})}/></div>
       <div className="param"><span><b>קו כתיבה קבוע</b><small>השורה שמקלידים בה, והפסקה שמושמעת, נשארות בגובה הזה במסך (באחוזים מלמעלה). 0 מכבה. אפשר גם לגרור את הסימן ▸ בצד הדף</small></span>
         <input type="number" className="numin" min={0} max={85} step={5} value={P.focusLine??40} onChange={e=>setP({focusLine:Math.max(0,Math.min(85,+e.target.value||0))})}/></div>
-      <p className="hint" style={{marginTop:12}}>מקשים במקום פדל, או אם תוכנת הפדל ממפה אותו למקשים. לוחצים על הכפתור ואז על המקש הרצוי.</p>
-      {[['play','הפעלה ועצירה'],['back','אחורה'],['fwd','קדימה']].map(([k,l])=>(
-        <div key={k} className="param"><span><b>{l}</b></span>
-          <button className="btn btn-ghost btn-sm" onClick={()=>setGrab(k)}>{grab===k?'לחצי על מקש...':(P.keys[k]||'ללא')}</button></div>))}
+      <p className="hint" style={{marginTop:12}}>מקשים במקום פדל (F2, F3, F4) משנים בעמוד "קיצורי מקלדת" בתפריט הצד.</p>
     </div>
   );
 }
@@ -154,6 +145,7 @@ const PARAMS=[
 const SECTIONS=[
   ['typing','הקלדה'],
   ['player','נגן ופדל'],
+  ['keys','קיצורי מקלדת'],
   ['rules','כללי התיקון'],
   ['learn','למידה ומילים רגישות'],
   ['look','עיצוב'],
@@ -183,6 +175,7 @@ export default function SettingsTab({settings,setSettings}){
       <div className="set-body">
         {sec==='typing'&&<TypingCard settings={settings} setSettings={setSettings}/>}
         {sec==='player'&&<PlayerCard settings={settings} setSettings={setSettings}/>}
+        {sec==='keys'&&<ShortcutsCard settings={settings} setSettings={setSettings}/>}
         {sec==='rules'&&<>
           <div className="card">
             <h2>מה המערכת מתקנת בפלט של תוכנת התמלול</h2>

@@ -15,6 +15,7 @@ import ArchivePage from '../components/home/ArchivePage.js';
 import WorkScreen from '../components/WorkScreen.js';
 import ExportPage from '../components/ExportPage.js';
 import AutocorrectPage from '../components/AutocorrectPage.js';
+import {matches} from '../lib/shortcuts.js';
 import {loadAutocorrect,upsertAutocorrect} from '../lib/autocorrect.js';
 
 const DEFAULT_SETTINGS={opts:{},hdr:'המרכז הישראלי לתמלול והקלטה',ftr:'מ.י. לתמלול והקלטה בע"מ | ח.פ. 516323953',
@@ -47,10 +48,11 @@ export default function Home(){
   const [settings,setSettingsState]=useState(DEFAULT_SETTINGS);
   const [loadErr,setLoadErr]=useState('');
   const saveTimer=useRef(null);
+  const setRef=useRef(settings);setRef.current=settings;
 
   // Ctrl+S: שומר את העבודה מיד, במקום שהדפדפן ישמור את כל העמוד
   useEffect(()=>{
-    const h=e=>{if((e.ctrlKey||e.metaKey)&&!e.altKey&&(e.code==='KeyS'||e.key==='s'||e.key==='S')){e.preventDefault();window.dispatchEvent(new Event('timlul-save'));}};
+    const h=e=>{if(matches(setRef.current,'save',e)){e.preventDefault();window.dispatchEvent(new Event('timlul-save'));}};
     window.addEventListener('keydown',h,true);return()=>window.removeEventListener('keydown',h,true);
   },[]);
   useEffect(()=>{

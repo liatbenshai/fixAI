@@ -2,9 +2,11 @@
 // חיפוש והחלפה במסך העבודה (Ctrl+H), כמו בוורד.
 // ed: ה-ref של העורך. dirty: לסמן שיש מה לשמור. recount: לספור מחדש סימונים אחרי ביטול.
 import {useEffect,useRef,useState} from 'react';
+import {matches} from '../../lib/shortcuts.js';
 import {findAll,replaceRange,paint,clearPaint} from '../../lib/findreplace.js';
 
-export function useFindReplace({ed,dirty,recount}){
+export function useFindReplace({ed,dirty,recount,settings}){
+  const setRef=useRef(settings);setRef.current=settings;
   const [fr,setFr]=useState(null); // {q,r,whole,mcase}
   const [frInfo,setFrInfo]=useState({n:0,cur:-1,msg:''});
   const frRanges=useRef([]),frCur=useRef(-1),frFrom=useRef(null),frUndo=useRef(null),frQRef=useRef(null);
@@ -66,7 +68,7 @@ export function useFindReplace({ed,dirty,recount}){
     recount();dirty();refind();setFrInfo(x=>({...x,msg:'ההחלפה בוטלה'}));
   }
   useEffect(()=>{
-    const onKey=e=>{if((e.ctrlKey||e.metaKey)&&!e.altKey&&e.code==='KeyH'){e.preventDefault();openFind();}};
+    const onKey=e=>{if(matches(setRef.current,'find',e)){e.preventDefault();openFind();}};
     window.addEventListener('keydown',onKey,true);return()=>{window.removeEventListener('keydown',onKey,true);clearPaint();};
   // eslint-disable-next-line
   },[]);
