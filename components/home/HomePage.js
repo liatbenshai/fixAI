@@ -6,7 +6,7 @@ import {listWorks,deleteWork,updateWork} from '../../lib/db.js';
 import {fmtTime} from '../../lib/doc.js';
 import {foldersOf,newFolderId} from '../../lib/folders.js';
 import {listTemplates} from '../../lib/templates.js';
-import {isDone,workPct,folderStats,dueInfo} from '../../lib/progress.js';
+import {isDone,workPct,remainSec,folderStats,dueInfo} from '../../lib/progress.js';
 import {finishWork,purgeOld} from '../../lib/finish.js';
 import {NewWork,FolderForm,folderSummary} from '../NewWork.js';
 
@@ -105,16 +105,17 @@ export default function HomePage({rules,settings,setSettings,refreshRules,curren
           {msg&&<p className="hint" style={{color:'var(--primary-dark)'}}>{msg}</p>}
           {err&&<p className="err">{err}</p>}
           {!list.length?<p className="empty">אין כרגע קבצים פתוחים בתיקייה.</p>:
-          <table className="fv-table"><thead><tr><th>שם</th><th>אורך</th><th>ביצוע</th><th>יעד</th><th>עודכן</th><th></th></tr></thead><tbody>
+          <table className="fv-table"><thead><tr><th>שם</th><th>אורך</th><th>ביצוע</th><th>נשאר לתקן</th><th>יעד</th><th>עודכן</th><th></th></tr></thead><tbody>
             {list.map(w=>{const p=workPct(w);const m=w.meta||{};return (
               <tr key={w.id} className={w.id===currentId?'cur':''}>
                 <td><b style={{fontWeight:500}}>{w.name}</b>{m.audioName&&<small className="cnt" style={{display:'block'}}>{m.audioName}</small>}</td>
                 <td className="cnt">{m.fLen||''}</td>
                 <td className="pct-cell"><Bar pct={p}/><small>{p==null?'—':p+'%'}</small></td>
+                <td className="cnt">{remainSec(w)==null?'—':fmtTime(remainSec(w),true)}</td>
                 <td><input type="date" className="due-date" value={m.due||''} onChange={e=>setMeta(w,{due:e.target.value})} title="תאריך יעד לקובץ"/></td>
                 <td className="cnt">{new Date(w.updated_at).toLocaleString('he-IL',{dateStyle:'short',timeStyle:'short'})}</td>
                 <td style={{whiteSpace:'nowrap'}}>
-                  <button className="btn btn-primary btn-sm" onClick={()=>onOpen(w.id,'work')}>מסך עבודה</button>{' '}
+                  <button className="btn btn-primary btn-sm" onClick={()=>onOpen(w.id,'work')} title={m.lastPos&&m.lastPos.t?'חוזר למקום שבו עצרת':''}>{m.lastPos&&m.lastPos.t?'המשך משם ('+fmtTime(m.lastPos.t,true)+')':'מסך עבודה'}</button>{' '}
                   <button className="btn btn-ghost btn-sm" onClick={()=>onOpen(w.id,'export')}>ייצוא</button>{' '}
                   <button className="btn btn-ok btn-sm" disabled={!!busy} onClick={()=>finish([w],'העבודה')}>{busy===w.id?'לומדת...':'✓ הסתיימה'}</button>{' '}
                   {folders.length>0&&<select className="mv" value={m.folder||''} onChange={e=>move(w,e.target.value)} title="העברה לתיקייה">
@@ -143,6 +144,7 @@ export default function HomePage({rules,settings,setSettings,refreshRules,curren
         {list.length>0?<>
           <span className="ft-line">{list.length===1?'קובץ אחד':list.length+' קבצים'}{st.dur?' · '+fmtTime(st.dur,true):''}</span>
           <span className="ft-pct"><Bar pct={st.pct}/><small>{st.pct}%</small></span>
+          {st.dur>0&&<span className="ft-line">{st.remain>0?'נשאר לתקן '+fmtTime(st.remain,true):'הכול נשמע'}</span>}
           <Due iso={st.due}/>
           <span className="ft-files">{list.slice(0,3).map(w=>w.name).join(' · ')}{list.length>3?' …':''}</span>
         </>:<span className="ft-line">אין קבצים פתוחים</span>}
