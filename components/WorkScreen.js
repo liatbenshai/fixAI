@@ -955,6 +955,19 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
   },[focusOn]);
   const setPlayerP=patch=>setSettings({player:{...(settings.player||{}),...patch}});
   const tools=useAudioTools({au,src,volume:P.volume==null?1:+P.volume,mode:P.audioMode||(P.boost?'speech':'off'),setPlayer:setPlayerP});
+  // קיצורי הנגן: לולאה על קטע, הגברת דיבור וניקוי רעשים (ברירות המחדל והכפילויות במסך קיצורי המקלדת)
+  const ToolsRef=useRef(tools);ToolsRef.current=tools;
+  useEffect(()=>{
+    const h=e=>{
+      const st=SetRef.current,t=ToolsRef.current,m=(Pref.current.audioMode)||(Pref.current.boost?'speech':'off');
+      if(matches(st,'loopA',e)){e.preventDefault();t.setA();}
+      else if(matches(st,'loopB',e)){e.preventDefault();t.setB();}
+      else if(matches(st,'loopToggle',e)){e.preventDefault();t.toggleLoop();}
+      else if(matches(st,'audioSpeech',e)){e.preventDefault();t.setMode(m==='speech'?'off':'speech');}
+      else if(matches(st,'audioClean',e)){e.preventDefault();t.setMode(m==='clean'?'off':'clean');}
+    };
+    window.addEventListener('keydown',h);return ()=>window.removeEventListener('keydown',h);
+  },[]);
   const isVid=isVideoFile(file);
   const Media=isVid?'video':'audio';
   const vsize=P.videoSize||'m';
