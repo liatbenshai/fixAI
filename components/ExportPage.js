@@ -11,6 +11,7 @@ import FieldsForm,{useTemplateFields} from './FieldsForm.js';
 import LearnedList from './LearnedList.js';
 import {findIssues} from '../lib/precheck.js';
 import {rangeNote} from '../lib/range.js';
+import ExportParts from './ExportParts.js';
 
 // עמוד הייצוא: ייצוא העבודה הפתוחה, דפי הייצוא (תבניות) והעיצוב הפשוט
 export default function ExportPage({work,settings,setSettings,rules,refreshRules,onSaveWork,goWork}){
@@ -87,6 +88,7 @@ function ExportWorkCard({work,settings,setSettings,rules,refreshRules,onSaveWork
       {tplFields.length>0&&<FieldsForm fields={tplFields} own={m0.vars} inherited={inheritedVars(wFolder,tplFields)} from={wFolder?'התיקייה':''} dateDefault={m0.fDate||''}
         onCommit={v=>{onSaveWork({meta:{...(work.meta||{}),vars:v}}).catch(()=>{});const r=rememberLists(settings,m0.folder,v,tplFields);if(r)setSettings(r);}}/>}
       <button className="btn btn-primary" style={{width:'100%',marginTop:8}} disabled={busy||!paras.length} onClick={doExport}>{busy?'מכינה את הקובץ...':'הורדת קובץ Word'}</button>
+      <ExportParts work={work} settings={settings} paras={paras} info={info} templateId={tplId}/>
       {issues.length>0&&<p className="hint" style={{marginTop:6}}>⚠ בבדיקה לפני ייצוא נמצאו {issues.length} מקומות שכדאי להעיף עליהם מבט (מספרים, תאריכים, דוברים, פיסוק). אפשר לעבור עליהם במסך העבודה, בכפתור "בדיקה לפני ייצוא".</p>}
       {msg&&<p className="hint" style={{color:'var(--primary-dark)',marginTop:6}}>{msg}</p>}
       <LearnedList items={learned||(m0.lastLearn&&m0.lastLearn.items)} open={!!learned}/>
