@@ -1,5 +1,6 @@
 'use client';
 import ShortcutsCard from './ShortcutsCard.js';
+import WordRulesCard from './WordRulesCard.js';
 import {OPTIONS} from '../lib/files.js';
 import {runPipeline,stripAll,DEFAULT_PARAMS} from '../lib/engine.js';
 import {useEffect,useState} from 'react';
@@ -146,6 +147,7 @@ const SECTIONS=[
   ['typing','הקלדה'],
   ['player','נגן ופדל'],
   ['keys','קיצורי מקלדת'],
+  ['words','כללים במילים'],
   ['rules','כללי התיקון'],
   ['learn','למידה ומילים רגישות'],
   ['look','עיצוב'],
@@ -176,6 +178,7 @@ export default function SettingsTab({settings,setSettings}){
         {sec==='typing'&&<TypingCard settings={settings} setSettings={setSettings}/>}
         {sec==='player'&&<PlayerCard settings={settings} setSettings={setSettings}/>}
         {sec==='keys'&&<ShortcutsCard settings={settings} setSettings={setSettings}/>}
+        {sec==='words'&&<WordRulesCard settings={settings} setSettings={setSettings}/>}
         {sec==='rules'&&<>
           <div className="card">
             <h2>מה המערכת מתקנת בפלט של תוכנת התמלול</h2>
