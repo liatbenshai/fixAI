@@ -23,3 +23,10 @@ test('מקשי פדל ישנים נשמרים',()=>{
   assert.deepEqual(combosOf({},'pedalBack'),['F2']);
 });
 test('צירוף מאירוע',()=>{assert.equal(comboOf(ev({key:'ה',code:'KeyH',ctrlKey:true})),'Ctrl+KeyH');});
+
+test('קיצורי הנגן: ברירות מחדל ללא כפילויות, וזיהוי כפילות כשמשנים',()=>{
+  assert.deepEqual(conflicts({}),{});
+  assert.deepEqual(combosOf({},'loopA'),['Alt+KeyZ']);
+  assert.equal(takenBy({},'audioClean','Alt+KeyV'),'הגברת דיבור (הפעלה וכיבוי)');
+  assert.equal(matches({},'loopToggle',{code:'KeyC',key:'ב',altKey:true}),true);
+});
