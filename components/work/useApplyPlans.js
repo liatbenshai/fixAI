@@ -4,6 +4,7 @@ import {planRules,applyPlan} from '../../lib/applyRules.js';
 import {checkSpelling} from '../../lib/spell.js';
 import {ctxExample} from '../../lib/learn.js';
 import {planPunct} from '../../lib/punct.js';
+import {punctRulesOf,spellAsRules} from '../../lib/textRules.js';
 
 // החלת כללים, התאמת פעלים, בדיקת כתיב (Claude) והצעות פיסוק על כל התמליל, עם ביטול משותף.
 // הועבר מ-WorkScreen.js בלי שינוי התנהגות.
@@ -11,7 +12,7 @@ export function useApplyPlans({ed,flush,rules,settings,work,kind,spRef,recount,d
   /* ---------- החלת הכללים של היום על התמליל ---------- */
   const [rulesPlan,setRulesPlan]=useState(null);
   const rulesUndo=useRef(null);const [canUndoRules,setCanUndoRules]=useState(false);
-  async function openRules(){flush();await loadDict();setRulesPlan(planRules(ed.current,{rules,settings,meeting:kind==='meeting'}));}
+  async function openRules(){flush();await loadDict();setRulesPlan(planRules(ed.current,{rules:[...rules,...spellAsRules(settings)],settings,meeting:kind==='meeting'}));}
   // התאמת גוף בפעלים: רשימה לאישור (אחרי שלימדה תיקון גוף ב-Ctrl+5, או מכפתור בצד)
   const [verbPlan,setVerbPlan]=useState(null);
   async function openVerbs(fromTeach){
@@ -53,7 +54,7 @@ export function useApplyPlans({ed,flush,rules,settings,work,kind,spRef,recount,d
   }
   /* ---------- הצעות פיסוק (ממה שנלמד מהתיקונים) ---------- */
   const [punctPlan,setPunctPlan]=useState(null);
-  function openPunct(){flush();setPunctPlan(planPunct(ed.current,settings.punct&&settings.punct.stats));}
+  function openPunct(){flush();setPunctPlan(planPunct(ed.current,settings.punct&&settings.punct.stats,punctRulesOf(settings)));}
   function applyPunct(ids){
     rulesUndo.current=ed.current.innerHTML;
     const n=applyPlan(punctPlan,ids);
