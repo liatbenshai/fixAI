@@ -1,6 +1,6 @@
 'use client';
 import {useEffect,useMemo,useState} from 'react';
-import {readParas,learnEdits,fmtTime,dateFromName,isoToHeb} from '../lib/doc.js';
+import {readParas,learnEdits,fmtTime,dateFromName,timeFromName,isoToHeb} from '../lib/doc.js';
 import {listTemplates,addTemplate,renameTemplate,replaceTemplateFile,deleteTemplate,readDocxFile,MISSING,templateIdFor,templateB64} from '../lib/templates.js';
 import {PLACEHOLDERS} from '../lib/template.js';
 import {exportWord,DEFAULT_TITLE,TITLE_PRESETS,speakerLabel} from '../lib/export.js';
@@ -37,7 +37,7 @@ function ExportWorkCard({work,settings,setSettings,rules,refreshRules,onSaveWork
   const speakers=work.speakers||[];
   // הפסקאות של התמליל, מתוך מה שנשמר במסך העבודה
   const paras=useMemo(()=>{const d=document.createElement('div');d.innerHTML=work.html||'';return readParas(d);},[work.html]);
-  const info={fName:(m0.fNameEdited&&m0.fName)||baseName(m0.audioName)||m0.fName||work.name,fLen:m0.fLen||(m0.duration?fmtTime(m0.duration,true):''),fDate:m0.fDate||(dateFromName(m0.audioName||m0.fName||'')?isoToHeb(dateFromName(m0.audioName||m0.fName||'')):''),
+  const info={recTime:m0.recTime||timeFromName(m0.audioName||m0.fName||'')||'',fName:(m0.fNameEdited&&m0.fName)||baseName(m0.audioName)||m0.fName||work.name,fLen:m0.fLen||(m0.duration?fmtTime(m0.duration,true):''),fDate:m0.fDate||(dateFromName(m0.audioName||m0.fName||'')?isoToHeb(dateFromName(m0.audioName||m0.fName||'')):''),
     order:orderOf(settings,work,m0.fOrder||''),workName:work.name,vars:varsFor(settings,work),fullNames:fullNamesFor(settings,work,speakers),
     kind:kindOf(settings,work),rangeNote:rangeNote(m0),docTitle:m0.docTitle||(wFolder&&wFolder.docTitle)||'',genders:Object.fromEntries(speakers.map(s=>[s.name,s.gender||'']))};
   function chooseTpl(v){setTplOwn(v);onSaveWork({meta:{...m0,template:v||undefined}}).catch(()=>{});}
@@ -206,6 +206,7 @@ function TemplatesCard({settings,setSettings}){
           <li><b>שדה של כמה שורות</b> (למשל {'{{נוכחים}}'}): בטופס השדות Enter מוסיף שורה, ובקובץ כל שורה יוצאת בפסקה משלה, באותו עיצוב (גם תבליטים).</li>
           <li><b>שדות:</b> בכל מקום בקובץ, גם בכותרת העליונה והתחתונה, אפשר לכתוב {PLACEHOLDERS.map(p=>'{{'+p+'}}').join(', ')}, והם יתמלאו לבד.</li>
           <li><b>תאריכים:</b> {'{{תאריך עברי}}'} ו-{'{{תאריך לועזי}}'} מחושבים לבד מתאריך אחד: כשהדף משתמש בהם, בטופס הייצוא מופיע שדה "תאריך ההקלטה" עם לוח תאריכים, ומיד לידו רואים את העברי והלועזי (למשל כ״ז בכסלו תשפ״ז ו-07.12.2026). אם לא בוחרים, נלקח התאריך שנשמר בעבודה, ואם אין, התאריך של היום.</li>
+          <li><b>שעה:</b> {'{{שעה}}'} נותן את שעת ההקלטה (למשל 11:24), כפי שהמערכת זיהתה משם הקובץ או כפי שמילאת במסך עבודה חדשה. גם "שעה:" ריק בדף קיים מתמלא לבד.</li>
           <li><b>יום בשבוע:</b> {'{{יום}}'} נותן את היום מאותו תאריך, למשל "ראשון". כך אפשר לכתוב בדף: מיום {'{{יום}}'}, {'{{תאריך עברי}}'}, {'{{תאריך לועזי}}'}.</li>
           <li><b>סעיפים והחלטות:</b> בתמליל כותבים "סעיף 1: נושא" או "החלטה סעיף מס' 1: אושר פה אחד" ולוחצים Enter. השורה הופכת לכותרת, ובייצוא היא יוצאת בסגנון "כותרת 1" או "כותרת 2" של הדף, כך שגם תוכן העניינים מתעדכן.</li>
           <li><b>שדות משלך:</b> כל שם אחר בסוגריים כפולים, כמו {'{{סוג ישיבה}}'} או {'{{מספר ישיבה}}'}, המערכת מוצאת לבד כשמעלים את הדף, ומציגה אותו למילוי בתיקייה, במסך העבודה ובסקירה. גם תווית ריקה, כמו "מספר תיק:" בלי כלום אחריה, נמצאת ומתמלאת. שדה שבשמו "תאריך" מקבל לוח תאריכים, ואם יש בשמו "עברי" הוא יוצא כתאריך עברי.</li>

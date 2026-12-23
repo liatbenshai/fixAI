@@ -17,7 +17,7 @@ import FieldsForm,{useTemplateFields} from './FieldsForm.js';
 import {varsFor,inheritedVars} from '../lib/fields.js';
 import {fullNamesFor} from '../lib/names.js';
 import {followCaretWindow} from '../lib/typewriter.js';
-import {fmtTime,dateFromName,isoToHeb} from '../lib/doc.js';
+import {fmtTime,dateFromName,timeFromName,isoToHeb} from '../lib/doc.js';
 import {convertText,numStylesOf,mergeNumStyles} from '../lib/numbers.js';
 import {typingBeforeKey,typingAfterWord,numbersOnLeave,typingOf,prePassOf} from '../lib/typing.js';
 import {rangeNote} from '../lib/range.js';
@@ -259,7 +259,7 @@ export default function FixTab({rules,settings,setSettings,refreshRules,work=nul
   }
   async function downloadDocx(){
     const warn=await exportWord({settings,paras:previewParas(),templateId:tplId,
-      info:{fName:meta.fName.trim(),fDate:meta.fDate.trim(),fLen:meta.fLen.trim(),order:orderOf(settings,work,(meta.fOrder||'').trim()).trim(),workName:work?work.name:'',rangeNote:work?rangeNote(work.meta):'',vars:work?varsFor(settings,workR.current):looseVars,fullNames:work?fullNamesFor(settings,workR.current,workR.current.speakers):null}});
+      info:{recTime:work?((work.meta||{}).recTime||timeFromName((work.meta||{}).audioName||(work.meta||{}).fName||'')||''):'',fName:meta.fName.trim(),fDate:meta.fDate.trim(),fLen:meta.fLen.trim(),order:orderOf(settings,work,(meta.fOrder||'').trim()).trim(),workName:work?work.name:'',rangeNote:work?rangeNote(work.meta):'',vars:work?varsFor(settings,workR.current):looseVars,fullNames:work?fullNamesFor(settings,workR.current,workR.current.speakers):null}});
     if(warn)setMsg(warn);
     learnNow(true);
   }
