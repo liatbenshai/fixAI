@@ -7,13 +7,14 @@ import RangeInputs from './RangeInputs.js';
 import {rangeOf,clock} from '../../lib/range.js';
 import {MODES} from './useAudioTools.js';
 import {pedalSupported} from '../../lib/pedal.js';
+import OverlapSplit from './OverlapSplit.js';
 
 // חצים כ-SVG, כדי שהדפדפן לא יהפוך אותם בכיוון ימין-לשמאל (» ו-« מתהפכים שם).
 // אחורה = חץ לימין, קדימה = חץ לשמאל, כמו הכיוון שבו הכפתור יושב על המסך.
 const Arrow=({right})=><svg width="18" height="10" viewBox="0 0 18 10" aria-hidden="true" style={{transform:right?'none':'scaleX(-1)'}}><path d="M1 1l4 4-4 4M8 1l4 4-4 4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/></svg>;
 
 export default function PlayerBar({work,onRename,file,pedal,onConnectPedal,saved,src,handle,reopen,openAudio,onPickFile,
-  cur,dur,playing,jump,toggle,rate,setRate,seekTo,err,children,onRange,isVideo,videoSize,hideVideo,setVideo,focus,onFocus,tools,volume,mode,tracksUi,spkName,spkGain=1,onSpkGain,aud={},onSlowRate}){
+  cur,dur,playing,jump,toggle,rate,setRate,seekTo,err,children,onRange,isVideo,videoSize,hideVideo,setVideo,focus,onFocus,tools,volume,mode,tracksUi,spkName,spkGain=1,onSpkGain,aud={},onSlowRate,auRef,setErr}){
   const rg=rangeOf(work.meta);
   const pct=dur?Math.min(100,cur/dur*100):0;
   return (
@@ -59,6 +60,7 @@ export default function PlayerBar({work,onRename,file,pedal,onConnectPedal,saved
               <button type="button" className={'tl'+(tools.loop.on?' on':'')} onClick={tools.toggleLoop} disabled={tools.loop.a==null||tools.loop.b==null||tools.loop.b<=tools.loop.a}>↻ לולאה</button>
               {(tools.loop.a!=null||tools.loop.b!=null)&&<button type="button" className="tl" onClick={tools.clearLoop} title="ניקוי הקטע">✕</button>}
             </span>
+            <OverlapSplit file={file} au={auRef} loop={tools.loop} cur={cur} dur={dur} setErr={setErr}/>
             <details className="eq" title="כוונון ידני של הצליל בדפדפן, בלי לשנות את הקובץ. נשמר עם ההקלטה">
               <summary>🎚 כוונון שמע{(aud.bass||aud.treble||(aud.lvl&&aud.lvl!==1))?' •':''}</summary>
               <div className="eq-box">
