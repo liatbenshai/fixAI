@@ -8,14 +8,19 @@ import {MODEL_SIZE_MB} from '../../lib/overlapRun.js';
 
 const NAMES=['דובר א\' (החזק)','דובר ב\''];
 
-export default function OverlapSplit({file,au,loop,cur,dur,setErr}){
+// התוצאה נשמרת מחוץ לרכיב, כדי שלא תיעלם אם הנגן נבנה מחדש
+const KEEP={res:null,file:null,open:false};
+export default function OverlapSplit({file,au,loop,cur,dur,setErr,tools}){
   const [st,setSt]=useState({phase:'idle',p:0,msg:''});
-  const [res,setRes]=useState(null);   // {seg,mix,srcs,single}
+  const [res,setRes0]=useState(KEEP.file===file?KEEP.res:null);   // {seg,mix,srcs,single}
+  const setRes=v=>{KEEP.res=v;KEEP.file=file;setRes0(v);};
+  const [open,setOpen0]=useState(KEEP.open);
+  const setOpen=v=>{KEEP.open=v;setOpen0(v);};
   const [now,setNow]=useState(null);   // איזה זרם מתנגן: 'mix' | 0 | 1
   const play=useRef(null),ctxR=useRef(null),abort=useRef(null);
   const stop=()=>{try{play.current&&play.current.stop();}catch(e){}play.current=null;setNow(null);};
   useEffect(()=>()=>{stop();abort.current&&abort.current.abort();try{ctxR.current&&ctxR.current.close();}catch(e){}},[]); // eslint-disable-line
-  useEffect(()=>{stop();setRes(null);setSt({phase:'idle',p:0,msg:''});},[file]); // eslint-disable-line
+  useEffect(()=>{if(KEEP.file&&KEEP.file!==file){stop();setRes(null);}setSt({phase:'idle',p:0,msg:''});},[file]); // eslint-disable-line
   if(!file)return null;
 
   const seg=pickSegment({cur,dur,loop});
@@ -30,10 +35,10 @@ export default function OverlapSplit({file,au,loop,cur,dur,setErr}){
       await rt.getSession(p=>setSt({phase:'model',p,msg:'מורידה את מודל ההפרדה (פעם אחת בלבד)'}));
       setSt({phase:'cap',p:0,msg:'קוראת את הקטע מהקובץ'});
       const mix=await rt.captureSegment(file,s.start,s.end,p=>setSt({phase:'cap',p,msg:'קוראת את הקטע מהקובץ'}),ac.signal);
-      setSt({phase:'sep',p:0,msg:'מפרידה את הקולות. זה לוקח בערך דקה לקטע של 15 שניות, והמסך ממשיך לעבוד'});
+      setSt({phase:'sep',p:0,msg:'מפרידה את הקולות'});
       await new Promise(r=>setTimeout(r,50));
-      const out=await rt.separate(mix);
-      setRes({seg:s,mix,srcs:out.srcs,single:out.single});setSt({phase:'done',p:1,msg:''});
+      const out=await rt.separate(mix,null,p=>setSt({phase:'sep',p,msg:'מפרידה את הקולות'}));
+      setRes({seg:s,mix,srcs:out.srcs,single:out.single});setSt({phase:'done',p:1,msg:''});setOpen(true);
     }catch(e){
       setSt({phase:'idle',p:0,msg:''});
       if(e&&e.message!=='בוטל')setErr&&setErr('ההפרדה נכשלה: '+(e.message||e));
@@ -52,14 +57,19 @@ export default function OverlapSplit({file,au,loop,cur,dur,setErr}){
   };
   const busy=st.phase!=='idle'&&st.phase!=='done';
   return (
-    <details className="eq ovl" title="מפרידה קטע קצר שבו שניים מדברים יחד, לשני קולות שאפשר להשמיע בנפרד. הכל קורה בדפדפן וההקלטה לא יוצאת מהמחשב">
+    <details className="eq ovl" open={open} onToggle={e=>setOpen(e.currentTarget.open)} title="מפרידה קטע קצר שבו שניים מדברים יחד, לשני קולות שאפשר להשמיע בנפרד. הכל קורה בדפדפן וההקלטה לא יוצאת מהמחשב">
       <summary>🗣 הפרדת קולות חופפים{res?' •':''}</summary>
       <div className="eq-box ovl-box" dir="rtl">
-        <div>קטע: <b dir="ltr">{clock(seg.start)}–{clock(seg.end)}</b>{seg.capped?' (קוצר ל-'+SEG_MAX+' שניות)':''}.
-          {' '}אפשר לסמן קטע עם "התחלה" ו"סוף" לפני הלחיצה. בלי סימון, זה הקטע שמהמקום הנוכחי.</div>
+        <div><b>איך מסמנים קטע:</b> מנגנים עד תחילת החפיפה ולוחצים "סימון התחלה", ממשיכים עד סופה ולוחצים "סימון סוף". בלי סימון, לוקחים 8 שניות מהמקום הנוכחי.</div>
+        {tools&&<div className="ovl-btns">
+          <button type="button" className="tl" onClick={tools.setA}>סימון התחלה{tools.loop.a!=null?' '+clock(tools.loop.a):''}</button>
+          <button type="button" className="tl" onClick={tools.setB}>סימון סוף{tools.loop.b!=null?' '+clock(tools.loop.b):''}</button>
+          {(tools.loop.a!=null||tools.loop.b!=null)&&<button type="button" className="tl" onClick={tools.clearLoop}>ניקוי</button>}
+        </div>}
+        <div>הקטע שיופרד: <b dir="ltr">{clock(seg.start)}–{clock(seg.end)}</b>{seg.capped?' (קוצר ל-'+SEG_MAX+' שניות)':''}. זה איטי: כמה דקות לקטע של 10 שניות, והמסך ממשיך לעבוד.</div>
         {busy?<>
-          <div>{st.msg}{st.phase!=='sep'?' '+Math.round(st.p*100)+'%':''}</div>
-          <progress value={st.phase==='sep'?undefined:st.p} max={1}/>
+          <div>{st.msg}{' '+Math.round(st.p*100)+'%'}</div>
+          <progress value={st.p} max={1}/>
           <button type="button" className="tl" onClick={cancel}>ביטול</button>
         </>:<button type="button" className="tl" onClick={run} disabled={!seg.ok}>הפרדה של הקטע הזה</button>}
         {res&&<div className="ovl-res">
