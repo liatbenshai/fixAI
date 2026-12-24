@@ -24,6 +24,7 @@ import {renumber,cleanHtml,paraOf,spOf,textBefore,textAfter,bodyText,tidyLead,ca
 import {handleTab,handleEnter,handleBackspace} from './work/editorKeys.js';
 import PreCheckCard from './work/PreCheck.js';
 import {useLastPosition} from './work/useLastPosition.js';
+import {useWorkTimer} from './work/useWorkTimer.js';
 import {useSpeakerOps} from './work/speakers/useSpeakerOps.js';
 import {useSamples} from './work/speakers/useSamples.js';
 import {useVerify} from './work/speakers/useVerify.js';
@@ -204,6 +205,7 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
   /* ---------- המקום האחרון: הקלטה וסמן, לכל עבודה (בענן, וגם במחשב הזה למקרה שהחלון נסגר) ---------- */
   const lastCaret=useRef(null);
   const {lpKey,here,audioRestored,track,posOut,lastPosOf,savePos,restorePos,workR}=useLastPosition({ed,au,work,onSave,setMsg,focusPct:()=>focusPct(),toLine:(...a)=>toLine(...a)});
+  useWorkTimer({work,au,onSave});
   useEffect(()=>{
     const onSel=()=>{const g=getSelection();if(ed.current&&g.rangeCount&&ed.current.contains(g.anchorNode)){track();lastCaret.current=g.getRangeAt(0).cloneRange();pickActive();selRange.current=g.isCollapsed?null:g.getRangeAt(0).cloneRange();}};
     document.addEventListener('selectionchange',onSel);

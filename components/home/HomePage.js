@@ -6,7 +6,7 @@ import {listWorks,deleteWork,updateWork} from '../../lib/db.js';
 import {fmtTime} from '../../lib/doc.js';
 import {foldersOf,newFolderId} from '../../lib/folders.js';
 import {listTemplates} from '../../lib/templates.js';
-import {isDone,workPct,remainSec,folderStats,dueInfo} from '../../lib/progress.js';
+import {isDone,workPct,remainSec,folderStats,dueInfo,workSecOf,fmtWork,workRatio} from '../../lib/progress.js';
 import {finishWork,purgeOld} from '../../lib/finish.js';
 import {NewWork,FolderForm,folderSummary} from '../NewWork.js';
 import BulkUpload from '../BulkUpload.js';
@@ -111,13 +111,14 @@ export default function HomePage({rules,settings,setSettings,refreshRules,curren
           {msg&&<p className="hint" style={{color:'var(--primary-dark)'}}>{msg}</p>}
           {err&&<p className="err">{err}</p>}
           {!list.length?<p className="empty">אין כרגע קבצים פתוחים בתיקייה.</p>:
-          <table className="fv-table"><thead><tr><th>שם</th><th>אורך</th><th>ביצוע</th><th>נשאר לתקן</th><th>יעד</th><th>עודכן</th><th></th></tr></thead><tbody>
+          <table className="fv-table"><thead><tr><th>שם</th><th>אורך</th><th>ביצוע</th><th>נשאר לתקן</th><th>זמן עבודה</th><th>יעד</th><th>עודכן</th><th></th></tr></thead><tbody>
             {list.map(w=>{const p=workPct(w);const m=w.meta||{};return (
               <tr key={w.id} className={w.id===currentId?'cur':''}>
                 <td><b style={{fontWeight:500}}>{w.name}</b>{m.audioName&&<small className="cnt" style={{display:'block'}}>{m.audioName}</small>}</td>
                 <td className="cnt">{m.fLen||''}</td>
                 <td className="pct-cell"><Bar pct={p}/><small>{p==null?'—':p+'%'}</small></td>
                 <td className="cnt">{remainSec(w)==null?'—':fmtTime(remainSec(w),true)}</td>
+                <td className="cnt" title="זמן עבודה בפועל מול אורך ההקלטה">{workSecOf(w)?fmtWork(workSecOf(w)):''}{workRatio(w)!=null&&<small style={{display:'block'}}>פי {workRatio(w)} מהאורך</small>}</td>
                 <td><input type="date" className="due-date" value={m.due||''} onChange={e=>setMeta(w,{due:e.target.value})} title="תאריך יעד לקובץ"/></td>
                 <td className="cnt">{new Date(w.updated_at).toLocaleString('he-IL',{dateStyle:'short',timeStyle:'short'})}</td>
                 <td style={{whiteSpace:'nowrap'}}>
