@@ -27,3 +27,13 @@ test('וואטסאפ באנגלית עם מקף צמוד',()=>{
 test('המנוע מחיל את הכללים',()=>{
   assert.match(run('שלחתי בוואטסאפ. נכון? אני כאילו הלכתי.'),/ב-WhatsApp, נכון\?.*אני, כאילו, הלכתי/);
 });
+
+import {glueLatin} from '../lib/spoken.js';
+test('אות יחס לפני מילה לועזית תמיד עם מקף',()=>{
+  assert.strictEqual(glueLatin('שלחתי בWhatsApp והPDF, שiPhone'),'שלחתי ב-WhatsApp וה-PDF, ש-iPhone');
+  assert.strictEqual(glueLatin('Hello world ב-WhatsApp'),'Hello world ב-WhatsApp');
+});
+test('כלל קבוע שמחליף וואטסאפ ב-WhatsApp משאיר מקף עם תחילית',()=>{
+  const out=stripAll(runPipeline('Speaker 1: (0:03) : שלחתי בוואטסאפ ומהוואטסאפ',{opts:{optSpoken:false},params:{},year:'2026',speakerMap:{},genderMap:{},alwaysRules:[{find:'וואטסאפ',replace:'WhatsApp',word:true}],learnFn:null}).lines[0].content);
+  assert.match(out,/ב-WhatsApp ומה-WhatsApp/);
+});
