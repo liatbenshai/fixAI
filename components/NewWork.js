@@ -69,6 +69,7 @@ export function NewWork({rules,settings,setSettings,folderId,onCreated,onCancel}
   const [manual,setManual]=useState({});   // שינויים ידניים בשיוך: orig -> {name, gender}
   const [busy,setBusy]=useState(false);
   const [showSum,setShowSum]=useState(false);
+  const [absent,setAbsent]=useState([]);   // שמות מהרשימה שסומנו בסיכום כנעדרים
   const [err,setErr]=useState('');
 
   function gotName(fname){
@@ -125,6 +126,23 @@ export function NewWork({rules,settings,setSettings,folderId,onCreated,onCancel}
     const c=names.find(x=>x.name.trim()===val);
     setManual(m=>({...m,[orig]:{name:val,gender:c?c.gender:(rows.find(r=>r.orig===orig)||{}).gender||''}}));
   };
+
+  // פעולות מהירות מסיכום ההקלטה
+  function addNameFor(orig,nm,gender){
+    setClient(cs=>[...cs.filter(c=>c.name.trim()||(c.full||'').trim()),{name:nm,gender:gender||''}]);
+    setManual(m=>({...m,[orig]:{name:nm,gender:gender||''}}));
+  }
+  function markAbsent(nm){
+    setAbsent(a=>a.includes(nm)?a:[...a,nm]);
+    const f=nwFields.find(x=>/חסרים|נעדרים/.test(x.name));
+    if(f){const c=names.find(x=>x.name.trim()===nm);const line=(c&&c.full)||nm;
+      setWVars(v=>({...v,[f.name]:[(v[f.name]||'').trim(),line].filter(Boolean).join('\n')}));}
+  }
+  function moveToFolder(id){
+    chooseFolder(id);const f=folders.find(x=>x.id===id);
+    if(f&&(f.client||[]).length)setClient(f.client.map(c=>({...c})));
+    setManual({});setAbsent([]);
+  }
 
   // הדוברים של הלקוח ורשימות האנשים (נוכחים, משתתפים...) נשמרים בתיקייה לעבודה הבאה
   function saveFolder(){
@@ -266,6 +284,8 @@ export function NewWork({rules,settings,setSettings,folderId,onCreated,onCancel}
         </div>
       </div>
       {showSum&&<RecSummary raw={raw} rows={rows} names={names} prevNames={prevPeople.map(c=>c.name)} duration={audio?audio.duration:null} busy={busy}
+        folders={folders} folderId={folder} absent={absent} audioFile={audio?audio.file:null}
+        onPick={pickName} onAddName={addNameFor} onAbsent={markAbsent} onFolder={moveToFolder}
         onGo={async()=>{await go();setShowSum(false);}} onBack={()=>setShowSum(false)}/>}
     </div>
   );

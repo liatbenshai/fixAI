@@ -464,3 +464,11 @@ body.ws-focus .tabs,body.ws-focus .update-banner{display:none}
 .tl.on{background:#4fe0c5;color:#0e3534;border-color:#4fe0c5}
 .ws.focus .player.mini .pl-tools{display:none}
 details.learned .tag{font-size:11px;background:#eef1f6;color:#455;border-radius:8px;padding:0 6px;margin-inline-end:2px}
+
+/* סיכום ההקלטה: בעיות עם פתרון בלחיצה */
+.rs-list{margin:6px 0 0;padding:0;list-style:none}
+.rs-issue{padding:8px 10px;margin-bottom:6px;border:1px solid var(--line,#d8dee6);border-radius:10px}
+.rs-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:6px}
+.rs-add{display:inline-flex;gap:4px;align-items:center}
+.rs-add input{width:150px}
+.rs-done{opacity:.65}
