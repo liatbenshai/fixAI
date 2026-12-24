@@ -7,13 +7,14 @@ import RangeInputs from './RangeInputs.js';
 import {rangeOf,clock} from '../../lib/range.js';
 import {MODES} from './useAudioTools.js';
 import {pedalSupported} from '../../lib/pedal.js';
+import {SOLO_MODES} from '../../lib/soloSpeaker.js';
 
 // חצים כ-SVG, כדי שהדפדפן לא יהפוך אותם בכיוון ימין-לשמאל (» ו-« מתהפכים שם).
 // אחורה = חץ לימין, קדימה = חץ לשמאל, כמו הכיוון שבו הכפתור יושב על המסך.
 const Arrow=({right})=><svg width="18" height="10" viewBox="0 0 18 10" aria-hidden="true" style={{transform:right?'none':'scaleX(-1)'}}><path d="M1 1l4 4-4 4M8 1l4 4-4 4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/></svg>;
 
 export default function PlayerBar({work,onRename,file,pedal,onConnectPedal,saved,src,handle,reopen,openAudio,onPickFile,
-  cur,dur,playing,jump,toggle,rate,setRate,seekTo,err,children,onRange,isVideo,videoSize,hideVideo,setVideo,focus,onFocus,tools,volume,mode,tracksUi,spkName,spkGain=1,onSpkGain,aud={},onSlowRate}){
+  cur,dur,playing,jump,toggle,rate,setRate,seekTo,err,children,onRange,isVideo,videoSize,hideVideo,setVideo,focus,onFocus,tools,volume,mode,tracksUi,spkName,spkGain=1,onSpkGain,solo,onSolo,onSoloMode,onTurn,aud={},onSlowRate}){
   const rg=rangeOf(work.meta);
   const pct=dur?Math.min(100,cur/dur*100):0;
   return (
@@ -49,6 +50,12 @@ export default function PlayerBar({work,onRename,file,pedal,onConnectPedal,saved
             {spkName&&onSpkGain&&<label className="spk-gain" title={'עוצמה נפרדת לדובר הזה בלבד ('+spkName+'). היא נשמרת עם התמליל ומתחלפת לבד בכל מעבר בין דוברים'}>
               <span>{spkName} ×{spkGain.toFixed(1)}</span>
               <input type="range" min={0.5} max={4} step={0.1} value={spkGain} onChange={e=>onSpkGain(+e.target.value)} onDoubleClick={()=>onSpkGain(1)} aria-label={'עוצמה של '+spkName}/></label>}
+            {onSolo&&(spkName||solo)&&<span className="tl-grp" title="מאזינים לדובר אחד בלבד, לפי חותמות הזמן של הפסקאות. קולות שמדברים באותו רגע לא ניתנים להפרדה">
+              <button type="button" className={'tl'+(solo?' on':'')} onClick={()=>onSolo()} title="רק הדובר הזה (Alt+D). לחיצה נוספת חוזרת לשמוע את כולם">{solo?'🎧 רק '+solo.name+' ✕':'🎧 רק '+spkName}</button>
+              {solo&&<select className="rate" value={solo.mode} onChange={e=>onSoloMode(e.target.value)} title="מה לעשות עם שאר הדוברים">{SOLO_MODES.map(([v,l])=><option key={v} value={v}>{l}</option>)}</select>}
+              <button type="button" className="tl" onClick={()=>onTurn(-1)} title="הקטע הקודם של אותו דובר (Alt+M)">⏮ קודם</button>
+              <button type="button" className="tl" onClick={()=>onTurn(1)} title="הקטע הבא של אותו דובר (Alt+N)">הבא ⏭</button>
+            </span>}
             <button type="button" className={'tl'+(aud.slowOn?' on':'')} onClick={tools.toggleSlow} title={'האטה זמנית בקטע קשה, בלי לשנות את גובה הקול (Alt+S). לחיצה נוספת חוזרת למהירות הרגילה'}>🐢 האטה ×{(aud.slowRate||0.7).toFixed(2).replace(/0$/,'')}</button>
             {aud.slowOn&&onSlowRate&&<label title="כמה להאט"><input type="range" min={0.3} max={0.95} step={0.05} value={aud.slowRate||0.7} onChange={e=>onSlowRate(+e.target.value)} aria-label="מהירות ההאטה"/></label>}
             <select className="rate" value={mode} onChange={e=>tools.setMode(e.target.value)} title="שיפור איכות השמע בדפדפן, בלי לשנות את הקובץ: הגברת דיבור מסננת רעשים נמוכים ומחזקת קטעים שקטים. ניקוי רעשים מוסיף גם הנמכה של הרעש בין המשפטים">

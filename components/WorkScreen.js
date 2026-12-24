@@ -51,6 +51,7 @@ import {matches} from '../lib/shortcuts.js';
 import useAudioTools from './work/useAudioTools.js';
 import {effectiveRate,clampSlow,clampEq,clampLvl,packAud,unpackAud,sameAud} from '../lib/audioPrefs.js';
 import {gainOf,withGain} from '../lib/speakerGain.js';
+import {soloFactor,soloAction,nextTurn,prevTurn} from '../lib/soloSpeaker.js';
 import useTracks from './work/useTracks.js';
 import TracksBar from './work/TracksBar.js';
 import useFinalCheck from './work/FinalCheck.js';
@@ -67,6 +68,9 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
   const spRef=useRef(speakers);spRef.current=speakers;
   const [counts,setCounts]=useState({});const [verCounts,setVerCounts]=useState({});const [unsureCounts,setUnsureCounts]=useState({});
   const [src,setSrc]=useState(null);
+  const [solo,setSolo]=useState(null);       // {name,mode}: שומעים רק דובר אחד (דילוג על האחרים או הנמכתם)
+  const soloR=useRef(null);soloR.current=solo;
+  const spkCache=useRef(null);
   const [nowSpk,setNowSpk]=useState('');   // הדובר שמדבר עכשיו בהקלטה (לעוצמה לפי דובר)
   const [file,setFile]=useState(null);
   const [noPic,setNoPic]=useState(false);   // קובץ וידאו בלי תמונה (למשל mp4 של קול בלבד): מנגנים בלי חלון וידאו
@@ -284,6 +288,23 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
     }
     return (timesCache.current={ps,ts,end});
   }
+  // הדובר של כל פסקה (פסקה בלי תווית יורשת מהקודמת), נשמר כל עוד חותמות הזמן לא השתנו
+  function spkOfPara(p){let q=p;while(q){const b=q.querySelector&&q.querySelector('b.sp');if(b){const n=b.textContent.replace(/:\s*$/,'').trim();if(n)return n;}q=q.previousElementSibling;}return '';}
+  function spks(){const T=times();if(spkCache.current&&spkCache.current.T===T)return spkCache.current.arr;const arr=T.ps.map(spkOfPara);spkCache.current={T,arr};return arr;}
+  const curIdx=()=>{const {ps}=times();return nowP.current?ps.indexOf(nowP.current):-1;};
+  // קפיצה לתור הבא או הקודם של אותו דובר (של הנבחר, ואם אין בחירה של זה שמדבר עכשיו)
+  function jumpTurn(dir){
+    const arr=spks(),cur=curIdx(),name=(soloR.current&&soloR.current.name)||nowSpk;
+    if(!name){setMsg('אין דובר מזוהה בנקודה הזאת.');return;}
+    const i=dir>0?nextTurn(arr,cur,name):prevTurn(arr,cur,name);
+    if(i<0){setMsg(dir>0?'אין עוד קטעים של '+name+' אחרי הנקודה הזאת.':'אין קטע קודם של '+name+'.');return;}
+    seekTo(times().ts[i]);
+  }
+  function toggleSolo(name){
+    if(solo&&(!name||solo.name===name)){setSolo(null);setMsg('חזרנו לשמוע את כולם.');return;}
+    const n=name||nowSpk;if(!n){setMsg('אין דובר מזוהה בנקודה הזאת.');return;}
+    setSolo({name:n,mode:(solo&&solo.mode)||'skip'});
+  }
   function onTime(){
     const x=a();if(!x)return;setCur(x.currentTime);
     {const r=rangeNow();if(r&&!x.paused&&r.end!=null&&x.currentTime>=r.end){x.pause();x.currentTime=r.end;setMsg('ההשמעה נעצרה בסוף הטווח שהוגדר לתמלול');}}
@@ -291,6 +312,11 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
     const {ps,ts}=times();
     let i=-1;for(let k=0;k<ts.length;k++){if(ts[k]<=x.currentTime+0.05)i=k;else break;}
     const p=ps[i]||null;
+    if(soloR.current&&!x.paused&&i>=0){
+      const act=soloAction(spks(),i,soloR.current);
+      if(act.type==='jump'){const t=times().ts[act.index];if(t!=null&&t>x.currentTime){x.currentTime=clampT(t);return;}}
+      else if(act.type==='end'){x.pause();setMsg('אין עוד קטעים של '+soloR.current.name+'.');return;}
+    }
     if(p!==nowP.current){
       const old=nowP.current;
       // השמעה עברה בטבעיות מפסקה צהובה (לבדיקת דובר) לפסקה הבאה בלי שנגעת בה: הדובר והטקסט אושרו, הסימון יורד
@@ -979,7 +1005,7 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
   },[focusOn]);
   const setPlayerP=patch=>setSettings({player:{...(settings.player||{}),...patch}});
   const fcheck=useFinalCheck({ed,au,src,settings,setSettings,paraTimes:times,seekTo,dirty,recount,setMsg,rangeStart:()=>{const r=rangeNow();return r?r.start:0;}});
-  const tools=useAudioTools({au,src,volume:P.volume==null?1:+P.volume,mode:P.audioMode||(P.boost?'speech':'off'),spk:gainOf(P.spGain,nowSpk),bass:clampEq(P.bass),treble:clampEq(P.treble),lvl:clampLvl(P.lvl==null?1:P.lvl),slowOn:!!P.slowOn,setPlayer:setPlayerP});
+  const tools=useAudioTools({au,src,volume:P.volume==null?1:+P.volume,mode:P.audioMode||(P.boost?'speech':'off'),spk:gainOf(P.spGain,nowSpk)*soloFactor(solo,nowSpk),bass:clampEq(P.bass),treble:clampEq(P.treble),lvl:clampLvl(P.lvl==null?1:P.lvl),slowOn:!!P.slowOn,setPlayer:setPlayerP});
   // שמע שזוכר את ההקלטה: ההגדרות נשמרות ב-work.meta.aud וחוזרות כשפותחים אותה שוב
   const audLoaded=useRef(null);
   useEffect(()=>{
@@ -1007,6 +1033,9 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
       else if(matches(st,'loopToggle',e)){e.preventDefault();t.toggleLoop();}
       else if(matches(st,'audioSpeech',e)){e.preventDefault();t.setMode(m==='speech'?'off':'speech');}
       else if(matches(st,'slowToggle',e)){e.preventDefault();t.toggleSlow();}
+      else if(matches(st,'soloToggle',e)){e.preventDefault();toggleSolo();}
+      else if(matches(st,'spkNext',e)){e.preventDefault();jumpTurn(1);}
+      else if(matches(st,'spkPrev',e)){e.preventDefault();jumpTurn(-1);}
       else if(matches(st,'audioClean',e)){e.preventDefault();t.setMode(m==='clean'?'off':'clean');}
     };
     window.addEventListener('keydown',h);return ()=>window.removeEventListener('keydown',h);
@@ -1025,7 +1054,7 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
   const vprops=isVid?{className:'pl-video vs-'+vsize+((noPic||P.hideVideo)?' off':''),playsInline:true,onClick:toggle,title:'לחיצה: הפעלה ועצירה'}:{};
   return (
     <div className={'ws'+(focusOn?' focus':'')}>
-      <PlayerBar tools={tools} aud={{bass:clampEq(P.bass),treble:clampEq(P.treble),lvl:clampLvl(P.lvl==null?1:P.lvl),slowOn:!!P.slowOn,slowRate:clampSlow(P.slowRate)}} onSlowRate={v=>setPlayerP({slowRate:clampSlow(v)})} spkName={nowSpk} spkGain={gainOf(P.spGain,nowSpk)} onSpkGain={v=>setPlayerP({spGain:withGain(P.spGain,nowSpk,v)})} volume={P.volume==null?1:+P.volume} mode={P.audioMode||(P.boost?'speech':'off')} focus={focusOn} onFocus={()=>setFocus(!focusOn)} work={work} onRename={v=>onSave({name:v}).catch(()=>{})} file={file} pedal={pedal} onConnectPedal={()=>connectPedal().catch(e=>setErr(e.message))}
+      <PlayerBar tools={tools} aud={{bass:clampEq(P.bass),treble:clampEq(P.treble),lvl:clampLvl(P.lvl==null?1:P.lvl),slowOn:!!P.slowOn,slowRate:clampSlow(P.slowRate)}} onSlowRate={v=>setPlayerP({slowRate:clampSlow(v)})} spkName={nowSpk} solo={solo} onSolo={toggleSolo} onSoloMode={m=>setSolo(v=>v?{...v,mode:m}:v)} onTurn={jumpTurn} spkGain={gainOf(P.spGain,nowSpk)} onSpkGain={v=>setPlayerP({spGain:withGain(P.spGain,nowSpk,v)})} volume={P.volume==null?1:+P.volume} mode={P.audioMode||(P.boost?'speech':'off')} focus={focusOn} onFocus={()=>setFocus(!focusOn)} work={work} onRename={v=>onSave({name:v}).catch(()=>{})} file={file} pedal={pedal} onConnectPedal={()=>connectPedal().catch(e=>setErr(e.message))}
         saved={saved} src={src} handle={handle} reopen={reopen} openAudio={openAudio} onPickFile={loadFile}
         cur={cur} dur={dur} playing={playing} jump={jump} toggle={toggle} rate={P.rate||1}
         setRate={v=>setSettings({player:{...(settings.player||{}),rate:v}})} isVideo={isVid&&!noPic} videoSize={vsize} hideVideo={!!P.hideVideo}
