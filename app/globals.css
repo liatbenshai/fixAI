@@ -457,6 +457,10 @@ body.ws-focus .tabs,body.ws-focus .update-banner{display:none}
 .pl-tools{display:flex;gap:10px;justify-content:center;align-items:center;flex-wrap:wrap;padding-bottom:8px;font-size:.8rem}
 .pl-tools label{display:inline-flex;align-items:center;gap:6px}
 .pl-tools input[type=range]{width:90px}
+.pl-tools details.eq{position:relative}
+.pl-tools details.eq summary{cursor:pointer;list-style:none;padding:2px 8px;border:1px solid #ffffff44;border-radius:6px}
+.pl-tools .eq-box{position:absolute;z-index:30;top:130%;inset-inline-start:0;display:flex;flex-direction:column;gap:8px;padding:10px 12px;background:#1f2530;color:#fff;border:1px solid #ffffff44;border-radius:8px;min-width:230px;box-shadow:0 6px 20px #0006}
+.pl-tools .eq-box label{display:flex;justify-content:space-between;gap:10px}
 .tl-grp{display:inline-flex;gap:4px}
 .tl{background:#123a3a;color:#e8f4f3;border:1px solid #3d6f6c;border-radius:14px;padding:3px 10px;font-family:'Heebo';font-size:.8rem;cursor:pointer}
 .tl:hover:not(:disabled){background:#1a4b4a}
