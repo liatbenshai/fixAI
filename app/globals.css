@@ -535,3 +535,10 @@ details.learned .tag{font-size:11px;background:#eef1f6;color:#455;border-radius:
 .fcheck .fc-sum{margin:8px 0}
 .fcheck .fc-lead select{font:inherit}
 [data-theme=night] .fcheck .fc-text mark{background:#2a2238}
+/* דף הבית: פלטת הצבעים החמה של ההצעה (קרם וירוק), רק בדף הזה ולא משנה ערכת עיצוב בשאר המסכים */
+body:has(.home2){background:#f6f4ef}
+.home2{--bg:#f6f4ef;--panel:#fff;--line:#e4e0d6;--muted:#7a766b;--primary:#2f5d50;--primary-dark:#2f5d50}
+.home2 .card{border:1px solid #e4e0d6;box-shadow:none;border-radius:18px}
+.home2 .card h2{border:0;color:#2b2a27;font-family:'Heebo',Arial,sans-serif}
+.home2 .btn-primary{background:#2f5d50;color:#fff}
+.home2 .btn-ghost{background:#fff;border:1px solid #d9d4c7;color:#2b2a27}
