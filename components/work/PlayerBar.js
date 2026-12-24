@@ -13,7 +13,7 @@ import {pedalSupported} from '../../lib/pedal.js';
 const Arrow=({right})=><svg width="18" height="10" viewBox="0 0 18 10" aria-hidden="true" style={{transform:right?'none':'scaleX(-1)'}}><path d="M1 1l4 4-4 4M8 1l4 4-4 4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/></svg>;
 
 export default function PlayerBar({work,onRename,file,pedal,onConnectPedal,saved,src,handle,reopen,openAudio,onPickFile,
-  cur,dur,playing,jump,toggle,rate,setRate,seekTo,err,children,onRange,isVideo,videoSize,hideVideo,setVideo,focus,onFocus,tools,volume,mode}){
+  cur,dur,playing,jump,toggle,rate,setRate,seekTo,err,children,onRange,isVideo,videoSize,hideVideo,setVideo,focus,onFocus,tools,volume,mode,tracksUi}){
   const rg=rangeOf(work.meta);
   const pct=dur?Math.min(100,cur/dur*100):0;
   return (
@@ -54,7 +54,8 @@ export default function PlayerBar({work,onRename,file,pedal,onConnectPedal,saved
               <button type="button" className={'tl'+(tools.loop.on?' on':'')} onClick={tools.toggleLoop} disabled={tools.loop.a==null||tools.loop.b==null||tools.loop.b<=tools.loop.a}>↻ לולאה</button>
               {(tools.loop.a!=null||tools.loop.b!=null)&&<button type="button" className="tl" onClick={tools.clearLoop} title="ניקוי הקטע">✕</button>}
             </span>
-          </div>}</>}
+          </div>}
+          {tracksUi}</>}
         {src&&rg&&<div className="pl-range" style={{margin:'4px 0'}}>
           <RangeInputs compact key={work.id+'|'+(rg?rg.start+'-'+rg.end:'')} getCur={()=>cur} range={rg} onChange={onRange}/>
           {rg&&<div className="pl-meta" style={{color:'#ffd27a',fontWeight:600}} dir="rtl">⚠ תמלול חלקי: ההשמעה מוגבלת ל-{clock(rg.start)} עד {rg.end!=null?clock(rg.end):'סוף ההקלטה'} ונעצרת בסיום הטווח</div>}

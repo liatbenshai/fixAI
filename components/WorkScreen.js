@@ -48,6 +48,8 @@ import {loadDict,isWord,addOkWords} from '../lib/hebDict.js';
 import {isVideoFile,visualOf,formatVisual,insertAfterIndex} from '../lib/visual.js';
 import {matches} from '../lib/shortcuts.js';
 import useAudioTools from './work/useAudioTools.js';
+import useTracks from './work/useTracks.js';
+import TracksBar from './work/TracksBar.js';
 import useFinalCheck from './work/FinalCheck.js';
 import {onPedal,onPedalStatus,autoConnectPedal,connectPedal,DEFAULT_PLAYER} from '../lib/pedal.js';
 
@@ -973,6 +975,14 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
     window.addEventListener('keydown',h);return ()=>window.removeEventListener('keydown',h);
   },[]);
   const isVid=isVideoFile(file);
+  const tr=useTracks({au,work,onSave,isVid,setErr});
+  const TrRef=useRef(tr);TrRef.current=tr;
+  useEffect(()=>{
+    const h=e=>{const st=SetRef.current;
+      if(matches(st,'trackNext',e)){e.preventDefault();TrRef.current.cycle(1);}
+      else if(matches(st,'trackMain',e)){e.preventDefault();TrRef.current.switchTo('main');}};
+    window.addEventListener('keydown',h);return ()=>window.removeEventListener('keydown',h);
+  },[]);
   const Media=isVid?'video':'audio';
   const vsize=P.videoSize||'m';
   const vprops=isVid?{className:'pl-video vs-'+vsize+((noPic||P.hideVideo)?' off':''),playsInline:true,onClick:toggle,title:'לחיצה: הפעלה ועצירה'}:{};
@@ -982,8 +992,9 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
         saved={saved} src={src} handle={handle} reopen={reopen} openAudio={openAudio} onPickFile={loadFile}
         cur={cur} dur={dur} playing={playing} jump={jump} toggle={toggle} rate={P.rate||1}
         setRate={v=>setSettings({player:{...(settings.player||{}),rate:v}})} isVideo={isVid&&!noPic} videoSize={vsize} hideVideo={!!P.hideVideo}
-        setVideo={patch=>setSettings({player:{...(settings.player||{}),...patch}})} seekTo={seekTo} err={err} onRange={setRange}>
-        <Media ref={au} src={src||undefined} preload="auto" {...vprops} onTimeUpdate={onTime} onPlay={()=>setPlaying(true)} onPause={()=>{setPlaying(false);setTimeout(()=>savePos(true),50);}}
+        setVideo={patch=>setSettings({player:{...(settings.player||{}),...patch}})} seekTo={seekTo} err={err} onRange={setRange}
+        tracksUi={<TracksBar tr={tr} mainName={file&&file.name} mainDur={dur}/>}>
+        <Media ref={au} src={tr.activeUrl||src||undefined} preload="auto" {...vprops} onTimeUpdate={onTime} onPlay={()=>setPlaying(true)} onPause={()=>{setPlaying(false);setTimeout(()=>savePos(true),50);}}
           onLoadedMetadata={e=>{if(e.target.videoWidth===0&&isVid)setNoPic(true);if(isFinite(e.target.duration)){setDur(e.target.duration);audioMeta(e.target.duration);}e.target.playbackRate=+P.rate||1;timesCache.current=null;
             if(!audioRestored.current){audioRestored.current=true;const lp=lastPosOf();if(lp&&lp.t&&lp.t<(e.target.duration||1e9))e.target.currentTime=lp.t;{const r=rangeNow();if(r&&(e.target.currentTime<r.start||(r.end!=null&&e.target.currentTime>r.end)))e.target.currentTime=r.start;}}}}
           onError={()=>src&&setErr('הדפדפן לא מצליח לנגן את הקובץ הזה. אם זה WMA, צריך להמיר אותו ל-MP3 או M4A.')}/>

@@ -463,6 +463,11 @@ body.ws-focus .tabs,body.ws-focus .update-banner{display:none}
 .tl:disabled{opacity:.45;cursor:default}
 .tl.on{background:#4fe0c5;color:#0e3534;border-color:#4fe0c5}
 .ws.focus .player.mini .pl-tools{display:none}
+.pl-tracks{display:flex;gap:6px;justify-content:center;align-items:center;flex-wrap:wrap;padding-bottom:8px;font-size:.8rem}
+.pl-tracks .pt-lbl{color:#a9d3cf}.pl-tracks .tl.miss{border-style:dashed;color:#ffd27a}.pl-tracks .pt-off{color:#ffd27a;font-weight:600}
+.pt-sync{flex-basis:100%;display:flex;flex-direction:column;gap:6px;align-items:center;color:#a9d3cf;text-align:center}
+.pt-btns{display:flex;gap:4px;flex-wrap:wrap;justify-content:center}
+.ws.focus .player.mini .pl-tracks{display:none}
 details.learned .tag{font-size:11px;background:#eef1f6;color:#455;border-radius:8px;padding:0 6px;margin-inline-end:2px}
 
 /* סיכום ההקלטה: בעיות עם פתרון בלחיצה */
