@@ -13,7 +13,7 @@ import {pedalSupported} from '../../lib/pedal.js';
 const Arrow=({right})=><svg width="18" height="10" viewBox="0 0 18 10" aria-hidden="true" style={{transform:right?'none':'scaleX(-1)'}}><path d="M1 1l4 4-4 4M8 1l4 4-4 4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/></svg>;
 
 export default function PlayerBar({work,onRename,file,pedal,onConnectPedal,saved,src,handle,reopen,openAudio,onPickFile,
-  cur,dur,playing,jump,toggle,rate,setRate,seekTo,err,children,onRange,isVideo,videoSize,hideVideo,setVideo,focus,onFocus,tools,volume,mode,tracksUi,spkName,spkGain=1,onSpkGain}){
+  cur,dur,playing,jump,toggle,rate,setRate,seekTo,err,children,onRange,isVideo,videoSize,hideVideo,setVideo,focus,onFocus,tools,volume,mode,tracksUi,spkName,spkGain=1,onSpkGain,aud={},onSlowRate}){
   const rg=rangeOf(work.meta);
   const pct=dur?Math.min(100,cur/dur*100):0;
   return (
@@ -40,7 +40,7 @@ export default function PlayerBar({work,onRename,file,pedal,onConnectPedal,saved
             <button className="pbtn play" onClick={toggle} title="הפעלה ועצירה">{playing?'❚❚':'▶'}</button>
             {[5,10,15].map(s=><button key={'f'+s} className="pbtn" onClick={()=>jump(s)} title={'קדימה (שמאלה) '+s+' שניות'}><Arrow/><small>{s}s</small></button>)}
             <select className="rate" value={String(rate)} onChange={e=>setRate(+e.target.value)} title="מהירות">
-              {[0.5,0.6,0.7,0.8,0.9,1,1.1,1.2,1.3,1.5,1.75,2].map(v=><option key={v} value={String(v)}>×{v}</option>)}
+              {[0.3,0.4,0.5,0.6,0.7,0.8,0.9,1,1.1,1.2,1.3,1.5,1.75,2].map(v=><option key={v} value={String(v)}>×{v}</option>)}
             </select>
           </div>
           {tools&&<div className="pl-tools" dir="rtl">
@@ -49,6 +49,8 @@ export default function PlayerBar({work,onRename,file,pedal,onConnectPedal,saved
             {spkName&&onSpkGain&&<label className="spk-gain" title={'עוצמה נפרדת לדובר הזה בלבד ('+spkName+'). היא נשמרת עם התמליל ומתחלפת לבד בכל מעבר בין דוברים'}>
               <span>{spkName} ×{spkGain.toFixed(1)}</span>
               <input type="range" min={0.5} max={4} step={0.1} value={spkGain} onChange={e=>onSpkGain(+e.target.value)} onDoubleClick={()=>onSpkGain(1)} aria-label={'עוצמה של '+spkName}/></label>}
+            <button type="button" className={'tl'+(aud.slowOn?' on':'')} onClick={tools.toggleSlow} title={'האטה זמנית בקטע קשה, בלי לשנות את גובה הקול (Alt+S). לחיצה נוספת חוזרת למהירות הרגילה'}>🐢 האטה ×{(aud.slowRate||0.7).toFixed(2).replace(/0$/,'')}</button>
+            {aud.slowOn&&onSlowRate&&<label title="כמה להאט"><input type="range" min={0.3} max={0.95} step={0.05} value={aud.slowRate||0.7} onChange={e=>onSlowRate(+e.target.value)} aria-label="מהירות ההאטה"/></label>}
             <select className="rate" value={mode} onChange={e=>tools.setMode(e.target.value)} title="שיפור איכות השמע בדפדפן, בלי לשנות את הקובץ: הגברת דיבור מסננת רעשים נמוכים ומחזקת קטעים שקטים. ניקוי רעשים מוסיף גם הנמכה של הרעש בין המשפטים">
               {MODES.map(([v,l])=><option key={v} value={v}>{l}</option>)}</select>
             <span className="tl-grp" title="חזרה על קטע: מסמנים התחלה וסוף והנגן חוזר עליו">
@@ -57,6 +59,15 @@ export default function PlayerBar({work,onRename,file,pedal,onConnectPedal,saved
               <button type="button" className={'tl'+(tools.loop.on?' on':'')} onClick={tools.toggleLoop} disabled={tools.loop.a==null||tools.loop.b==null||tools.loop.b<=tools.loop.a}>↻ לולאה</button>
               {(tools.loop.a!=null||tools.loop.b!=null)&&<button type="button" className="tl" onClick={tools.clearLoop} title="ניקוי הקטע">✕</button>}
             </span>
+            <details className="eq" title="כוונון ידני של הצליל בדפדפן, בלי לשנות את הקובץ. נשמר עם ההקלטה">
+              <summary>🎚 כוונון שמע{(aud.bass||aud.treble||(aud.lvl&&aud.lvl!==1))?' •':''}</summary>
+              <div className="eq-box">
+                <label><span>בס {aud.bass>0?'+':''}{aud.bass||0}</span><input type="range" min={-12} max={12} step={1} value={aud.bass||0} onChange={e=>tools.setBass(+e.target.value)} onDoubleClick={()=>tools.setBass(0)} aria-label="בס"/></label>
+                <label><span>גבוהים {aud.treble>0?'+':''}{aud.treble||0}</span><input type="range" min={-12} max={12} step={1} value={aud.treble||0} onChange={e=>tools.setTreble(+e.target.value)} onDoubleClick={()=>tools.setTreble(0)} aria-label="גבוהים"/></label>
+                <label><span>חיזוק ×{(aud.lvl||1).toFixed(1)}</span><input type="range" min={0.5} max={3} step={0.1} value={aud.lvl||1} onChange={e=>tools.setLvl(+e.target.value)} onDoubleClick={()=>tools.setLvl(1)} aria-label="חיזוק"/></label>
+                <button type="button" className="tl" onClick={tools.resetEq}>איפוס</button>
+              </div>
+            </details>
           </div>}
           {tracksUi}</>}
         {src&&rg&&<div className="pl-range" style={{margin:'4px 0'}}>

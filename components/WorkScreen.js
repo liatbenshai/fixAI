@@ -49,6 +49,7 @@ import {loadDict,isWord,addOkWords} from '../lib/hebDict.js';
 import {isVideoFile,visualOf,formatVisual,insertAfterIndex} from '../lib/visual.js';
 import {matches} from '../lib/shortcuts.js';
 import useAudioTools from './work/useAudioTools.js';
+import {effectiveRate,clampSlow,clampEq,clampLvl,packAud,unpackAud,sameAud} from '../lib/audioPrefs.js';
 import {gainOf,withGain} from '../lib/speakerGain.js';
 import useTracks from './work/useTracks.js';
 import TracksBar from './work/TracksBar.js';
@@ -263,7 +264,9 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
     window.addEventListener('keydown',h);return ()=>window.removeEventListener('keydown',h);
     // eslint-disable-next-line
   },[]);
-  useEffect(()=>{if(a())a().playbackRate=+P.rate||1;},[P.rate,src]);
+  useEffect(()=>{const x=a();if(!x)return;
+    x.preservesPitch=true;x.mozPreservesPitch=true;x.webkitPreservesPitch=true;   // האטה בלי שינוי גובה הקול
+    x.playbackRate=effectiveRate(P);},[P.rate,P.slowOn,P.slowRate,src]);
 
   /* ---------- סנכרון בין הטקסט להקלטה ---------- */
   // זמן לכל פסקה. פסקה בלי חותמת (למשל אחרי פיצול) מקבלת זמן משוער בין השכנות
@@ -976,7 +979,24 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
   },[focusOn]);
   const setPlayerP=patch=>setSettings({player:{...(settings.player||{}),...patch}});
   const fcheck=useFinalCheck({ed,au,src,settings,setSettings,paraTimes:times,seekTo,dirty,recount,setMsg,rangeStart:()=>{const r=rangeNow();return r?r.start:0;}});
-  const tools=useAudioTools({au,src,volume:P.volume==null?1:+P.volume,mode:P.audioMode||(P.boost?'speech':'off'),spk:gainOf(P.spGain,nowSpk),setPlayer:setPlayerP});
+  const tools=useAudioTools({au,src,volume:P.volume==null?1:+P.volume,mode:P.audioMode||(P.boost?'speech':'off'),spk:gainOf(P.spGain,nowSpk),bass:clampEq(P.bass),treble:clampEq(P.treble),lvl:clampLvl(P.lvl==null?1:P.lvl),slowOn:!!P.slowOn,setPlayer:setPlayerP});
+  // שמע שזוכר את ההקלטה: ההגדרות נשמרות ב-work.meta.aud וחוזרות כשפותחים אותה שוב
+  const audLoaded=useRef(null);
+  useEffect(()=>{
+    const saved=(work.meta&&work.meta.aud)||null;
+    audLoaded.current=work.id;
+    if(!sameAud(packAud(Pref.current),saved))setPlayerP(unpackAud(saved));
+    // eslint-disable-next-line
+  },[work.id]);
+  const audNow=packAud(P);
+  useEffect(()=>{
+    if(audLoaded.current!==work.id)return;
+    const saved=(workR.current.meta&&workR.current.meta.aud)||null;
+    if(sameAud(audNow,saved))return;
+    const t=setTimeout(()=>{const m={...(workR.current.meta||{})};if(audNow)m.aud=audNow;else delete m.aud;onSave({meta:m}).catch(()=>{});},1200);
+    return ()=>clearTimeout(t);
+    // eslint-disable-next-line
+  },[JSON.stringify(audNow),work.id]);
   // קיצורי הנגן: לולאה על קטע, הגברת דיבור וניקוי רעשים (ברירות המחדל והכפילויות במסך קיצורי המקלדת)
   const ToolsRef=useRef(tools);ToolsRef.current=tools;
   useEffect(()=>{
@@ -986,6 +1006,7 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
       else if(matches(st,'loopB',e)){e.preventDefault();t.setB();}
       else if(matches(st,'loopToggle',e)){e.preventDefault();t.toggleLoop();}
       else if(matches(st,'audioSpeech',e)){e.preventDefault();t.setMode(m==='speech'?'off':'speech');}
+      else if(matches(st,'slowToggle',e)){e.preventDefault();t.toggleSlow();}
       else if(matches(st,'audioClean',e)){e.preventDefault();t.setMode(m==='clean'?'off':'clean');}
     };
     window.addEventListener('keydown',h);return ()=>window.removeEventListener('keydown',h);
@@ -1004,14 +1025,14 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
   const vprops=isVid?{className:'pl-video vs-'+vsize+((noPic||P.hideVideo)?' off':''),playsInline:true,onClick:toggle,title:'לחיצה: הפעלה ועצירה'}:{};
   return (
     <div className={'ws'+(focusOn?' focus':'')}>
-      <PlayerBar tools={tools} spkName={nowSpk} spkGain={gainOf(P.spGain,nowSpk)} onSpkGain={v=>setPlayerP({spGain:withGain(P.spGain,nowSpk,v)})} volume={P.volume==null?1:+P.volume} mode={P.audioMode||(P.boost?'speech':'off')} focus={focusOn} onFocus={()=>setFocus(!focusOn)} work={work} onRename={v=>onSave({name:v}).catch(()=>{})} file={file} pedal={pedal} onConnectPedal={()=>connectPedal().catch(e=>setErr(e.message))}
+      <PlayerBar tools={tools} aud={{bass:clampEq(P.bass),treble:clampEq(P.treble),lvl:clampLvl(P.lvl==null?1:P.lvl),slowOn:!!P.slowOn,slowRate:clampSlow(P.slowRate)}} onSlowRate={v=>setPlayerP({slowRate:clampSlow(v)})} spkName={nowSpk} spkGain={gainOf(P.spGain,nowSpk)} onSpkGain={v=>setPlayerP({spGain:withGain(P.spGain,nowSpk,v)})} volume={P.volume==null?1:+P.volume} mode={P.audioMode||(P.boost?'speech':'off')} focus={focusOn} onFocus={()=>setFocus(!focusOn)} work={work} onRename={v=>onSave({name:v}).catch(()=>{})} file={file} pedal={pedal} onConnectPedal={()=>connectPedal().catch(e=>setErr(e.message))}
         saved={saved} src={src} handle={handle} reopen={reopen} openAudio={openAudio} onPickFile={loadFile}
         cur={cur} dur={dur} playing={playing} jump={jump} toggle={toggle} rate={P.rate||1}
         setRate={v=>setSettings({player:{...(settings.player||{}),rate:v}})} isVideo={isVid&&!noPic} videoSize={vsize} hideVideo={!!P.hideVideo}
         setVideo={patch=>setSettings({player:{...(settings.player||{}),...patch}})} seekTo={seekTo} err={err} onRange={setRange}
         tracksUi={<TracksBar tr={tr} mainName={file&&file.name} mainDur={dur}/>}>
         <Media ref={au} src={tr.activeUrl||src||undefined} preload="auto" {...vprops} onTimeUpdate={onTime} onPlay={()=>setPlaying(true)} onPause={()=>{setPlaying(false);setTimeout(()=>savePos(true),50);}}
-          onLoadedMetadata={e=>{if(e.target.videoWidth===0&&isVid)setNoPic(true);if(isFinite(e.target.duration)){setDur(e.target.duration);audioMeta(e.target.duration);}e.target.playbackRate=+P.rate||1;timesCache.current=null;
+          onLoadedMetadata={e=>{if(e.target.videoWidth===0&&isVid)setNoPic(true);if(isFinite(e.target.duration)){setDur(e.target.duration);audioMeta(e.target.duration);}e.target.preservesPitch=true;e.target.playbackRate=effectiveRate(Pref.current);timesCache.current=null;
             if(!audioRestored.current){audioRestored.current=true;const lp=lastPosOf();if(lp&&lp.t&&lp.t<(e.target.duration||1e9))e.target.currentTime=lp.t;{const r=rangeNow();if(r&&(e.target.currentTime<r.start||(r.end!=null&&e.target.currentTime>r.end)))e.target.currentTime=r.start;}}}}
           onError={()=>src&&setErr('הדפדפן לא מצליח לנגן את הקובץ הזה. אם זה WMA, צריך להמיר אותו ל-MP3 או M4A.')}/>
       </PlayerBar>
