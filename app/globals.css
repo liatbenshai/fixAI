@@ -546,3 +546,8 @@ body:has(.home2){background:#f6f4ef}
 .home2 .card h2{border:0;color:#2b2a27;font-family:'Heebo',Arial,sans-serif}
 .home2 .btn-primary{background:#2f5d50;color:#fff}
 .home2 .btn-ghost{background:#fff;border:1px solid #d9d4c7;color:#2b2a27}
+.pl-tools details.ovl .ovl-box{min-width:300px;max-width:360px;line-height:1.5}
+.pl-tools .ovl-btns{display:flex;flex-wrap:wrap;gap:6px}
+.pl-tools .ovl-warn{color:#ffd27a}
+.pl-tools .ovl-note{opacity:.8}
+.pl-tools .ovl progress{width:100%}
