@@ -15,6 +15,7 @@ import ArchivePage from '../components/home/ArchivePage.js';
 import WorkScreen from '../components/WorkScreen.js';
 import ExportPage from '../components/ExportPage.js';
 import AutocorrectPage from '../components/AutocorrectPage.js';
+import {countOpenFlags} from '../lib/openFlags.js';
 import {matches} from '../lib/shortcuts.js';
 import {loadAutocorrect,upsertAutocorrect} from '../lib/autocorrect.js';
 
@@ -106,11 +107,17 @@ export default function Home(){
   // ערכת העיצוב שנבחרה בהגדרות
   useEffect(()=>{const t=settings.theme||'brand';const h=document.documentElement;if(t&&t!=='classic')h.dataset.theme=t;else delete h.dataset.theme;},[settings.theme]);
   const workRef=useRef(null);workRef.current=work;
+  const settingsRef=useRef(settings);settingsRef.current=settings;
   // שמירות של העבודה שעוד בדרך לענן: בזמן הזה לא מושכים גרסה "חדשה" (זו שלנו)
   const inflight=useRef(0);
   const saveWork=useCallback(async patch=>{
     const id=workRef.current&&workRef.current.id;
     if(!id)return;
+    // בכל שמירת טקסט נשמר גם מספר הסימונים הפתוחים, כדי שדף הבית יציג אותו בלי לטעון את הטקסט
+    if(patch.html!=null){
+      let n=null;try{n=countOpenFlags(patch.html,settingsRef.current&&settingsRef.current.opts);}catch{}
+      if(n!=null)patch={...patch,meta:{...((workRef.current&&workRef.current.meta)||{}),...(patch.meta||{}),openFlags:n}};
+    }
     setWork(w=>w&&w.id===id?{...w,...patch}:w);
     inflight.current++;
     try{

@@ -14,6 +14,7 @@ import BulkUpload from '../BulkUpload.js';
 const NONE='none';
 
 function Bar({pct}){return <div className="pbar" title={pct==null?'':pct+'%'}><i style={{width:(pct||0)+'%'}}/></div>;}
+function Ring({pct,cls}){const p=pct||0;return <svg className={'ring '+cls} width="70" height="70" viewBox="0 0 36 36"><circle cx="18" cy="18" r="15" className="rg-bg"/><circle cx="18" cy="18" r="15" className="rg-fg" strokeDasharray={(p*94.2/100)+' 94.2'} transform="rotate(-90 18 18)"/><text x="18" y="21.5" textAnchor="middle">{p}%</text></svg>;}
 function Due({iso}){const d=dueInfo(iso);if(!d)return null;return <span className={'due '+d.cls}>יעד {d.date} · {d.txt}</span>;}
 
 export default function HomePage({rules,settings,setSettings,refreshRules,currentId,onOpen,onCreated,onMoved,onRenamed,onGone}){
@@ -136,29 +137,38 @@ export default function HomePage({rules,settings,setSettings,refreshRules,curren
     );
   }
 
-  /* ---------- כל התיקיות ---------- */
-  const tiles=[...folders.map(f=>({f,list:inFolder(f)})),{f:null,list:inFolder(null)}].filter(t=>t.f||t.list.length);
-  const busyT=tiles.filter(t=>t.list.length).sort((a,b)=>{
+  /* ---------- כל התיקיות: רק תיקיות עם עבודה פעילה. בצד: התבניות, לפתיחת עבודה חדשה ---------- */
+  const tiles=[...folders.map(f=>({f,list:inFolder(f)})),{f:null,list:inFolder(null)}].filter(t=>t.list.length);
+  const busyT=tiles.sort((a,b)=>{
     const da=folderStats(a.list,a.f).due||'9',db=folderStats(b.list,b.f).due||'9';return da<db?-1:da>db?1:0;});
-  const idle=tiles.filter(t=>!t.list.length);
-  const tile=({f,list})=>{
-    const st=folderStats(list,f);const key=f?f.id:NONE;
+  const stats=busyT.map(t=>folderStats(t.list,t.f));
+  const lateN=stats.filter(s=>s.due&&dueInfo(s.due).days<0).length;
+  const soonN=stats.filter(s=>s.due&&dueInfo(s.due).days>=0&&dueInfo(s.due).days<=2).length;
+  const remainAll=stats.reduce((a,s)=>a+s.remain,0);
+  const flagsAll=stats.reduce((a,s)=>a+s.flags,0);
+  // תבנית -> התיקייה הראשונה שמשתמשת בה (כך העבודה החדשה מקבלת את ההגדרות של הלקוח)
+  const openFromTpl=t=>{const f=folders.find(x=>x.template===t.id);setAdding({folder:f?f.id:''});};
+  const tile=({f,list},i)=>{
+    const st=stats[busyT.findIndex(t=>t.f===f)];const key=f?f.id:NONE;
+    const d=dueInfo(st.due);const cls=d?d.cls:'';
     return (
-      <button key={key} className={'ftile'+(list.length?'':' idle')} onClick={()=>setOpen(key)}>
-        <span className="ft-icon">{list.length?'📂':'📁'}</span>
-        <b className="ft-name">{f?f.name:'בלי תיקייה'}</b>
-        {list.length>0?<>
-          <span className="ft-line">{list.length===1?'קובץ אחד':list.length+' קבצים'}{st.dur?' · '+fmtTime(st.dur,true):''}</span>
-          <span className="ft-pct"><Bar pct={st.pct}/><small>{st.pct}%</small></span>
-          {st.dur>0&&<span className="ft-line">{st.remain>0?'נשאר לתקן '+fmtTime(st.remain,true):'הכול נשמע'}</span>}
-          <Due iso={st.due}/>
-          <span className="ft-files">{list.slice(0,3).map(w=>w.name).join(' · ')}{list.length>3?' …':''}</span>
-        </>:<span className="ft-line">אין קבצים פתוחים</span>}
+      <button key={key} className={'hcard '+cls} onClick={()=>setOpen(key)}>
+        <span className="hc-top">
+          <span><b className="hc-name">📂 {f?f.name:'בלי תיקייה'}</b>
+            <small>{list.length===1?'קובץ אחד':list.length+' קבצים'}{st.dur?' · '+fmtTime(st.dur,true):''}</small></span>
+          <Ring pct={st.pct} cls={cls}/>
+        </span>
+        <span className={'hc-due '+cls}><b>{d?d.txt:'ללא יעד'}</b><small>{d?'יעד '+d.date:'אפשר להגדיר בתיקייה'}</small></span>
+        <span className="hc-m">
+          <span><b>{st.dur>0?(st.remain>0?fmtTime(st.remain,true):'הכול נשמע'):'—'}</b><small>נשאר לתקן</small></span>
+          <span className={st.flags?'fl':''}><b>{st.flags}</b><small>סימונים פתוחים</small></span>
+        </span>
+        <span className="hc-files">{list.slice(0,3).map(w=>w.name).join(' · ')}{list.length>3?' …':''}</span>
       </button>);
   };
   return (
-    <div className="wrap one">
-      <div className="card">
+    <div className="wrap one home2">
+      <div className="card home-main">
         <h2>העבודות שלי</h2>
         <div className="row" style={{marginTop:0,marginBottom:12}}>
           <button className="btn btn-primary" onClick={()=>setAdding({folder:''})}>+ עבודה חדשה</button>
@@ -169,11 +179,22 @@ export default function HomePage({rules,settings,setSettings,refreshRules,curren
         {editF==='new'&&<FolderForm settings={settings} onSave={v=>saveFolder('new',v)} onCancel={()=>setEditF(null)}/>}
         {err&&<p className="err">{/works/.test(err)?'טבלת העבודות עוד לא קיימת במסד. צריך להריץ את פקודת ה-SQL החדשה ב-Supabase.':err}</p>}
         {works===null?<p className="empty">טוענת...</p>:<>
-          {busyT.length?<div className="ftiles">{busyT.map(tile)}</div>:<p className="empty">אין כרגע עבודות פתוחות.</p>}
-          {idle.length>0&&<><h3 className="ft-sub">לקוחות בלי עבודה פתוחה</h3><div className="ftiles small">{idle.map(tile)}</div></>}
+          <div className="hsum">
+            <div className={lateN?'late':''}><b>{lateN}</b><span>באיחור</span></div>
+            <div><b>{soonN}</b><span>קרוב (עד יומיים)</span></div>
+            <div><b>{fmtTime(remainAll,true)}</b><span>נשאר לתקן בסך הכול</span></div>
+            <div><b>{flagsAll}</b><span>סימונים פתוחים</span></div>
+          </div>
+          {busyT.length?<div className="hcards">{busyT.map(tile)}</div>:<p className="empty">אין כרגע עבודות פתוחות. אפשר לפתוח עבודה חדשה מהתבניות בצד.</p>}
         </>}
-        <p className="hint">תיקייה = לקוח. מספר ההזמנה, דף הייצוא, הדוברים והנוכחים מוגדרים בה פעם אחת ונשמרים לעבודה הבאה. האחוז מחושב לפי המקום שאליו הגעת בהקלטה.</p>
+        <p className="hint">תיקייה = לקוח, והיא מופיעה כאן רק כשיש בה עבודה פעילה. מספר ההזמנה, דף הייצוא, הדוברים והנוכחים מוגדרים בה פעם אחת ונשמרים לעבודה הבאה. האחוז מחושב לפי המקום שאליו הגעת בהקלטה.</p>
       </div>
+      <aside className="card home-tpl">
+        <h3>פתיחת עבודה מתבנית</h3>
+        <small className="hint">לחיצה פותחת עבודה חדשה עם דף הייצוא של התבנית</small>
+        {tplList.length?tplList.map(t=><button key={t.id} className="tpl-item" onClick={()=>openFromTpl(t)}><span>📄 {t.name}</span><i>+ עבודה</i></button>)
+          :<p className="hint">אין עדיין תבניות. מעלים אותן בהגדרות.</p>}
+      </aside>
     </div>
   );
 }
