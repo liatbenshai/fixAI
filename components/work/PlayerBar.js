@@ -13,7 +13,7 @@ import {pedalSupported} from '../../lib/pedal.js';
 const Arrow=({right})=><svg width="18" height="10" viewBox="0 0 18 10" aria-hidden="true" style={{transform:right?'none':'scaleX(-1)'}}><path d="M1 1l4 4-4 4M8 1l4 4-4 4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/></svg>;
 
 export default function PlayerBar({work,onRename,file,pedal,onConnectPedal,saved,src,handle,reopen,openAudio,onPickFile,
-  cur,dur,playing,jump,toggle,rate,setRate,seekTo,err,children,onRange,isVideo,videoSize,hideVideo,setVideo,focus,onFocus,tools,volume,mode,tracksUi}){
+  cur,dur,playing,jump,toggle,rate,setRate,seekTo,err,children,onRange,isVideo,videoSize,hideVideo,setVideo,focus,onFocus,tools,volume,mode,tracksUi,spkName,spkGain=1,onSpkGain}){
   const rg=rangeOf(work.meta);
   const pct=dur?Math.min(100,cur/dur*100):0;
   return (
@@ -46,6 +46,9 @@ export default function PlayerBar({work,onRename,file,pedal,onConnectPedal,saved
           {tools&&<div className="pl-tools" dir="rtl">
             <label title="עוצמת השמע"><span aria-hidden="true">🔊</span>
               <input type="range" min={0} max={1} step={0.05} value={volume} onChange={e=>tools.setVolume(+e.target.value)} aria-label="עוצמה"/></label>
+            {spkName&&onSpkGain&&<label className="spk-gain" title={'עוצמה נפרדת לדובר הזה בלבד ('+spkName+'). היא נשמרת עם התמליל ומתחלפת לבד בכל מעבר בין דוברים'}>
+              <span>{spkName} ×{spkGain.toFixed(1)}</span>
+              <input type="range" min={0.5} max={4} step={0.1} value={spkGain} onChange={e=>onSpkGain(+e.target.value)} onDoubleClick={()=>onSpkGain(1)} aria-label={'עוצמה של '+spkName}/></label>}
             <select className="rate" value={mode} onChange={e=>tools.setMode(e.target.value)} title="שיפור איכות השמע בדפדפן, בלי לשנות את הקובץ: הגברת דיבור מסננת רעשים נמוכים ומחזקת קטעים שקטים. ניקוי רעשים מוסיף גם הנמכה של הרעש בין המשפטים">
               {MODES.map(([v,l])=><option key={v} value={v}>{l}</option>)}</select>
             <span className="tl-grp" title="חזרה על קטע: מסמנים התחלה וסוף והנגן חוזר עליו">
