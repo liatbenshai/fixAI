@@ -48,6 +48,7 @@ import {loadDict,isWord,addOkWords} from '../lib/hebDict.js';
 import {isVideoFile,visualOf,formatVisual,insertAfterIndex} from '../lib/visual.js';
 import {matches} from '../lib/shortcuts.js';
 import useAudioTools from './work/useAudioTools.js';
+import {gainOf,withGain} from '../lib/speakerGain.js';
 import useTracks from './work/useTracks.js';
 import TracksBar from './work/TracksBar.js';
 import useFinalCheck from './work/FinalCheck.js';
@@ -63,6 +64,7 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
   const spRef=useRef(speakers);spRef.current=speakers;
   const [counts,setCounts]=useState({});const [verCounts,setVerCounts]=useState({});const [unsureCounts,setUnsureCounts]=useState({});
   const [src,setSrc]=useState(null);
+  const [nowSpk,setNowSpk]=useState('');   // הדובר שמדבר עכשיו בהקלטה (לעוצמה לפי דובר)
   const [file,setFile]=useState(null);
   const [noPic,setNoPic]=useState(false);   // קובץ וידאו בלי תמונה (למשל mp4 של קול בלבד): מנגנים בלי חלון וידאו
   const [vnote,setVnote]=useState(null);       // {t, resume}: הערה חזותית פתוחה, והזמן שבו נלחץ הקיצור
@@ -302,6 +304,7 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
         }
       }
       nowP.current=p;
+      {let q=p,n='';while(q&&!n){const b=q.querySelector&&q.querySelector('b.sp');if(b)n=b.textContent.replace(/:\s*$/,'').trim();else q=q.previousElementSibling;}setNowSpk(n);}
     }
   }
   // הזמן של נקודה בתוך פסקה, לפי החלק היחסי של הטקסט
@@ -960,7 +963,7 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
   },[focusOn]);
   const setPlayerP=patch=>setSettings({player:{...(settings.player||{}),...patch}});
   const fcheck=useFinalCheck({ed,au,src,settings,setSettings,paraTimes:times,seekTo,dirty,recount,setMsg,rangeStart:()=>{const r=rangeNow();return r?r.start:0;}});
-  const tools=useAudioTools({au,src,volume:P.volume==null?1:+P.volume,mode:P.audioMode||(P.boost?'speech':'off'),setPlayer:setPlayerP});
+  const tools=useAudioTools({au,src,volume:P.volume==null?1:+P.volume,mode:P.audioMode||(P.boost?'speech':'off'),spk:gainOf(P.spGain,nowSpk),setPlayer:setPlayerP});
   // קיצורי הנגן: לולאה על קטע, הגברת דיבור וניקוי רעשים (ברירות המחדל והכפילויות במסך קיצורי המקלדת)
   const ToolsRef=useRef(tools);ToolsRef.current=tools;
   useEffect(()=>{
@@ -988,7 +991,7 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
   const vprops=isVid?{className:'pl-video vs-'+vsize+((noPic||P.hideVideo)?' off':''),playsInline:true,onClick:toggle,title:'לחיצה: הפעלה ועצירה'}:{};
   return (
     <div className={'ws'+(focusOn?' focus':'')}>
-      <PlayerBar tools={tools} volume={P.volume==null?1:+P.volume} mode={P.audioMode||(P.boost?'speech':'off')} focus={focusOn} onFocus={()=>setFocus(!focusOn)} work={work} onRename={v=>onSave({name:v}).catch(()=>{})} file={file} pedal={pedal} onConnectPedal={()=>connectPedal().catch(e=>setErr(e.message))}
+      <PlayerBar tools={tools} spkName={nowSpk} spkGain={gainOf(P.spGain,nowSpk)} onSpkGain={v=>setPlayerP({spGain:withGain(P.spGain,nowSpk,v)})} volume={P.volume==null?1:+P.volume} mode={P.audioMode||(P.boost?'speech':'off')} focus={focusOn} onFocus={()=>setFocus(!focusOn)} work={work} onRename={v=>onSave({name:v}).catch(()=>{})} file={file} pedal={pedal} onConnectPedal={()=>connectPedal().catch(e=>setErr(e.message))}
         saved={saved} src={src} handle={handle} reopen={reopen} openAudio={openAudio} onPickFile={loadFile}
         cur={cur} dur={dur} playing={playing} jump={jump} toggle={toggle} rate={P.rate||1}
         setRate={v=>setSettings({player:{...(settings.player||{}),rate:v}})} isVideo={isVid&&!noPic} videoSize={vsize} hideVideo={!!P.hideVideo}

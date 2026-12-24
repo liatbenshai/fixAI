@@ -35,9 +35,10 @@ const PRESET={
   clean: {hp:160, lp:6500, pk:4,cr:4,ct:-35,gn:2.0,depth:16}
 };
 
-export default function useAudioTools({au,src,volume,mode,setPlayer}){
+export default function useAudioTools({au,src,volume,mode,spk=1,setPlayer}){
   const [loop,setLoop]=useState({a:null,b:null,on:false});
   const chain=useRef(null);
+  const spkRef=useRef(spk);spkRef.current=spk;
   const loopRef=useRef(loop);loopRef.current=loop;
 
   useEffect(()=>{const x=au.current;if(x)x.volume=Math.max(0,Math.min(1,volume));},[volume,src,au]);
@@ -51,13 +52,13 @@ export default function useAudioTools({au,src,volume,mode,setPlayer}){
       c.hp.frequency.setTargetAtTime(p.hp,t,0.05);c.lp.frequency.setTargetAtTime(p.lp,t,0.05);
       c.pk.gain.setTargetAtTime(p.pk,t,0.05);
       c.cp.ratio.value=p.cr;c.cp.threshold.value=p.ct;
-      c.gn.gain.setTargetAtTime(p.gn,t,0.05);
+      c.gn.gain.setTargetAtTime(p.gn*spkRef.current,t,0.05);
       if(c.gate)c.gate.parameters.get('depth').value=p.depth;
-      if(mode!=='off'&&c.ctx.state==='suspended')c.ctx.resume().catch(()=>{});
+      if((mode!=='off'||spkRef.current!==1)&&c.ctx.state==='suspended')c.ctx.resume().catch(()=>{});
     };
     (async()=>{
       if(!chain.current){
-        if(mode==='off')return;
+        if(mode==='off'&&spkRef.current===1)return;
         const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;
         try{
           const ctx=new AC(),s=ctx.createMediaElementSource(x);
@@ -82,7 +83,7 @@ export default function useAudioTools({au,src,volume,mode,setPlayer}){
       if(!dead)apply(chain.current);
     })();
     return ()=>{dead=true;};
-  },[mode,src,au]);
+  },[mode,src,au,spk]);
 
   useEffect(()=>{
     const x=au.current;if(!x)return;
