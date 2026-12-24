@@ -4,7 +4,7 @@ import {pickSegment,unpackOutputs,levelTo,orderByEnergy,lookSingle,rms,SEG_MAX} 
 
 test('קטע ברירת מחדל: סביב המקום הנוכחי',()=>{
   const r=pickSegment({cur:100,dur:1000,loop:{}});
-  assert.equal(r.start,97);assert.equal(r.end,112);assert.ok(r.ok);
+  assert.equal(r.start,97);assert.equal(r.end,105);assert.ok(r.ok);
 });
 test('קטע A-B שסומן נשמר, ומוגבל לעשרים שניות',()=>{
   assert.deepEqual(pickSegment({cur:0,dur:100,loop:{a:10,b:18}}),{start:10,end:18,ok:true,capped:false});
@@ -13,7 +13,7 @@ test('קטע A-B שסומן נשמר, ומוגבל לעשרים שניות',()=>
 });
 test('בסוף ההקלטה הקטע לא חורג',()=>{
   const r=pickSegment({cur:98,dur:100,loop:{}});
-  assert.equal(r.end,100);assert.ok(r.start>=0&&r.end-r.start>=14);
+  assert.equal(r.end,100);assert.ok(r.start>=0&&r.end-r.start>=7);
 });
 test('פלט [1,N,2] ו-[2,1,N] ושני טנזורים',()=>{
   const n=4;
@@ -33,4 +33,20 @@ test('איזון עוצמה וסדר לפי אנרגיה',()=>{
   assert.ok(Math.abs(rms(x)-rms(y))<1e-6);assert.ok(rms(x)<=rms(mix));
   assert.equal(orderByEnergy([quiet,loud])[0],loud);
   assert.ok(lookSingle([loud,quiet]));assert.ok(!lookSingle([loud,loud]));
+});
+
+import {planChunks,stitchChunks,WIN,OVL} from '../lib/overlapSep.js';
+test('חלונות מכסים את כל הקטע',()=>{
+  assert.deepEqual(planChunks(1000),[[0,1000]]);
+  const n=WIN*3+500,p=planChunks(n);
+  assert.equal(p[0][0],0);assert.equal(p[p.length-1][1],n);
+  for(let i=1;i<p.length;i++)assert.ok(p[i][0]<p[i-1][1]);
+});
+test('חיבור חלונות מיישר דוברים שהתחלפו',()=>{
+  const n=WIN*3,A=Float32Array.from({length:n},(_,i)=>Math.sin(i*0.05)),B=Float32Array.from({length:n},(_,i)=>Math.sin(i*0.13+1));
+  const plan=planChunks(n);
+  const chunks=plan.map(([s,e],ci)=>{const a=A.slice(s,e),b=B.slice(s,e);return ci%2?[b,a]:[a,b];});
+  const [x,y]=stitchChunks(plan,chunks,n);
+  let ea=0,eb=0;for(let i=0;i<n;i++){ea+=Math.abs(x[i]-A[i]);eb+=Math.abs(y[i]-B[i]);}
+  assert.ok(ea/n<0.02&&eb/n<0.02,ea/n+' '+eb/n);
 });

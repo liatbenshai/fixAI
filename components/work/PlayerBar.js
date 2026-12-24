@@ -60,7 +60,7 @@ export default function PlayerBar({work,onRename,file,pedal,onConnectPedal,saved
               <button type="button" className={'tl'+(tools.loop.on?' on':'')} onClick={tools.toggleLoop} disabled={tools.loop.a==null||tools.loop.b==null||tools.loop.b<=tools.loop.a}>↻ לולאה</button>
               {(tools.loop.a!=null||tools.loop.b!=null)&&<button type="button" className="tl" onClick={tools.clearLoop} title="ניקוי הקטע">✕</button>}
             </span>
-            <OverlapSplit file={file} au={auRef} loop={tools.loop} cur={cur} dur={dur} setErr={setErr}/>
+            <OverlapSplit tools={tools} file={file} au={auRef} loop={tools.loop} cur={cur} dur={dur} setErr={setErr}/>
             <details className="eq" title="כוונון ידני של הצליל בדפדפן, בלי לשנות את הקובץ. נשמר עם ההקלטה">
               <summary>🎚 כוונון שמע{(aud.bass||aud.treble||(aud.lvl&&aud.lvl!==1))?' •':''}</summary>
               <div className="eq-box">
