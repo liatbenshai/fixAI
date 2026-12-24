@@ -20,6 +20,7 @@ import {updateRule} from '../lib/db.js';
 import {genderHits} from '../lib/gender.js';
 import {kindOf,missingAttendees} from '../lib/names.js';
 import {folderOf} from '../lib/folders.js';
+import {weight,snapToWordStart} from '../lib/wordTime.js';
 import {renumber,cleanHtml,paraOf,spOf,textBefore,textAfter,bodyText,tidyLead,caretToStart,tidyInner,caretAtOffset,setSpeakerOn,setVerified,isVerified,isUnsure} from './work/dom.js';
 import {handleTab,handleEnter,handleBackspace} from './work/editorKeys.js';
 import PreCheckCard from './work/PreCheck.js';
@@ -53,6 +54,7 @@ import TracksBar from './work/TracksBar.js';
 import useFinalCheck from './work/FinalCheck.js';
 import {onPedal,onPedalStatus,autoConnectPedal,connectPedal,DEFAULT_PLAYER} from '../lib/pedal.js';
 
+const WORD_LEAD=0.6; // שניות אחורה מהמילה המוערכת, כדי לא לפספס את תחילתה
 const MARK_SEL='mark.lrn-a,mark.lrn-f,mark.kw,mark.gen';
 export default function WorkScreen({work,rules,settings,setSettings,refreshRules,audioFile,onSave,goReview,goExport}){
   const ed=useRef(null),au=useRef(null);
@@ -310,13 +312,14 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
   function segs(){
     if(rawSegs.current)return rawSegs.current;
     const raw=work.raw||'';const times=raw.split('\n').map(tsSeconds);
-    return (rawSegs.current=parseLines(raw,times).filter(l=>l.t!=null).map(l=>({t:l.t,len:(l.content||'').length+1})));
+    return (rawSegs.current=parseLines(raw,times).filter(l=>l.t!=null).map(l=>({t:l.t,len:weight(l.content||'')+1})));
   }
   function timeAt(p,container,offset){
     const {ps,ts,end}=times();const i=ps.indexOf(p);if(i<0)return null;
     const t0=ts[i],t1=i+1<ts.length?ts[i+1]:(end||t0+10);
     if(container==null)return t0;
-    const all=bodyText(p).length||1,f=Math.min(1,textBefore(p,container,offset).length/all);
+    const body=bodyText(p),before=textBefore(p,container,offset);
+    const all=weight(body)||1,f=Math.min(1,weight(snapToWordStart(before,body.slice(before.length)))/all);
     // נקודות עיגון: השורות המקוריות שהתחילו בתוך הפסקה, לפי היחס של האורך שלהן
     const inP=segs().filter(x=>x.t>=t0&&x.t<t1);
     if(inP.length>1){
@@ -420,6 +423,16 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
     document.execCommand('insertText',false,clean);
     recount();dirty();
   }
+  // הסבר קצר בריחוף על סימון, כדי שיהיה ברור מה הקו המקווקו
+  function markHint(e){
+    const m=e.target.closest&&e.target.closest('mark');if(!m||m.title)return;
+    const c=m.classList;
+    m.title=c.contains('lrn-f')?'סימון סגול מקווקו: ביטוי שבעבר תיקנת, והמערכת לא החליפה אותו לבד אלא סימנה לבדיקה. לחצי כדי לראות מה נלמד, ולהחליט אם לתקן.'
+      :c.contains('lrn-a')?'קו ירוק רציף: המערכת החליפה כאן אוטומטית לפי מה שלמדה ממך. לחצי כדי לראות ולבטל אם צריך.'
+      :c.contains('spf')?'קו ירוק מקווקו: שם, פועל או דובר שהמערכת תיקנה. כדאי להעיף מבט.'
+      :c.contains('gen')?'קו אדום מקווקו: חשד לאי התאמה במין דקדוקי (זכר או נקבה).'
+      :c.contains('kw')?'קו אדום: מילה או ביטוי שסימנת לבדיקה.':'מקום שכדאי להסתכל עליו.';
+  }
   function onMouseDown(e){
     numbersOnLeave(e,typingOf(settings));
     const p=paraOf(e.target,ed.current);if(!p)return;
@@ -444,7 +457,7 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
     if(!(e.altKey||e.ctrlKey||e.metaKey||(plain&&src)))return;
     const sel=getSelection();if(!sel.rangeCount)return;
     const r=sel.getRangeAt(0);const p=paraOf(r.startContainer,ed.current);
-    if(p)seekTo(timeAt(p,r.startContainer,r.startOffset));
+    if(p){const t=timeAt(p,r.startContainer,r.startOffset);if(t!=null)seekTo(Math.max(0,t-WORD_LEAD));}
   }
   /* ---------- קו כתיבה: השורה שמקלידים בה נשארת בגובה קבוע במסך ---------- */
   const pageRef=useRef(null);
@@ -1011,7 +1024,7 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
           <div className={'ws-page'+(focusPct()?' has-line':'')} ref={pageRef}>
             <div ref={ed} id="editor" data-kind={kind} contentEditable suppressContentEditableWarning spellCheck={false}
               onKeyDown={onKeyDown} onKeyUp={e=>{if(/^(Enter|Tab|Backspace|Arrow(Up|Down)|Page(Up|Down))$/.test(e.key)||(e.ctrlKey&&/^(Home|End)$/.test(e.key)))followCaret();}}
-              onInput={onInput} onPaste={onPaste} onMouseDown={onMouseDown} onClick={onClick} onContextMenu={onParaMenu}/>
+              onInput={onInput} onPaste={onPaste} onMouseDown={onMouseDown} onMouseOver={markHint} onClick={onClick} onContextMenu={onParaMenu}/>
             {paraMenu&&<ParaMenu {...paraMenu} onPick={k=>markParas(k,paraMenu.ps)} onClose={()=>setParaMenu(null)}/>}
           </div>
           {(focusPct()>0||lineDrag!=null)&&<div className={'focusline'+(lineDrag!=null?' drag':'')} style={{top:(lineDrag??focusPct())+'%'}}>
