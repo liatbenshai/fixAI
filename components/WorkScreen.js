@@ -24,6 +24,7 @@ import {renumber,cleanHtml,paraOf,spOf,textBefore,textAfter,bodyText,tidyLead,ca
 import {handleTab,handleEnter,handleBackspace} from './work/editorKeys.js';
 import PreCheckCard from './work/PreCheck.js';
 import {useLastPosition} from './work/useLastPosition.js';
+import {useWorkTimer} from './work/useWorkTimer.js';
 import {useSpeakerOps} from './work/speakers/useSpeakerOps.js';
 import {useSamples} from './work/speakers/useSamples.js';
 import {useVerify} from './work/speakers/useVerify.js';
@@ -47,6 +48,9 @@ import {loadDict,isWord,addOkWords} from '../lib/hebDict.js';
 import {isVideoFile,visualOf,formatVisual,insertAfterIndex} from '../lib/visual.js';
 import {matches} from '../lib/shortcuts.js';
 import useAudioTools from './work/useAudioTools.js';
+import useTracks from './work/useTracks.js';
+import TracksBar from './work/TracksBar.js';
+import useFinalCheck from './work/FinalCheck.js';
 import {onPedal,onPedalStatus,autoConnectPedal,connectPedal,DEFAULT_PLAYER} from '../lib/pedal.js';
 
 const MARK_SEL='mark.lrn-a,mark.lrn-f,mark.kw,mark.gen';
@@ -203,6 +207,7 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
   /* ---------- המקום האחרון: הקלטה וסמן, לכל עבודה (בענן, וגם במחשב הזה למקרה שהחלון נסגר) ---------- */
   const lastCaret=useRef(null);
   const {lpKey,here,audioRestored,track,posOut,lastPosOf,savePos,restorePos,workR}=useLastPosition({ed,au,work,onSave,setMsg,focusPct:()=>focusPct(),toLine:(...a)=>toLine(...a)});
+  useWorkTimer({work,au,onSave});
   useEffect(()=>{
     const onSel=()=>{const g=getSelection();if(ed.current&&g.rangeCount&&ed.current.contains(g.anchorNode)){track();lastCaret.current=g.getRangeAt(0).cloneRange();pickActive();selRange.current=g.isCollapsed?null:g.getRangeAt(0).cloneRange();}};
     document.addEventListener('selectionchange',onSel);
@@ -954,6 +959,7 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
     return ()=>{window.removeEventListener('keydown',onKey);document.removeEventListener('fullscreenchange',onFs);};
   },[focusOn]);
   const setPlayerP=patch=>setSettings({player:{...(settings.player||{}),...patch}});
+  const fcheck=useFinalCheck({ed,au,src,settings,setSettings,paraTimes:times,seekTo,dirty,recount,setMsg,rangeStart:()=>{const r=rangeNow();return r?r.start:0;}});
   const tools=useAudioTools({au,src,volume:P.volume==null?1:+P.volume,mode:P.audioMode||(P.boost?'speech':'off'),setPlayer:setPlayerP});
   // קיצורי הנגן: לולאה על קטע, הגברת דיבור וניקוי רעשים (ברירות המחדל והכפילויות במסך קיצורי המקלדת)
   const ToolsRef=useRef(tools);ToolsRef.current=tools;
@@ -969,6 +975,14 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
     window.addEventListener('keydown',h);return ()=>window.removeEventListener('keydown',h);
   },[]);
   const isVid=isVideoFile(file);
+  const tr=useTracks({au,work,onSave,isVid,setErr});
+  const TrRef=useRef(tr);TrRef.current=tr;
+  useEffect(()=>{
+    const h=e=>{const st=SetRef.current;
+      if(matches(st,'trackNext',e)){e.preventDefault();TrRef.current.cycle(1);}
+      else if(matches(st,'trackMain',e)){e.preventDefault();TrRef.current.switchTo('main');}};
+    window.addEventListener('keydown',h);return ()=>window.removeEventListener('keydown',h);
+  },[]);
   const Media=isVid?'video':'audio';
   const vsize=P.videoSize||'m';
   const vprops=isVid?{className:'pl-video vs-'+vsize+((noPic||P.hideVideo)?' off':''),playsInline:true,onClick:toggle,title:'לחיצה: הפעלה ועצירה'}:{};
@@ -978,8 +992,9 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
         saved={saved} src={src} handle={handle} reopen={reopen} openAudio={openAudio} onPickFile={loadFile}
         cur={cur} dur={dur} playing={playing} jump={jump} toggle={toggle} rate={P.rate||1}
         setRate={v=>setSettings({player:{...(settings.player||{}),rate:v}})} isVideo={isVid&&!noPic} videoSize={vsize} hideVideo={!!P.hideVideo}
-        setVideo={patch=>setSettings({player:{...(settings.player||{}),...patch}})} seekTo={seekTo} err={err} onRange={setRange}>
-        <Media ref={au} src={src||undefined} preload="auto" {...vprops} onTimeUpdate={onTime} onPlay={()=>setPlaying(true)} onPause={()=>{setPlaying(false);setTimeout(()=>savePos(true),50);}}
+        setVideo={patch=>setSettings({player:{...(settings.player||{}),...patch}})} seekTo={seekTo} err={err} onRange={setRange}
+        tracksUi={<TracksBar tr={tr} mainName={file&&file.name} mainDur={dur}/>}>
+        <Media ref={au} src={tr.activeUrl||src||undefined} preload="auto" {...vprops} onTimeUpdate={onTime} onPlay={()=>setPlaying(true)} onPause={()=>{setPlaying(false);setTimeout(()=>savePos(true),50);}}
           onLoadedMetadata={e=>{if(e.target.videoWidth===0&&isVid)setNoPic(true);if(isFinite(e.target.duration)){setDur(e.target.duration);audioMeta(e.target.duration);}e.target.playbackRate=+P.rate||1;timesCache.current=null;
             if(!audioRestored.current){audioRestored.current=true;const lp=lastPosOf();if(lp&&lp.t&&lp.t<(e.target.duration||1e9))e.target.currentTime=lp.t;{const r=rangeNow();if(r&&(e.target.currentTime<r.start||(r.end!=null&&e.target.currentTime>r.end)))e.target.currentTime=r.start;}}}}
           onError={()=>src&&setErr('הדפדפן לא מצליח לנגן את הקובץ הזה. אם זה WMA, צריך להמיר אותו ל-MP3 או M4A.')}/>
@@ -1017,11 +1032,11 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
           <VisualCard key={vkey} open={!!vnote} t={vnote&&vnote.t} fmt={VS.format} isVideo={isVid} onOpen={openVisual} onSubmit={submitVisual} onCancel={()=>closeVisual(true)}/>
           {pre&&<PreCheckCard issues={pre.issues} only={pre.only} fromExport={pre.fromExport} onJump={jumpIssue} onRecheck={()=>runPreCheck(pre.fromExport,pre.only)}
             onExport={()=>{flush();setPre(null);goExport&&goExport();}} onClose={()=>setPre(null)}/>}
-          <FinishCard busy={busy} msg={msg} lastLearn={m0.lastLearn} preview={learnPrev} onPreview={previewLearn} onExport={exportClick} onPreCheck={()=>runPreCheck(false)} onPunctSuggest={()=>runPreCheck(false,'academy')}
+          <FinishCard busy={busy} msg={msg} lastLearn={m0.lastLearn} preview={learnPrev} onPreview={previewLearn} onExport={exportClick} onPreCheck={()=>runPreCheck(false)} onFinalCheck={fcheck.start} onPunctSuggest={()=>runPreCheck(false,'academy')}
             onFinish={()=>finish(false)} onReview={()=>{flush();goReview();}}/>
         </aside>
       </div>
-        {acPop.el}{teach.el}{note.el}
+        {acPop.el}{teach.el}{note.el}{fcheck.el}
         {fix&&<FixSpeakerRun lines={fix.lines} speakers={speakers} onApply={applyFix} onClose={closeFix}/>}
         {nameAsk&&<NameSpeaker cur={nameAsk.cur} add={nameAsk.add} speakers={speakers} roster={roster} onAll={nameAll} onThis={nameThis} onAdd={nameAdd} onClose={closeName}/>}
         {verbPlan&&<ApplyRules plan={verbPlan} onApply={applyVerbs} onClose={()=>setVerbPlan(null)} title="התאמת גוף בפעלים"

@@ -29,3 +29,28 @@ test('previous client speakers absent -> flag',()=>{
   const s=recSummary({raw,rows:assignKnown(raw,[]),names:[],prevNames:['יוסי']});
   assert.ok(s.flags.some(f=>/הלקוח/.test(f)));
 });
+
+test('unnamed speaker gets a fixable issue with a 10s sample window',()=>{
+  const s=recSummary({raw,rows,names:people,duration:90});
+  const u=s.issues.find(i=>i.kind==='unnamed');
+  assert.ok(u&&u.solvable);
+  assert.ok(u.sample&&u.sample.e-u.sample.t<=10&&u.sample.e>u.sample.t);
+});
+test('missing listed name is a fixable "absent" issue, gone once marked absent',()=>{
+  assert.ok(recSummary({raw,rows,names:people}).issues.some(i=>i.kind==='absent'&&i.name==='דנה'));
+  const s=recSummary({raw,rows,names:people,absent:['דנה']});
+  assert.ok(!s.issues.some(i=>i.kind==='absent'));
+  assert.deepEqual(s.absentMarked.map(x=>x.name),['דנה']);
+});
+test('duration mismatch is a decision, not fixable',()=>{
+  const s=recSummary({raw,rows,names:people,duration:600});
+  assert.ok(s.decisions.some(i=>/לא תומלל/.test(i.text)));
+  assert.ok(!s.fixable.some(i=>/לא תומלל/.test(i.text)));
+});
+test('suggests the folder whose list matches the speakers',()=>{
+  const folders=[{id:'a',name:'א',client:[{name:'יוסי'},{name:'דנית'}]},{id:'b',name:'ב',client:[{name:'מעיין'},{name:'רויטל'}]}];
+  const s=recSummary({raw,rows:assignKnown(raw,[]),names:[{name:'יוסי'}],folders,folderId:'a'});
+  const f=s.issues.find(i=>i.kind==='folder');
+  assert.ok(f&&f.folder==='b');
+  assert.ok(!recSummary({raw,rows,names:people,folders,folderId:'b'}).issues.some(i=>i.kind==='folder'));
+});

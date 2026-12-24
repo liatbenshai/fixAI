@@ -5,7 +5,7 @@ import {useEffect,useState} from 'react';
 import LearnedList from '../LearnedList.js';
 import {listWorks,deleteWork} from '../../lib/db.js';
 import {foldersOf} from '../../lib/folders.js';
-import {isDone} from '../../lib/progress.js';
+import {isDone,workSecOf,fmtWork,workRatio} from '../../lib/progress.js';
 import {doneAtOf,purgeDate,purgeOld,reopenWork,KEEP_DAYS} from '../../lib/finish.js';
 
 const fmtD=d=>new Date(d).toLocaleDateString('he-IL',{day:'numeric',month:'numeric',year:'2-digit'});
@@ -46,7 +46,7 @@ export default function ArchivePage({settings,onOpen,onGone,onMoved}){
             </div>
             {!closed[key]&&<table><tbody>{list.map(w=>(
               <tr key={w.id}>
-                <td><b style={{fontWeight:500}}>{w.name}</b>{w.meta&&w.meta.fLen&&<small className="cnt"> · {w.meta.fLen}</small>}{w.meta&&w.meta.lastLearn&&<LearnedList items={w.meta.lastLearn.items}/>}</td>
+                <td><b style={{fontWeight:500}}>{w.name}</b>{w.meta&&w.meta.fLen&&<small className="cnt"> · {w.meta.fLen}</small>}{workSecOf(w)>0&&<small className="cnt"> · עבודה {fmtWork(workSecOf(w))}{workRatio(w)!=null?' (פי '+workRatio(w)+')':''}</small>}{w.meta&&w.meta.lastLearn&&<LearnedList items={w.meta.lastLearn.items}/>}</td>
                 <td className="cnt">הסתיימה {fmtD(doneAtOf(w))}</td>
                 <td className="cnt">תימחק ב-{fmtD(purgeDate(w))}</td>
                 <td style={{whiteSpace:'nowrap'}}>
