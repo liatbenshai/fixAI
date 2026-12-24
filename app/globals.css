@@ -465,6 +465,14 @@ body.ws-focus .tabs,body.ws-focus .update-banner{display:none}
 .ws.focus .player.mini .pl-tools{display:none}
 details.learned .tag{font-size:11px;background:#eef1f6;color:#455;border-radius:8px;padding:0 6px;margin-inline-end:2px}
 
+/* סיכום ההקלטה: בעיות עם פתרון בלחיצה */
+.rs-list{margin:6px 0 0;padding:0;list-style:none}
+.rs-issue{padding:8px 10px;margin-bottom:6px;border:1px solid var(--line,#d8dee6);border-radius:10px}
+.rs-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:6px}
+.rs-add{display:inline-flex;gap:4px;align-items:center}
+.rs-add input{width:150px}
+.rs-done{opacity:.65}
+
 /* בדיקה סופית בקול: סרגל קבוע בתחתית המסך */
 .fcheck{position:fixed;bottom:12px;left:50%;transform:translateX(-50%);z-index:60;width:min(760px,calc(100vw - 24px));background:var(--card,#fff);color:var(--text,#222);border:1px solid var(--line,#ccd);border-radius:12px;box-shadow:0 8px 30px rgba(0,0,0,.28);padding:10px 14px}
 .fcheck .fc-head{display:flex;align-items:center;gap:12px;flex-wrap:wrap;font-size:.85rem}
