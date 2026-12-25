@@ -551,3 +551,13 @@ body:has(.home2){background:#f6f4ef}
 .pl-tools .ovl-warn{color:#ffd27a}
 .pl-tools .ovl-note{opacity:.8}
 .pl-tools .ovl progress{width:100%}
+/* שורות נגן לקולות המופרדים */
+.pl-tools .sep-tracks{display:flex;flex-direction:column;gap:6px}
+.pl-tools .sep-track{display:flex;align-items:center;gap:8px;background:rgba(255,255,255,.08);border-radius:10px;padding:6px 8px}
+.pl-tools .sep-track.on{background:rgba(255,255,255,.16)}
+.pl-tools .sep-play,.pl-tools .sep-dl{flex:none;border:0;background:transparent;color:inherit;font-size:15px;cursor:pointer;width:24px;height:24px;line-height:24px;padding:0}
+.pl-tools .sep-name{flex:0 1 92px;min-width:0;font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pl-tools .sep-wave{flex:1 1 90px;min-width:60px;height:26px;display:flex;align-items:center;gap:1px}
+.pl-tools .sep-wave i{flex:1;background:rgba(255,255,255,.4);border-radius:1px;min-width:1px}
+.pl-tools .sep-wave i.done{background:#6fe3c1}
+.pl-tools .sep-dur{flex:none;font-size:11px;opacity:.8;font-variant-numeric:tabular-nums}
