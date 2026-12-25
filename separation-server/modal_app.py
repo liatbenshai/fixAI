@@ -24,13 +24,18 @@ image = (
 )
 
 
-@app.cls(image=image, gpu="L4", timeout=300, scaledown_window=60,
+@app.cls(image=image, gpu="L4", timeout=300, scaledown_window=300,
          secrets=[modal.Secret.from_name("fixai-hf"), modal.Secret.from_name("fixai-sep-token")])
 class Separator:
     @modal.enter()
     def load(self):
         from core import load_pipeline
         self.pipe = load_pipeline(os.environ["HF_TOKEN"], device="cuda")
+
+    @modal.fastapi_endpoint(method="GET")
+    async def warm(self):
+        # מעיר את השרת (טוען את המודל) בלי לעבד כלום; האפליקציה קוראת לזה כשפותחים את חלון ההפרדה
+        return {"ok": True}
 
     @modal.fastapi_endpoint(method="POST")
     async def run(self, request):
