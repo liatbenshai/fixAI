@@ -20,4 +20,5 @@ jobs:
         run: modal deploy modal_app.py 2>&1 | tee deploy.log
       - name: Show the address
         working-directory: separation-server
-        run: grep -o 'https://[^ ]*modal.run' deploy.log | sort -u | sed 's/^/כתובת השרת: /' >> "$GITHUB_STEP_SUMMARY"
+        run: |
+          grep -o 'https://[^ ]*modal.run' deploy.log | sort -u | sed 's/^/Server address - /' >> "$GITHUB_STEP_SUMMARY"
