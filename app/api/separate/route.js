@@ -5,7 +5,14 @@ export const maxDuration=300;
 
 const err=(m,s)=>Response.json({error:m},{status:s});
 // בדיקה בלבד: האם השרת מוגדר (הדפדפן משתמש בזה כדי לבחור בין שרת למודל המקומי)
-export async function GET(){return Response.json({on:!!(process.env.SEPARATE_URL&&process.env.SEPARATE_TOKEN)});}
+// ?warm=1 מעיר את השרת מראש (הפעלה קרה לוקחת זמן), כדי שההפרדה עצמה לא תפוג.
+export async function GET(req){
+  const url=process.env.SEPARATE_URL,on=!!(url&&process.env.SEPARATE_TOKEN);
+  if(on&&new URL(req.url).searchParams.get('warm')){
+    try{await fetch(url.replace('-separator-run','-separator-warm'),{signal:AbortSignal.timeout(8000)});}catch(e){}
+  }
+  return Response.json({on});
+}
 export async function POST(req){
   const url=process.env.SEPARATE_URL,tok=process.env.SEPARATE_TOKEN;
   if(!url||!tok)return err('שרת ההפרדה לא מוגדר (SEPARATE_URL ו-SEPARATE_TOKEN בהגדרות של Vercel).',500);
