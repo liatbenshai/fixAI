@@ -50,3 +50,8 @@ test('חיבור חלונות מיישר דוברים שהתחלפו',()=>{
   let ea=0,eb=0;for(let i=0;i<n;i++){ea+=Math.abs(x[i]-A[i]);eb+=Math.abs(y[i]-B[i]);}
   assert.ok(ea/n<0.02&&eb/n<0.02,ea/n+' '+eb/n);
 });
+
+test('קטע ארוך יותר כשיש שרת הפרדה',()=>{
+  const s=pickSegment({cur:10,dur:100,loop:{a:10,b:40},max:25});
+  assert.equal(s.end-s.start,25);assert.equal(s.capped,true);
+});

@@ -2,11 +2,11 @@
 // הפרדת דיבור חופף בקטע קצר (בלחיצה). הכל בדפדפן: ההקלטה לא יוצאת מהמחשב.
 // לוכד עד 20 שניות, מריץ מודל הפרדה, ומאפשר להשמיע כל דובר לחוד או את המקור לצורך השוואה.
 import {useEffect,useRef,useState} from 'react';
-import {pickSegment,SEG_MAX} from '../../lib/overlapSep.js';
+import {pickSegment,SEG_MAX,SEG_MAX_REMOTE} from '../../lib/overlapSep.js';
 import {clock} from '../../lib/range.js';
 import {MODEL_SIZE_MB} from '../../lib/overlapRun.js';
 
-const NAMES=['דובר א\' (החזק)','דובר ב\''];
+const NAMES=['דובר א\' (החזק)','דובר ב\'','שאר הקולות (מחוברים)'];
 
 // התוצאה נשמרת מחוץ לרכיב, כדי שלא תיעלם אם הנגן נבנה מחדש
 const KEEP={res:null,file:null,open:false};
@@ -17,27 +17,38 @@ export default function OverlapSplit({file,au,loop,cur,dur,setErr,tools}){
   const [open,setOpen0]=useState(KEEP.open);
   const setOpen=v=>{KEEP.open=v;setOpen0(v);};
   const [now,setNow]=useState(null);   // איזה זרם מתנגן: 'mix' | 0 | 1
+  const [remote,setRemote]=useState(false);   // האם מוגדר שרת הפרדה (Modal)
   const play=useRef(null),ctxR=useRef(null),abort=useRef(null);
   const stop=()=>{try{play.current&&play.current.stop();}catch(e){}play.current=null;setNow(null);};
   useEffect(()=>()=>{stop();abort.current&&abort.current.abort();try{ctxR.current&&ctxR.current.close();}catch(e){}},[]); // eslint-disable-line
   useEffect(()=>{if(KEEP.file&&KEEP.file!==file){stop();setRes(null);}setSt({phase:'idle',p:0,msg:''});},[file]); // eslint-disable-line
+  useEffect(()=>{import('../../lib/overlapRun.js').then(r=>r.serverOn()).then(setRemote).catch(()=>{});},[]);
   if(!file)return null;
 
-  const seg=pickSegment({cur,dur,loop});
+  const max=remote?SEG_MAX_REMOTE:SEG_MAX;
+  const seg=pickSegment({cur,dur,loop,max});
   const run=async()=>{
     stop();setRes(null);
     const ac=new AbortController();abort.current=ac;
     try{
       const rt=await import('../../lib/overlapRun.js');
-      const s=pickSegment({cur,dur,loop});if(!s.ok){setErr&&setErr('הקטע קצר מדי להפרדה');return;}
+      const s=pickSegment({cur,dur,loop,max});if(!s.ok){setErr&&setErr('הקטע קצר מדי להפרדה');return;}
       if(au.current)au.current.pause();
-      setSt({phase:'model',p:0,msg:'טוענת את מודל ההפרדה (כ-'+MODEL_SIZE_MB+'MB, פעם אחת בלבד)'});
-      await rt.getSession(p=>setSt({phase:'model',p,msg:'מורידה את מודל ההפרדה (פעם אחת בלבד)'}));
+      if(!remote){
+        setSt({phase:'model',p:0,msg:'טוענת את מודל ההפרדה (כ-'+MODEL_SIZE_MB+'MB, פעם אחת בלבד)'});
+        await rt.getSession(p=>setSt({phase:'model',p,msg:'מורידה את מודל ההפרדה (פעם אחת בלבד)'}));
+      }
       setSt({phase:'cap',p:0,msg:'קוראת את הקטע מהקובץ'});
       const mix=await rt.captureSegment(file,s.start,s.end,p=>setSt({phase:'cap',p,msg:'קוראת את הקטע מהקובץ'}),ac.signal);
-      setSt({phase:'sep',p:0,msg:'מפרידה את הקולות'});
-      await new Promise(r=>setTimeout(r,50));
-      const out=await rt.separate(mix,null,p=>setSt({phase:'sep',p,msg:'מפרידה את הקולות'}));
+      let out;
+      if(remote){
+        setSt({phase:'sep',p:0.5,msg:'שולחת את הקטע לשרת ההפרדה (עד כדקה)'});
+        out=await rt.separateRemote(mix,ac.signal);
+      }else{
+        setSt({phase:'sep',p:0,msg:'מפרידה את הקולות'});
+        await new Promise(r=>setTimeout(r,50));
+        out=await rt.separate(mix,null,p=>setSt({phase:'sep',p,msg:'מפרידה את הקולות'}));
+      }
       setRes({seg:s,mix,srcs:out.srcs,single:out.single});setSt({phase:'done',p:1,msg:''});setOpen(true);
     }catch(e){
       setSt({phase:'idle',p:0,msg:''});
@@ -66,7 +77,7 @@ export default function OverlapSplit({file,au,loop,cur,dur,setErr,tools}){
           <button type="button" className="tl" onClick={tools.setB}>סימון סוף{tools.loop.b!=null?' '+clock(tools.loop.b):''}</button>
           {(tools.loop.a!=null||tools.loop.b!=null)&&<button type="button" className="tl" onClick={tools.clearLoop}>ניקוי</button>}
         </div>}
-        <div>הקטע שיופרד: <b dir="ltr">{clock(seg.start)}–{clock(seg.end)}</b>{seg.capped?' (קוצר ל-'+SEG_MAX+' שניות)':''}. זה איטי: כמה דקות לקטע של 10 שניות, והמסך ממשיך לעבוד.</div>
+        <div>הקטע שיופרד: <b dir="ltr">{clock(seg.start)}–{clock(seg.end)}</b>{seg.capped?' (קוצר ל-'+SEG_MAX+' שניות)':''}. {remote?'ההפרדה רצה בשרת ולוקחת עד כדקה (עד '+SEG_MAX_REMOTE+' שניות). רק הקטע הזה נשלח, לא ההקלטה.':'זה איטי: כמה דקות לקטע של 10 שניות, והמסך ממשיך לעבוד.'}</div>
         {busy?<>
           <div>{st.msg}{' '+Math.round(st.p*100)+'%'}</div>
           <progress value={st.p} max={1}/>
