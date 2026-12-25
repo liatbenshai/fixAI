@@ -17,7 +17,7 @@ def _download():
 image = (
     modal.Image.debian_slim(python_version="3.11")
     .apt_install("ffmpeg", "libsndfile1")
-    .pip_install("torch", "torchaudio", "pyannote.audio==4.2.0", "asteroid==0.5.2", "speechbrain==1.1.2",
+    .pip_install("torch", "torchaudio", "pyannote.audio[separation]==4.2.0", "asteroid==0.5.2", "speechbrain==1.1.2", "transformers",
                  "soundfile", "numpy", "fastapi[standard]")
     .add_local_python_source("core", copy=True)
     .run_function(_download, secrets=[modal.Secret.from_name("fixai-hf")])
