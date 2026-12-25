@@ -1,0 +1,46 @@
+"""שרת הפרדת קולות ב-Modal (כרטיס גרפי L4, חיוב לפי שנייה). הפעלה: ראו README.md.
+מקבל POST עם PCM גולמי (מונו, 16kHz, int16), בכותרת Authorization: Bearer <SEPARATE_TOKEN>.
+מחזיר JSON עם שלושה זרמי שמע (base64 של int16)."""
+import base64
+import os
+
+import modal
+
+app = modal.App("fixai-separate")
+
+
+def _download():
+    from core import load_pipeline
+    load_pipeline(os.environ["HF_TOKEN"])  # שומר את המודל בתוך התמונה, כדי שהפעלה קרה תהיה מהירה
+
+
+image = (
+    modal.Image.debian_slim(python_version="3.11")
+    .apt_install("ffmpeg", "libsndfile1")
+    .pip_install("torch", "torchaudio", "pyannote.audio==4.2.0", "asteroid==0.5.2", "speechbrain==1.1.2",
+                 "soundfile", "numpy", "fastapi[standard]")
+    .add_local_python_source("core", copy=True)
+    .run_function(_download, secrets=[modal.Secret.from_name("fixai-hf")])
+)
+
+
+@app.cls(image=image, gpu="L4", timeout=300, scaledown_window=60,
+         secrets=[modal.Secret.from_name("fixai-hf"), modal.Secret.from_name("fixai-sep-token")])
+class Separator:
+    @modal.enter()
+    def load(self):
+        from core import load_pipeline
+        self.pipe = load_pipeline(os.environ["HF_TOKEN"], device="cuda")
+
+    @modal.fastapi_endpoint(method="POST")
+    async def run(self, request):
+        from fastapi import HTTPException
+        from core import separate
+        if request.headers.get("authorization", "") != "Bearer " + os.environ["SEPARATE_TOKEN"]:
+            raise HTTPException(status_code=401, detail="unauthorized")
+        body = await request.body()
+        if len(body) < 16000 * 2 or len(body) > 16000 * 2 * 40:
+            raise HTTPException(status_code=400, detail="segment must be 1-40 seconds")
+        out = separate(self.pipe, body)
+        return {"sources": [base64.b64encode(b).decode() for b in out["sources"]],
+                "overlap_sec": out["overlap_sec"], "channels": out["channels"]}
