@@ -61,3 +61,28 @@ def separate(pipe, pcm16: bytes, keep=2):
     e = np.sqrt((s[: k * fr].reshape(k, fr, -1) ** 2).mean(1))
     act = e > 0.15 * float(np.sqrt((x ** 2).mean()) + 1e-9)
     return {"sources": res, "overlap_sec": round(float((act.sum(1) >= 2).sum()) / 10, 1), "channels": int(s.shape[1])}
+
+
+EMB_MODEL = "pyannote/wespeaker-voxceleb-resnet34-LM"
+
+
+def load_embedder(token, device=None):
+    """מודל טביעת קול (wespeaker): וקטור אחד לכל קטע דיבור, להשוואה בין קולות."""
+    import torch
+    from pyannote.audio import Model, Inference
+    m = Model.from_pretrained(EMB_MODEL, token=token)
+    if device is not None:
+        m.to(torch.device(device))
+    return Inference(m, window="whole", device=torch.device(device) if device else None)
+
+
+def embed(inf, pcm_list):
+    """pcm_list: רשימת קטעי int16 (מונו 16kHz). מחזיר רשימת וקטורים (כל אחד מנורמל ל-1)."""
+    import torch
+    out = []
+    for b in pcm_list:
+        x = np.frombuffer(b, dtype=np.int16).astype(np.float32) / 32768.0
+        e = np.asarray(inf({"waveform": torch.from_numpy(x)[None], "sample_rate": RATE}), dtype=np.float64).ravel()
+        n = float(np.linalg.norm(e)) or 1.0
+        out.append([round(float(v) / n, 5) for v in e])
+    return out
