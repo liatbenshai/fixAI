@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert';
-import {pickSegment,unpackOutputs,levelTo,orderByEnergy,lookSingle,rms,SEG_MAX} from '../lib/overlapSep.js';
+import {pickSegment,unpackOutputs,levelTo,orderByEnergy,lookSingle,rms,SEG_MAX,peaks,encodeWav} from '../lib/overlapSep.js';
 
 test('קטע ברירת מחדל: סביב המקום הנוכחי',()=>{
   const r=pickSegment({cur:100,dur:1000,loop:{}});
@@ -54,4 +54,11 @@ test('חיבור חלונות מיישר דוברים שהתחלפו',()=>{
 test('קטע ארוך יותר כשיש שרת הפרדה',()=>{
   const s=pickSegment({cur:10,dur:100,loop:{a:10,b:40},max:25});
   assert.equal(s.end-s.start,25);assert.equal(s.capped,true);
+});
+
+test('עמודות גל קול ו-WAV',()=>{
+  const d=Float32Array.from({length:1000},(_,i)=>Math.sin(i/10)*(i<500?0.1:0.5));
+  const p=peaks(d,10);assert.equal(p.length,10);assert.equal(Math.max(...p),1);assert.ok(p[0]<p[9]);
+  const w=new DataView(encodeWav(d,16000));assert.equal(w.byteLength,44+2000);assert.equal(w.getUint32(24,true),16000);
+  assert.equal(peaks(new Float32Array(0),4).join(),'0,0,0,0');
 });
