@@ -5,6 +5,7 @@ import base64
 import os
 
 import modal
+from fastapi import Request
 
 app = modal.App("fixai-separate")
 
@@ -38,7 +39,7 @@ class Separator:
         return {"ok": True}
 
     @modal.fastapi_endpoint(method="POST")
-    async def run(self, request):
+    async def run(self, request: Request):
         from fastapi import HTTPException
         from core import separate
         if request.headers.get("authorization", "") != "Bearer " + os.environ["SEPARATE_TOKEN"]:
