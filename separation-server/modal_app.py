@@ -1,4 +1,4 @@
-"""שרת הפרדת קולות ב-Modal (כרטיס גרפי L4, חיוב לפי שנייה). הפעלה: ראו README.md.
+"""שרת הפרדת קולות ב-Modal (כרטיס גרפי (L4, ואם אין פנוי A10 או T4), חיוב לפי שנייה). הפעלה: ראו README.md.
 מקבל POST עם PCM גולמי (מונו, 16kHz, int16), בכותרת Authorization: Bearer <SEPARATE_TOKEN>.
 מחזיר JSON עם שלושה זרמי שמע (base64 של int16)."""
 import base64
@@ -24,7 +24,7 @@ image = (
 )
 
 
-@app.cls(image=image, gpu="L4", timeout=300, scaledown_window=300,
+@app.cls(image=image, gpu=["L4", "A10", "T4"], timeout=300, scaledown_window=300,
          secrets=[modal.Secret.from_name("fixai-hf"), modal.Secret.from_name("fixai-sep-token")])
 class Separator:
     @modal.enter()
