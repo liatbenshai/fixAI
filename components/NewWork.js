@@ -254,7 +254,7 @@ export function NewWork({rules,settings,setSettings,folderId,onCreated,onCancel}
             <input id="audioIn" type="file" multiple accept="audio/*,video/*" hidden onChange={e=>{const fs=[...e.target.files];e.target.value='';onAudioMany(fs);}}/>
             {audio&&<span className="hint" style={{margin:0}}><b>{audio.file.name}</b> · {mb(audio.file.size)} · {audio.duration?fmtTime(audio.duration,true):'בודקת אורך...'}</span>}
           </div>
-          {(queue.length>0||done>0)&&<p className="hint" style={{background:'#eef6ff',padding:'6px 10px',borderRadius:8}}><b>הקלטה {done+1} מתוך {done+1+queue.length}.</b> {queue.length?`אחרי שמסיימים (הכפתור הירוק למטה) נשמרת העבודה בתיקייה ונטענת ההקלטה הבאה (${queue[0].file.name}), עם אותם דוברים. התמליל והתאריך מתחילים מחדש.`:'זו ההקלטה האחרונה. אחרי השמירה היא נפתחת במסך העבודה, והקודמות מחכות בתיקייה.'}</p>}
+          {(queue.length>0||done>0)&&<p className="hint" style={{background:'#eef6ff',padding:'6px 10px',borderRadius:8}}><b>הקלטה {done+1} מתוך {done+1+queue.length}.</b> {queue.length?`אחרי "עיבוד ופתיחת מסך העבודה" נשמרת העבודה בתיקייה ונטענת ההקלטה הבאה (${queue[0].file.name}), עם אותם דוברים. התמליל והתאריך מתחילים מחדש.`:'זו ההקלטה האחרונה. אחרי העיבוד היא נפתחת במסך העבודה, והקודמות מחכות בתיקייה.'}</p>}
           <p className="hint">אפשר לבחור כמה הקלטות בבת אחת בלחיצה על "פתיחת הקלטה". ההקלטה נשארת במחשב שלך ומתנגנת בדפדפן. שם הקובץ ואורך ההקלטה נלקחים ממנה, וגם התאריך, אם הוא כתוב בשם הקובץ.</p>
           <div className="fields">
             <div><label>תיקייה</label><select value={folder} onChange={e=>{if(e.target.value==='__new')newFolder();else chooseFolder(e.target.value);}}>
