@@ -19,8 +19,13 @@ export default function ExportPage({work,settings,setSettings,rules,refreshRules
     <div className="wrap one">
       {work?<ExportWorkCard work={work} settings={settings} setSettings={setSettings} rules={rules} refreshRules={refreshRules} onSaveWork={onSaveWork} goWork={goWork}/>
         :<div className="card"><h2>ייצוא ל-Word</h2><p className="hint">אין עבודה פתוחה. פותחים עבודה ברשימת העבודות, ואז היא מופיעה כאן לייצוא. למטה מנהלים את דפי הייצוא.</p></div>}
-      <TemplatesCard settings={settings} setSettings={setSettings}/>
-      <PlainCard settings={settings} setSettings={setSettings}/>
+      <details className="adm" open={!work} style={{margin:"4px 0"}}>
+        <summary style={{cursor:"pointer",fontWeight:600,fontSize:"1.05rem",padding:"10px 4px",color:"var(--primary)"}}>ניהול דפי הייצוא והעיצוב הפשוט (מעלים דף, מחליפים, קובעים ברירת מחדל)</summary>
+        <div style={{marginTop:12}}>
+          <TemplatesCard settings={settings} setSettings={setSettings}/>
+          <PlainCard settings={settings} setSettings={setSettings}/>
+        </div>
+      </details>
     </div>
   );
 }
@@ -80,19 +85,18 @@ function ExportWorkCard({work,settings,setSettings,rules,refreshRules,onSaveWork
         onKeyDown={e=>{if(e.key==='Enter')e.target.blur();}}/>
       <datalist id="doc-titles">{TITLE_PRESETS.map(t=><option key={t} value={t}/>)}</datalist>
       <p className="tip" style={{marginTop:2}}>אפשר לבחור מהרשימה או לכתוב כותרת אחרת. שורת הדוברים תהיה "{spLine}:"{spCount===1&&!spGender?' (כדי שיהיה "דוברת", מסמנים נקבה בלוח הדוברים במסך העבודה)':''}.</p>
-      <div className="exinfo">
-        <div><span>שם הקובץ</span><b>{info.fName||'—'}</b></div>
-        <div><span>אורך</span><b>{info.fLen||'—'}</b></div>
-        <div><span>מספר הזמנה</span><b>{info.order||'—'}</b></div>
-      </div>
+      <p className="hint" style={{margin:'8px 0'}}>שם הקובץ: <b>{info.fName||'—'}</b> · אורך: <b>{info.fLen||'—'}</b> · מספר הזמנה: <b>{info.order||'—'}</b></p>
       {tplFields.length>0&&<FieldsForm fields={tplFields} own={m0.vars} inherited={inheritedVars(wFolder,tplFields)} from={wFolder?'התיקייה':''} dateDefault={m0.fDate||''}
         onCommit={v=>{onSaveWork({meta:{...(work.meta||{}),vars:v}}).catch(()=>{});const r=rememberLists(settings,m0.folder,v,tplFields);if(r)setSettings(r);}}/>}
       <button className="btn btn-primary" style={{width:'100%',marginTop:8}} disabled={busy||!paras.length} onClick={doExport}>{busy?'מכינה את הקובץ...':'הורדת קובץ Word'}</button>
-      <ExportParts work={work} settings={settings} paras={paras} info={info} templateId={tplId}/>
       {issues.length>0&&<p className="hint" style={{marginTop:6}}>⚠ בבדיקה לפני ייצוא נמצאו {issues.length} מקומות שכדאי להעיף עליהם מבט (מספרים, תאריכים, דוברים, פיסוק). אפשר לעבור עליהם במסך העבודה, בכפתור "בדיקה לפני ייצוא".</p>}
       {msg&&<p className="hint" style={{color:'var(--primary-dark)',marginTop:6}}>{msg}</p>}
       <LearnedList items={learned||(m0.lastLearn&&m0.lastLearn.items)} open={!!learned}/>
       {!info.fLen&&<p className="hint">כדי שהאורך יתמלא לבד, צריך לפתוח את ההקלטה פעם אחת במסך העבודה.</p>}
+      <details style={{marginTop:14}}>
+        <summary style={{cursor:'pointer',fontWeight:600}}>ייצוא חלק מהתמליל, או מיזוג כמה עבודות לקובץ אחד</summary>
+        <ExportParts work={work} settings={settings} paras={paras} info={info} templateId={tplId}/>
+      </details>
     </div>
   );
 }
