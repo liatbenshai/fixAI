@@ -2,6 +2,7 @@
 import {useEffect,useMemo,useState} from 'react';
 import {createWork} from '../lib/db.js';
 import {readTextFile} from '../lib/files.js';
+import {readPeopleFile} from '../lib/peopleFile.js';
 import {parseLines} from '../lib/engine.js';
 import {assignKnown} from '../lib/speakers.js';
 import {fmtTime,dateFromName,timeFromName} from '../lib/doc.js';
@@ -140,6 +141,12 @@ export function NewWork({rules,settings,setSettings,folderId,onCreated,onCancel}
     if(list.length)setClient(cs=>[...cs.filter(c=>c.name.trim()||(c.full||'').trim()),...list.filter(p=>!cs.some(c=>c.name.trim()===p.name)).map(p=>meeting?{...p,autoName:true}:{name:p.name,gender:p.gender})]);
     setPaste(null);
   }
+  // קובץ וורד עם שמות הדוברים: הטקסט נכנס לתיבת ההדבקה לבדיקה, ואז "הוספה לרשימה"
+  async function onPeopleFile(e){
+    const f=e.target.files[0];e.target.value='';if(!f)return;
+    try{const t=await readPeopleFile(f);if(!t.trim()){setErr('לא נמצאו שמות בקובץ.');return;}setErr('');setPaste(t);}
+    catch(x){setErr('לא הצלחתי לקרוא את הקובץ: '+x.message);}
+  }
   const pickName=(orig,val)=>{
     const c=names.find(x=>x.name.trim()===val);
     setManual(m=>({...m,[orig]:{name:val,gender:c?c.gender:(rows.find(r=>r.orig===orig)||{}).gender||''}}));
@@ -234,7 +241,8 @@ export function NewWork({rules,settings,setSettings,folderId,onCreated,onCancel}
             </div>))}
           {prevPeople.length>0&&<p className="hint" style={{margin:'4px 0'}}>מהדיון הקודם בתיקייה (לא נבחרו, מוסיפים רק מי שנמצא גם בדיון הזה): {prevPeople.map(c=><button key={c.name} className="lnk" style={{marginInlineEnd:8}} onClick={()=>setClient(cs=>[...cs.filter(x=>x.name.trim()||(x.full||'').trim()),{...c}])}>+ {c.full||c.name}</button>)}</p>}
           <div className="row"><button className="btn btn-ghost btn-sm" onClick={()=>setClient(cs=>[...cs,{name:'',gender:''}])}>+ דובר נוסף</button>
-            <button className="btn btn-ghost btn-sm" onClick={()=>setPaste(paste==null?'':null)} title="מדביקים רשימת נוכחים מפרוטוקול קודם, שורה לכל אחד">הדבקת רשימה</button></div>
+            <button className="btn btn-ghost btn-sm" onClick={()=>setPaste(paste==null?'':null)} title="מדביקים רשימת נוכחים מפרוטוקול קודם, שורה לכל אחד">הדבקת רשימה</button>
+            <label className="btn btn-ghost btn-sm" title="קובץ וורד עם שמות הדוברים בהקלטה, שורה או שורה בטבלה לכל אחד">העלאת קובץ וורד עם השמות<input type="file" accept=".docx,.txt" hidden onChange={onPeopleFile}/></label></div>
           <datalist id="roleSuggest">{ROLE_SUGGEST.map(r=><option key={r} value={r}/>)}</datalist>
           {paste!=null&&<div style={{marginTop:6}}>
             <textarea rows={6} style={{width:'100%'}} value={paste} onChange={e=>setPaste(e.target.value)} autoFocus
