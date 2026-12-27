@@ -133,18 +133,18 @@ html[data-page=works]:not([data-theme=night]){--primary:#e8478b;--primary-dark:#
 .tabs button[data-k=works]{--tc:#e8478b}
 html[data-page=work]:not([data-theme=night]){--primary:#8b5cf6;--primary-dark:#5b34c4;--accent:#8b5cf6;--chip:#f1ecff;--bg:#e0d4ff}
 .tabs button[data-k=work]{--tc:#8b5cf6}
-html[data-page=fix]:not([data-theme=night]){--primary:#f07d1a;--primary-dark:#b85a00;--accent:#f07d1a;--chip:#fff1e3;--bg:#ffe0c2}
-.tabs button[data-k=fix]{--tc:#f07d1a}
+html[data-page=fix]:not([data-theme=night]){--primary:#c026d3;--primary-dark:#86198f;--accent:#c026d3;--chip:#fae8ff;--bg:#f5d0fe}
+.tabs button[data-k=fix]{--tc:#c026d3}
 html[data-page=pair]:not([data-theme=night]){--primary:#0fa3a3;--primary-dark:#0a6f6f;--accent:#0fa3a3;--chip:#e0f6f6;--bg:#c4eeee}
 .tabs button[data-k=pair]{--tc:#0fa3a3}
-html[data-page=export]:not([data-theme=night]){--primary:#2fa84f;--primary-dark:#1d7a37;--accent:#2fa84f;--chip:#e3f6e8;--bg:#c8eed3}
-.tabs button[data-k=export]{--tc:#2fa84f}
-html[data-page=ac]:not([data-theme=night]){--primary:#e5a400;--primary-dark:#9a6d00;--accent:#e5a400;--chip:#fff3cf;--bg:#ffe9a6}
-.tabs button[data-k=ac]{--tc:#e5a400}
+html[data-page=export]:not([data-theme=night]){--primary:#6366f1;--primary-dark:#4338ca;--accent:#6366f1;--chip:#e8e9ff;--bg:#d6d8ff}
+.tabs button[data-k=export]{--tc:#6366f1}
+html[data-page=ac]:not([data-theme=night]){--primary:#f43f5e;--primary-dark:#be123c;--accent:#f43f5e;--chip:#ffe4e9;--bg:#ffd0d8}
+.tabs button[data-k=ac]{--tc:#f43f5e}
 html[data-page=archive]:not([data-theme=night]){--primary:#5a7fd6;--primary-dark:#34509b;--accent:#5a7fd6;--chip:#e7edff;--bg:#ceddff}
 .tabs button[data-k=archive]{--tc:#5a7fd6}
-html[data-page=memory]:not([data-theme=night]){--primary:#ef5b4f;--primary-dark:#b1342a;--accent:#ef5b4f;--chip:#ffe6e3;--bg:#ffd2cc}
-.tabs button[data-k=memory]{--tc:#ef5b4f}
+html[data-page=memory]:not([data-theme=night]){--primary:#a855a8;--primary-dark:#7a2f7d;--accent:#a855a8;--chip:#f6e6f6;--bg:#ecd0ec}
+.tabs button[data-k=memory]{--tc:#a855a8}
 html[data-page=settings]:not([data-theme=night]){--primary:#64748b;--primary-dark:#3f4c5e;--accent:#64748b;--chip:#eceff4;--bg:#dce3ec}
 .tabs button[data-k=settings]{--tc:#64748b}
 html[data-page]:not([data-theme=night]) .card{border-top:3px solid var(--primary)}
@@ -174,3 +174,11 @@ html[data-page]:not([data-theme=night]) .btn-ghost{border:1.5px solid var(--prim
 html[data-page]:not([data-theme=night]) .btn-primary,html[data-page]:not([data-theme=night]) .btn-run{box-shadow:0 3px 10px rgba(0,0,0,.2)}
 html[data-page]:not([data-theme=night]) .folder-row td{background:var(--chip)}
 html[data-page]:not([data-theme=night]) .side-card{border-top:4px solid var(--primary)}
+
+/* תפריט "עוד" בלשוניות */
+.more-tabs{position:relative;display:inline-flex}
+.more-shade{position:fixed;inset:0;z-index:40}
+.more-menu{position:absolute;top:100%;inset-inline-start:0;z-index:41;background:#fff;border-radius:12px;box-shadow:0 8px 28px rgba(0,0,0,.2);padding:6px;display:flex;flex-direction:column;min-width:190px}
+.more-menu button{color:var(--ink)!important;background:none!important;text-align:right;border-radius:8px!important;border-bottom:none!important;padding:10px 14px!important;font-weight:400!important}
+.more-menu button:hover{background:var(--chip)!important}
+.more-menu button.on{font-weight:700!important;background:var(--chip)!important}
