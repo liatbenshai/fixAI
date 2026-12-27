@@ -201,8 +201,22 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
     if(!file||(m.audioName===file.name&&m.fLen))return;
     onSave({meta:{...m,audioName:file.name,audioSize:file.size,duration:d,fLen:fmtTime(d,true)}}).catch(()=>{});
   }
+  const playTried=useRef(null);
   function loadFile(f){
+    playTried.current=null;
     setFile(f);setNoPic(false);setSrc(URL.createObjectURL(f));setErr('');
+  }
+  // הדפדפן לא מנגן את הפורמט: מכינים עותק לנגינה בזיכרון (לא נשמר, הקובץ המקורי לא משתנה)
+  async function onPlayFail(){
+    if(!src||!file)return;
+    if(playTried.current===file){setErr('הדפדפן לא מצליח לנגן את הקובץ הזה.');return;}
+    playTried.current=file;
+    setErr('');setMsg('הדפדפן לא מנגן את הפורמט הזה, מכינה עותק לנגינה (רק לנגינה, לא נשמר)...');
+    try{
+      const {playableUrl}=await import('../lib/ffmpegSlice.js');
+      const u=await playableUrl(file,p=>setMsg('מכינה עותק לנגינה... '+Math.round(p*100)+'%'));
+      setSrc(u);setMsg('');
+    }catch(e){setMsg('');setErr('לא הצלחתי להכין עותק לנגינה ('+(e&&e.message||'שגיאה')+'). אם הקובץ גדול מאוד, אפשר לנסות פורמט אחר.');}
   }
   async function openAudio(){
     try{
@@ -1066,7 +1080,7 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
         <Media ref={au} src={tr.activeUrl||src||undefined} preload="auto" {...vprops} onTimeUpdate={onTime} onPlay={()=>setPlaying(true)} onPause={()=>{setPlaying(false);setTimeout(()=>savePos(true),50);}}
           onLoadedMetadata={e=>{if(e.target.videoWidth===0&&isVid)setNoPic(true);if(isFinite(e.target.duration)){setDur(e.target.duration);audioMeta(e.target.duration);}e.target.preservesPitch=true;e.target.playbackRate=effectiveRate(Pref.current);timesCache.current=null;
             if(!audioRestored.current){audioRestored.current=true;const lp=lastPosOf();if(lp&&lp.t&&lp.t<(e.target.duration||1e9))e.target.currentTime=lp.t;{const r=rangeNow();if(r&&(e.target.currentTime<r.start||(r.end!=null&&e.target.currentTime>r.end)))e.target.currentTime=r.start;}}}}
-          onError={()=>src&&setErr('הדפדפן לא מצליח לנגן את הקובץ הזה.')}/>
+          onError={onPlayFail}/>
       </PlayerBar>
 
       <div className="ws-body" style={{'--sidew':sideW+'px'}}>
