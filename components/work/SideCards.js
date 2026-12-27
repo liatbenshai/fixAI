@@ -5,6 +5,33 @@ import {useState,useEffect,useRef} from 'react';
 import {fmtTime} from '../../lib/doc.js';
 import {confidence,ctxLabel} from '../../lib/learn.js';
 
+
+/* כרטיס שנפתח ונסגר בלחיצה על הכותרת. ברירת מחדל סגור; הבחירה נשמרת במחשב */
+function useFold(id,def=false){
+  const [open,setOpen]=useState(def);
+  useEffect(()=>{try{const v=localStorage.getItem('fixai.fold.'+id);if(v!=null)setOpen(v==='1');}catch(e){}},[id]);
+  const toggle=()=>setOpen(o=>{const n=!o;try{localStorage.setItem('fixai.fold.'+id,n?'1':'0');}catch(e){}return n;});
+  return [open,toggle];
+}
+function FoldCard({id,title,note,def=false,children}){
+  const [open,toggle]=useFold(id,def);
+  return (
+    <div className="side-card fold">
+      <h3 className="fold-h"><button className="lnk fold-b" onClick={toggle} aria-expanded={open}>{open?'▾':'◂'} {title}</button>{note!=null&&<span className="fold-n">{note}</span>}</h3>
+      {open&&children}
+    </div>
+  );
+}
+function FoldBox({id,title,children}){
+  const [open,toggle]=useFold(id,false);
+  return (<div className="fold-box"><button className="btn btn-ghost btn-sm" onClick={toggle} aria-expanded={open}>{open?'▾':'◂'} {title}</button>{open&&<div style={{marginTop:6}}>{children}</div>}</div>);
+}
+/* הסברים: מוסתרים עד שלוחצים על ? */
+function Help({children}){
+  const [open,setOpen]=useState(false);
+  return (<span className="help"><button className="lnk help-b" onClick={()=>setOpen(o=>!o)} title="הסברים" aria-expanded={open}>?</button>{open&&<div className="help-t">{children}</div>}</span>);
+}
+
 /* דוברים: החלפה גורפת, סוג התמלול, טבלת הדוברים. act = הפעולות של מסך העבודה */
 export function SpeakersCard({speakers,kind,setKind,counts,verCounts={},unsureCounts={},roster,canUndoSp,act}){
   const [swA,setSwA]=useState('');const [swB,setSwB]=useState('');
@@ -21,18 +48,9 @@ export function SpeakersCard({speakers,kind,setKind,counts,verCounts={},unsureCo
   useEffect(()=>{if(speakers.length>prevLen.current){const l=speakers[speakers.length-1];if(l)setSpOpenSet(x=>new Set(x).add(l.name));}prevLen.current=speakers.length;},[speakers.length]);
   return (
           <div className="side-card">
-            <h3>דוברים <button className="lnk" style={{fontWeight:400,fontSize:12,marginInlineStart:8}} onClick={toggleAll} title="פותח או סוגר את הפרטים של כל הדוברים (מין, שם מלא)">{showAll?'הסתר פרטים ▴':'הצג פרטים ▾'}</button></h3>
-            {speakers.length>=2&&<div className="sp-swap">
-              <div className="sp-swap-t">⇄ החלפת דוברים בכל התמליל</div>
-              <select value={swA} onChange={e=>setSwA(e.target.value)}><option value="">בחרי דובר</option>{speakers.map((o,j)=><option key={j} value={j}>{o.name}</option>)}</select>
-              <span>עם</span>
-              <select value={swB} onChange={e=>setSwB(e.target.value)}><option value="">בחרי דובר</option>{speakers.map((o,j)=><option key={j} value={j}>{o.name}</option>)}</select>
-              <button className="btn btn-primary btn-sm" disabled={swA===''||swB===''||swA===swB} onClick={()=>{act.swapSpeaker(+swA,+swB);setSwA('');setSwB('');}}>החלפה</button>
-              <div className="sp-swap-h">כל מה שהמערכת שייכה לראשון יעבור לשני, ולהפך. אפשר לבטל.</div>
-            </div>}
+            <h3>דוברים <button className="lnk" style={{fontWeight:400,fontSize:12,marginInlineStart:8}} onClick={toggleAll} title="פותח או סוגר את הפרטים של כל הדוברים (מין, שם מלא)">{showAll?'הסתר פרטים ▴':'הצג פרטים ▾'}</button> <Help><p className="tip"><b>דובר מאומת ✔:</b> כשאת בטוחה מי מדבר (למשל מזהה את הקול), בתפריט ⋯ של הדובר בוחרים "אימות" אחרי שסימנת פסקאות. פסקה מאומתת מסומנת בקו ירוק בצד, המערכת לא משנה אותה בשום זיהוי או החלה, והיא משמשת כעוגן שממנו מתעדכנות שאר הפסקאות. הסרה: ⋯ של הדובר, או "הסרת כל האימותים".</p><p className="tip"><b>דובר לא בטוח / מאומת:</b> בתוך התמליל. סמן בפסקה (או כמה פסקאות) ו-<b>F6</b> = לא בטוח ?, <b>Shift+F6</b> = מאומת ✔, שוב = ביטול. או קליק ימני על שם הדובר. כאן ב-⋯ משנים או מאשרים את כל הלא-בטוחים בבת אחת.</p><p className="tip"><b>דגימת קול:</b> ▶ ליד כל דובר משמיע משפט מייצג שלו בלי להזיז את ההקלטה (Ctrl+Shift+1..9 לפי סדר הדוברים. Ctrl+Shift+0 עובר לדובר הבא, גם מעל תשעה. ▶ שוב עוצר). הדגימה נבחרת רק מפסקה שהדובר שלה ודאי (תיקון ידני עדיף, פסקה מסומנת לבדיקה לא נבחרת), ואפשר להחליף אותה ב-⋯. <b>F10:</b> תיקון דובר לאחור.</p><p className="tip"><b>F9 בתוך התמליל:</b> נותנים שם לדובר של הפסקה שבה הסמן עומד, בלי לעצור את ההקלטה. כל דובר מוצג בשורה אחת. לחיצה על השם (או על "הצג פרטים" למעלה) פותחת את הפרטים, ושינוי השם משנה אותו בכל התמליל. ב-⋯ אפשר להחליף בין שני דוברים, לאחד דובר לתוך אחר, או לתת דובר לכל הפסקאות שסימנת בעכבר. לשינוי האות של דובר: לוחצים על האות ומקלידים אחרת. להחלפת דובר בפסקה אחת: מקלידים את האות ואז Tab. בתחילת פסקה זה מחליף את הדובר שלה, ובאמצע פסקה זה פותח פסקה חדשה לדובר הזה.</p></Help></h3>
             <div className="kindrow"><span>סוג התמלול:</span>
               <select value={kind} onChange={e=>setKind(e.target.value)}><option value="conv">שיחה רגילה</option><option value="meeting">ישיבה</option></select></div>
-            {kind==='meeting'&&<p className="tip" style={{margin:'0 0 6px'}}>בישיבה: לכל דובר כותבים שם מלא ותפקיד. ברשימת המשתתפים יופיע המלא, ובתמליל הקיצור (עו"ד י. כהן).</p>}
             <table className="sptable"><thead><tr><th>קוד</th><th>שם</th><th></th></tr></thead><tbody>
               {speakers.map((s,i)=>([
                 <tr key={i}>
@@ -76,6 +94,15 @@ export function SpeakersCard({speakers,kind,setKind,counts,verCounts={},unsureCo
             {canUndoSp&&<div className="sp-undo"><button className="btn btn-primary btn-sm" onClick={act.undoSp}>↶ ביטול: {canUndoSp}</button></div>}
             <button className="btn btn-ghost btn-sm" onClick={act.addSpeaker}>+ דובר</button>{' '}
             <button className="btn btn-ghost btn-sm" onClick={()=>act.checkGender(speakers)} title="מסמן מקומות כמו &quot;אני יודע&quot; אצל דוברת">בדיקת זכר/נקבה</button>
+            <FoldBox id="spActions" title="פעולות נוספות">
+            {speakers.length>=2&&<div className="sp-swap">
+              <div className="sp-swap-t">⇄ החלפת דוברים בכל התמליל</div>
+              <select value={swA} onChange={e=>setSwA(e.target.value)}><option value="">בחרי דובר</option>{speakers.map((o,j)=><option key={j} value={j}>{o.name}</option>)}</select>
+              <span>עם</span>
+              <select value={swB} onChange={e=>setSwB(e.target.value)}><option value="">בחרי דובר</option>{speakers.map((o,j)=><option key={j} value={j}>{o.name}</option>)}</select>
+              <button className="btn btn-primary btn-sm" disabled={swA===''||swB===''||swA===swB} onClick={()=>{act.swapSpeaker(+swA,+swB);setSwA('');setSwB('');}}>החלפה</button>
+              <div className="sp-swap-h">כל מה שהמערכת שייכה לראשון יעבור לשני, ולהפך. אפשר לבטל.</div>
+            </div>}
             {Object.values(unsureCounts).some(n=>n>0)&&<div style={{marginTop:6}}><button className="btn btn-ghost btn-sm" onClick={()=>act.spAction(0,'uns:all')} title="מסיר את סימון הלא-בטוח מכל הפסקאות. הדוברים עצמם לא משתנים">הסרת כל סימוני "לא בטוח" ({Object.values(unsureCounts).reduce((a,b)=>a+b,0)})</button></div>}
             {Object.values(verCounts).some(n=>n>0)&&<div style={{marginTop:6}}><button className="btn btn-ghost btn-sm" onClick={()=>act.spAction(0,'unver:all')} title="מסיר את סימון הדובר המאומת מכל הפסקאות. הדוברים עצמם לא משתנים, והמערכת תוכל לשנות אותם בזיהוי הבא">הסרת כל האימותים ({Object.values(verCounts).reduce((a,b)=>a+b,0)})</button></div>}
             <div style={{marginTop:6}}><button className="btn btn-ghost btn-sm" onMouseDown={e=>e.preventDefault()} onClick={act.openFix} title="טעית בדובר בכמה פסקאות אחרונות? מסמנים אותן ובוחרים את הדובר הנכון. מקלדת: F10">תיקון דובר לאחור (F10)</button></div>
@@ -85,11 +112,8 @@ export function SpeakersCard({speakers,kind,setKind,counts,verCounts={},unsureCo
             <div style={{marginTop:6}}><button className="btn btn-primary btn-sm" onClick={act.openSmart} title="ממלאים משתתפים ותפקידים, ו-Claude משייך מחדש כל פסקה">זיהוי דוברים מחדש</button>{' '}
               <button className="btn btn-ghost btn-sm" onClick={act.openVoiceId} title="משווה את הקול בכל פסקה לפסקאות המאומתות ✔ של כל דובר ומציע תיקונים. שום דבר לא משתנה בלי אישור">זיהוי לפי קול</button>{' '}
               <button className="btn btn-ghost btn-sm" onClick={act.clearSpChecks} title="מוריד את הפסים הצהובים של פסקאות לבדיקה">ניקוי סימוני בדיקה</button></div>
+            </FoldBox>
             <datalist id="clientNames">{roster.map(c=><option key={c.name} value={c.name}>{c.full||''}</option>)}</datalist>
-            <p className="tip"><b>דובר מאומת ✔:</b> כשאת בטוחה מי מדבר (למשל מזהה את הקול), בתפריט ⋯ של הדובר בוחרים "אימות" אחרי שסימנת פסקאות. פסקה מאומתת מסומנת בקו ירוק בצד, המערכת לא משנה אותה בשום זיהוי או החלה, והיא משמשת כעוגן שממנו מתעדכנות שאר הפסקאות. הסרה: ⋯ של הדובר, או "הסרת כל האימותים".</p>
-            <p className="tip"><b>דובר לא בטוח / מאומת:</b> בתוך התמליל. סמן בפסקה (או כמה פסקאות) ו-<b>F6</b> = לא בטוח ?, <b>Shift+F6</b> = מאומת ✔, שוב = ביטול. או קליק ימני על שם הדובר. כאן ב-⋯ משנים או מאשרים את כל הלא-בטוחים בבת אחת.</p>
-            <p className="tip"><b>דגימת קול:</b> ▶ ליד כל דובר משמיע משפט מייצג שלו בלי להזיז את ההקלטה (Ctrl+Shift+1..9 לפי סדר הדוברים. Ctrl+Shift+0 עובר לדובר הבא, גם מעל תשעה. ▶ שוב עוצר). הדגימה נבחרת רק מפסקה שהדובר שלה ודאי (תיקון ידני עדיף, פסקה מסומנת לבדיקה לא נבחרת), ואפשר להחליף אותה ב-⋯. <b>F10:</b> תיקון דובר לאחור.</p>
-            <p className="tip"><b>F9 בתוך התמליל:</b> נותנים שם לדובר של הפסקה שבה הסמן עומד, בלי לעצור את ההקלטה. כל דובר מוצג בשורה אחת. לחיצה על השם (או על "הצג פרטים" למעלה) פותחת את הפרטים, ושינוי השם משנה אותו בכל התמליל. ב-⋯ אפשר להחליף בין שני דוברים, לאחד דובר לתוך אחר, או לתת דובר לכל הפסקאות שסימנת בעכבר. לשינוי האות של דובר: לוחצים על האות ומקלידים אחרת. להחלפת דובר בפסקה אחת: מקלידים את האות ואז Tab. בתחילת פסקה זה מחליף את הדובר שלה, ובאמצע פסקה זה פותח פסקה חדשה לדובר הזה.</p>
           </div>
   );
 }
@@ -98,22 +122,20 @@ export function SpeakersCard({speakers,kind,setKind,counts,verCounts={},unsureCo
 export function TimeMarksCard({tms,goMark,delMark}){
   if(!tms.length)return null;
   return (
-          <div className="side-card">
-            <h3>נקודות זמן {'('+tms.length+')'}</h3>
+          <FoldCard id="tms" title="נקודות זמן" note={tms.length}>
             {!tms.length?<p className="tip" style={{marginTop:0}}>מקלידים [[ בתמליל, ונכנסת נקודת זמן מהמקום שבו ההקלטה עומדת. טוב למקומות לא ברורים שרוצים לחזור אליהם.</p>:
             <div className="tmlist">{tms.map((m,i)=>(
               <div key={i} className="tmrow"><button className="tmgo" onClick={()=>goMark(m)} title="מעבר למקום ולזמן בהקלטה">
                 <b>{fmtTime(m.t,true)}</b><span>שורה {m.line}{m.before?': …'+m.before:''}</span></button>
                 <button className="tmdel" onClick={()=>delMark(m)} title="מחיקת נקודת הזמן">×</button></div>))}</div>}
-          </div>
+          </FoldCard>
   );
 }
 
 /* לבדיקה: מעבר בין סימונים ופסקאות בלי פיסוק */
 export function ReviewCard({nav,np,markNav,nextUnpunct,resolveMark,ruleOff,kwOff,rulesAct}){
   return (
-          <div className="side-card">
-            <h3>לבדיקה</h3>
+          <FoldCard id="review" title="לבדיקה" note={nav.count?nav.count+' סימונים':null}>
             <div className="row" style={{marginTop:0}}>
               <button className="btn btn-ghost btn-sm" onClick={()=>markNav(-1)}>‹</button>
               <span className="count">{nav.count?(nav.cur>=0?`${nav.cur+1} מתוך ${nav.count}`:`${nav.count} סימונים`):'אין ✓'}</span>
@@ -149,22 +171,21 @@ export function ReviewCard({nav,np,markNav,nextUnpunct,resolveMark,ruleOff,kwOff
               {rulesAct.spell&&<button className="btn btn-ghost btn-sm" disabled={!!rulesAct.spellBusy} onClick={rulesAct.spell} title="Claude עובר על התמליל ומציע תיקון לשגיאות כתיב ברורות בלבד (מועץ עיר ← מועצת עיר). שום דבר לא משתנה לפני שמאשרים">{rulesAct.spellBusy||'שגיאות כתיב (Claude)'}</button>}
               {rulesAct.verbs&&<button className="btn btn-ghost btn-sm" onClick={rulesAct.verbs} title="מחפש פעלים שלא מתאימים לכינוי שלפניהם (אני יהיה ← אני אהיה) ומציע תיקון לאישור">התאמת גוף בפעלים</button>}
               {rulesAct.canUndo&&<button className="btn btn-primary btn-sm" onClick={rulesAct.undo}>↶ ביטול</button>}</div>}
-          </div>
+          </FoldCard>
   );
 }
 
 /* תגיות (Alt+1..9) */
 export function TagsCard({allTags,blockCount,tagClick,onNote}){
   return (
-          <div className="side-card">
-            <h3>תגיות</h3>
+          <FoldCard id="tags" title="תגיות">
             <div className="tags">
               {allTags.map((t,i)=><button key={i} className={'tag'+(i<blockCount?' blk':'')} onMouseDown={e=>e.preventDefault()} onClick={()=>tagClick(t)}
                 title={i<9?'Alt+'+(i+1):''}>{i<9&&<small>{i+1}</small>}{t}</button>)}
             </div>
             {onNote&&<button className="btn btn-ghost btn-sm" style={{marginTop:6}} onMouseDown={e=>e.preventDefault()} onClick={onNote} title="Alt+0 או F9">הערה חופשית… (Alt+0)</button>}
-            <p className="tip">לחיצה מכניסה את התגית בסוגריים במקום הסמן. Alt ומספר עושים את אותו דבר מהמקלדת. את הרשימה עורכים בהגדרות.</p>
-          </div>
+            <Help><p className="tip">לחיצה מכניסה את התגית בסוגריים במקום הסמן. Alt ומספר עושים את אותו דבר מהמקלדת. את הרשימה עורכים בהגדרות.</p></Help>
+          </FoldCard>
   );
 }
 
@@ -174,8 +195,7 @@ export function VisualCard({open,t,fmt,isVideo,onOpen,onSubmit,onCancel}){
   const ref=useRef(null);
   useEffect(()=>{if(open&&ref.current)ref.current.focus();},[open]);
   return (
-    <div className="side-card">
-      <h3>הערה חזותית{isVideo?'':' (לוידאו)'}</h3>
+    <FoldCard id="visual" title={'הערה חזותית'+(isVideo?'':' (לוידאו)')}>
       {!open?<button className="btn btn-ghost btn-sm" onMouseDown={e=>e.preventDefault()} onClick={onOpen} title="מקלדת: F7">הוספת הערה חזותית (F7)</button>
         :<>
           <textarea ref={ref} rows={3} style={{width:'100%'}} value={txt} placeholder="מה רואים? למשל: הדובר מצביע על המסך"
@@ -185,8 +205,8 @@ export function VisualCard({open,t,fmt,isVideo,onOpen,onSubmit,onCancel}){
             <button className="btn btn-ghost btn-sm" onClick={onCancel}>ביטול (Esc)</button></div>
           {t!=null&&<p className="tip">תיכנס בזמן ההשמעה שבו לחצת: {Math.floor(t/60)}:{String(Math.floor(t%60)).padStart(2,'0')}</p>}
         </>}
-      <p className="tip">F7 עוצר את ההשמעה, ואחרי Enter ההשמעה ממשיכה. ההערה נכנסת כשורה נפרדת בלי דובר, בנוסח "{fmt}", וגם בייצוא. את הנוסח עורכים בהגדרות.</p>
-    </div>
+      <Help><p className="tip">F7 עוצר את ההשמעה, ואחרי Enter ההשמעה ממשיכה. ההערה נכנסת כשורה נפרדת בלי דובר, בנוסח "{fmt}", וגם בייצוא. את הנוסח עורכים בהגדרות.</p></Help>
+    </FoldCard>
   );
 }
 
@@ -203,8 +223,7 @@ export function FinishCard({busy,msg,lastLearn,preview,onPreview,onExport,onFini
             {msg&&<div className="learnmsg">{msg}</div>}
             <button className="btn btn-ghost btn-sm" style={{marginTop:4,width:'100%'}} onClick={onFinalCheck} title="מנגן ברצף רק את הפסקאות המסומנות (לבדיקה, דובר לא בטוח, מילים חשודות), עם כמה שניות לפני כל אחת. בדיקה נוספת, לא במקום האזנה מלאה">🎧 בדיקה סופית בקול</button>
             <div className="row"><button className="btn btn-ghost btn-sm" onClick={onPreCheck}>בדיקה לפני ייצוא</button><button className="btn btn-ghost btn-sm" onClick={onPunctSuggest} title="פסיק לפני ו' החיבור, נקודתיים לפני ציטוט, סימן כפול. לא תלוי בלמידה">פיסוק לפי האקדמיה</button><button className="btn btn-ghost btn-sm" onClick={onReview}>לסקירה ←</button></div>
-            <p className="tip">הלמידה נשמרת רק ב"סיום ולמידה" או בייצוא. עד אז התיקונים רק בתמליל הזה.</p>
-            <p className="tip">שמירה אוטומטית תוך שתי שניות. לחיצה על מספר שורה, או Ctrl ולחיצה על מילה, מקפיצה את ההקלטה לשם.</p>
+            <Help><p className="tip">הלמידה נשמרת רק ב"סיום ולמידה" או בייצוא. עד אז התיקונים רק בתמליל הזה.</p><p className="tip">שמירה אוטומטית תוך שתי שניות. לחיצה על מספר שורה, או Ctrl ולחיצה על מילה, מקפיצה את ההקלטה לשם.</p></Help>
           </div>
   );
 }

@@ -561,3 +561,13 @@ body:has(.home2){background:#f6f4ef}
 .pl-tools .sep-wave i{flex:1;background:rgba(255,255,255,.4);border-radius:1px;min-width:1px}
 .pl-tools .sep-wave i.done{background:#6fe3c1}
 .pl-tools .sep-dur{flex:none;font-size:11px;opacity:.8;font-variant-numeric:tabular-nums}
+
+/* כרטיסי הצד: נפתחים בלחיצה, והסברים מוסתרים עד שלוחצים על ? */
+.side-card.fold>.fold-h{margin:0;display:flex;align-items:center;justify-content:space-between;gap:8px}
+.side-card.fold .fold-b{font-size:inherit;font-weight:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;text-align:start;flex:1}
+.side-card.fold .fold-n{font-size:12px;color:var(--muted,#667);font-weight:400}
+.side-card.fold[open] .fold-h,.side-card.fold>.fold-h+*{margin-top:8px}
+.fold-box{margin-top:8px}
+.help{display:inline-block;margin-inline-start:6px}
+.help-b{width:18px;height:18px;line-height:16px;border-radius:50%;border:1px solid var(--line,#ccd);background:#fff;color:var(--muted,#667);font-size:12px;font-weight:600;padding:0;cursor:pointer}
+.help-t{display:block;margin-top:6px;font-weight:400}
