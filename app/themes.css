@@ -129,23 +129,23 @@
 [data-theme] .tabs .curwork{padding:3px 4px 3px 12px;font-size:.85rem}
 
 /* ---------- צבע שמח לכל חלק באפליקציה (נקבע לפי העמוד הפתוח, html[data-page]) ---------- */
-html[data-page=works]:not([data-theme=night]){--primary:#f07d1a;--primary-dark:#b85a00;--accent:#f07d1a;--chip:#fff1e3;--bg:#fff8f0}
+html[data-page=works]:not([data-theme=night]){--primary:#f07d1a;--primary-dark:#b85a00;--accent:#f07d1a;--chip:#fff1e3;--bg:#ffe0c2}
 .tabs button[data-k=works]{--tc:#f07d1a}
-html[data-page=work]:not([data-theme=night]){--primary:#0fa3a3;--primary-dark:#0a6f6f;--accent:#0fa3a3;--chip:#e0f6f6;--bg:#f0fbfb}
+html[data-page=work]:not([data-theme=night]){--primary:#0fa3a3;--primary-dark:#0a6f6f;--accent:#0fa3a3;--chip:#e0f6f6;--bg:#c4eeee}
 .tabs button[data-k=work]{--tc:#0fa3a3}
-html[data-page=fix]:not([data-theme=night]){--primary:#8b5cf6;--primary-dark:#5b34c4;--accent:#8b5cf6;--chip:#f1ecff;--bg:#f8f5ff}
+html[data-page=fix]:not([data-theme=night]){--primary:#8b5cf6;--primary-dark:#5b34c4;--accent:#8b5cf6;--chip:#f1ecff;--bg:#e0d4ff}
 .tabs button[data-k=fix]{--tc:#8b5cf6}
-html[data-page=pair]:not([data-theme=night]){--primary:#e8478b;--primary-dark:#a8235f;--accent:#e8478b;--chip:#ffe8f1;--bg:#fff5f9}
+html[data-page=pair]:not([data-theme=night]){--primary:#e8478b;--primary-dark:#a8235f;--accent:#e8478b;--chip:#ffe8f1;--bg:#ffd0e4}
 .tabs button[data-k=pair]{--tc:#e8478b}
-html[data-page=export]:not([data-theme=night]){--primary:#2fa84f;--primary-dark:#1d7a37;--accent:#2fa84f;--chip:#e3f6e8;--bg:#f2fbf4}
+html[data-page=export]:not([data-theme=night]){--primary:#2fa84f;--primary-dark:#1d7a37;--accent:#2fa84f;--chip:#e3f6e8;--bg:#c8eed3}
 .tabs button[data-k=export]{--tc:#2fa84f}
-html[data-page=ac]:not([data-theme=night]){--primary:#e5a400;--primary-dark:#9a6d00;--accent:#e5a400;--chip:#fff3cf;--bg:#fffbee}
+html[data-page=ac]:not([data-theme=night]){--primary:#e5a400;--primary-dark:#9a6d00;--accent:#e5a400;--chip:#fff3cf;--bg:#ffe9a6}
 .tabs button[data-k=ac]{--tc:#e5a400}
-html[data-page=archive]:not([data-theme=night]){--primary:#5a7fd6;--primary-dark:#34509b;--accent:#5a7fd6;--chip:#e7edff;--bg:#f5f8ff}
+html[data-page=archive]:not([data-theme=night]){--primary:#5a7fd6;--primary-dark:#34509b;--accent:#5a7fd6;--chip:#e7edff;--bg:#ceddff}
 .tabs button[data-k=archive]{--tc:#5a7fd6}
-html[data-page=memory]:not([data-theme=night]){--primary:#ef5b4f;--primary-dark:#b1342a;--accent:#ef5b4f;--chip:#ffe6e3;--bg:#fff6f5}
+html[data-page=memory]:not([data-theme=night]){--primary:#ef5b4f;--primary-dark:#b1342a;--accent:#ef5b4f;--chip:#ffe6e3;--bg:#ffd2cc}
 .tabs button[data-k=memory]{--tc:#ef5b4f}
-html[data-page=settings]:not([data-theme=night]){--primary:#64748b;--primary-dark:#3f4c5e;--accent:#64748b;--chip:#eceff4;--bg:#f6f7f9}
+html[data-page=settings]:not([data-theme=night]){--primary:#64748b;--primary-dark:#3f4c5e;--accent:#64748b;--chip:#eceff4;--bg:#dce3ec}
 .tabs button[data-k=settings]{--tc:#64748b}
 html[data-page]:not([data-theme=night]) .card{border-top:3px solid var(--primary)}
 html[data-page]:not([data-theme=night]) .card h2{color:var(--primary-dark)}
@@ -156,3 +156,21 @@ html[data-page]:not([data-theme=night]) .ws-page{background:var(--bg)}
 /* נקודת צבע ליד כל לשונית, וקו תחתון בצבע שלה כשהיא פעילה */
 [data-theme] .tabs button[data-k]::before{content:'';display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--tc);margin-inline-end:8px;vertical-align:middle}
 [data-theme] .tabs button[data-k].on{border-bottom-color:var(--tc)}
+
+/* ---------- יותר צבע ושמחה (Dec 27, סבב 2) ---------- */
+html[data-page]:not([data-theme=night]) body{background:var(--bg)}
+html[data-page]:not([data-theme=night]) .tabs{background:linear-gradient(90deg,var(--primary-dark),var(--primary));border-bottom:none;box-shadow:0 3px 12px rgba(0,0,0,.15)}
+html[data-page]:not([data-theme=night]) .tabs::before{color:#fff}
+html[data-page]:not([data-theme=night]) .tabs button{color:rgba(255,255,255,.85)}
+html[data-page]:not([data-theme=night]) .tabs button:hover{background:rgba(255,255,255,.14)}
+html[data-page]:not([data-theme=night]) .tabs button.on{color:#fff;font-weight:700;background:rgba(255,255,255,.2);border-radius:10px 10px 0 0;border-bottom-color:#fff}
+html[data-page]:not([data-theme=night]) .tabs .who,html[data-page]:not([data-theme=night]) .tabs .who button{color:#fff}
+html[data-page]:not([data-theme=night]) .tabs .curwork{background:rgba(255,255,255,.22);color:#fff}
+[data-theme] .tabs button[data-k]::before{width:11px;height:11px;border:2px solid #fff;box-shadow:0 0 0 1px rgba(0,0,0,.08)}
+html[data-page]:not([data-theme=night]) .card{border-top-width:6px;background:#fff;box-shadow:0 4px 16px rgba(0,0,0,.08)}
+html[data-page]:not([data-theme=night]) .card h2{background:var(--chip);padding:8px 12px;border-radius:10px;margin-bottom:14px}
+html[data-page]:not([data-theme=night]) .step{width:30px;height:30px;font-size:1rem;box-shadow:0 2px 6px rgba(0,0,0,.2)}
+html[data-page]:not([data-theme=night]) .btn-ghost{border:1.5px solid var(--primary);font-weight:500}
+html[data-page]:not([data-theme=night]) .btn-primary,html[data-page]:not([data-theme=night]) .btn-run{box-shadow:0 3px 10px rgba(0,0,0,.2)}
+html[data-page]:not([data-theme=night]) .folder-row td{background:var(--chip)}
+html[data-page]:not([data-theme=night]) .side-card{border-top:4px solid var(--primary)}
