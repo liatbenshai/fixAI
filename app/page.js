@@ -105,6 +105,7 @@ export default function Home(){
     if(id)getWork(id).then(setWork).catch(()=>localStorage.removeItem('timlul-work'));
   },[session]);
   // ערכת העיצוב שנבחרה בהגדרות
+  useEffect(()=>{document.documentElement.dataset.page=tab;},[tab]);
   useEffect(()=>{const t=settings.theme||'brand';const h=document.documentElement;if(t&&t!=='classic')h.dataset.theme=t;else delete h.dataset.theme;},[settings.theme]);
   const workRef=useRef(null);workRef.current=work;
   const settingsRef=useRef(settings);settingsRef.current=settings;
@@ -177,7 +178,7 @@ export default function Home(){
       </header>}
       <UpdateBanner/>
       <nav className="tabs">
-        {T.map(([k,l])=><button key={k} className={tab===k?'on':''} onClick={()=>setTab(k)}>{l}</button>)}
+        {T.map(([k,l])=><button key={k} data-k={k} className={tab===k?'on':''} onClick={()=>setTab(k)}>{l}</button>)}
         {work&&<span className="curwork"><button className="cw-open" title="חזרה למסך העבודה של העבודה הזו" onClick={()=>setTab('work')}>{work.name}</button> <button className="btn-ghost btn" title="סגירת העבודה"
           onClick={()=>{setWork(null);localStorage.removeItem('timlul-work');if(tab==='work')setTab('works');}}>✕</button></span>}
         <span className="who"><InstallButton/>{session.user.email} <button className="btn-ghost btn" onClick={()=>sb().auth.signOut()}>יציאה</button></span>

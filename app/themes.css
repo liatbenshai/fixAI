@@ -127,3 +127,32 @@
 .sw-night{background:linear-gradient(180deg,#10151d 0 55%,#6aa8ec 55% 62%,#1c2430 62%)}
 [data-theme] .tabs .curwork button,[data-theme] .tabs .who button{padding:3px 9px;border:none;background:transparent;color:inherit;font-size:.82rem;min-height:0}
 [data-theme] .tabs .curwork{padding:3px 4px 3px 12px;font-size:.85rem}
+
+/* ---------- צבע שמח לכל חלק באפליקציה (נקבע לפי העמוד הפתוח, html[data-page]) ---------- */
+html[data-page=works]:not([data-theme=night]){--primary:#f07d1a;--primary-dark:#b85a00;--accent:#f07d1a;--chip:#fff1e3;--bg:#fff8f0}
+.tabs button[data-k=works]{--tc:#f07d1a}
+html[data-page=work]:not([data-theme=night]){--primary:#0fa3a3;--primary-dark:#0a6f6f;--accent:#0fa3a3;--chip:#e0f6f6;--bg:#f0fbfb}
+.tabs button[data-k=work]{--tc:#0fa3a3}
+html[data-page=fix]:not([data-theme=night]){--primary:#8b5cf6;--primary-dark:#5b34c4;--accent:#8b5cf6;--chip:#f1ecff;--bg:#f8f5ff}
+.tabs button[data-k=fix]{--tc:#8b5cf6}
+html[data-page=pair]:not([data-theme=night]){--primary:#e8478b;--primary-dark:#a8235f;--accent:#e8478b;--chip:#ffe8f1;--bg:#fff5f9}
+.tabs button[data-k=pair]{--tc:#e8478b}
+html[data-page=export]:not([data-theme=night]){--primary:#2fa84f;--primary-dark:#1d7a37;--accent:#2fa84f;--chip:#e3f6e8;--bg:#f2fbf4}
+.tabs button[data-k=export]{--tc:#2fa84f}
+html[data-page=ac]:not([data-theme=night]){--primary:#e5a400;--primary-dark:#9a6d00;--accent:#e5a400;--chip:#fff3cf;--bg:#fffbee}
+.tabs button[data-k=ac]{--tc:#e5a400}
+html[data-page=archive]:not([data-theme=night]){--primary:#5a7fd6;--primary-dark:#34509b;--accent:#5a7fd6;--chip:#e7edff;--bg:#f5f8ff}
+.tabs button[data-k=archive]{--tc:#5a7fd6}
+html[data-page=memory]:not([data-theme=night]){--primary:#ef5b4f;--primary-dark:#b1342a;--accent:#ef5b4f;--chip:#ffe6e3;--bg:#fff6f5}
+.tabs button[data-k=memory]{--tc:#ef5b4f}
+html[data-page=settings]:not([data-theme=night]){--primary:#64748b;--primary-dark:#3f4c5e;--accent:#64748b;--chip:#eceff4;--bg:#f6f7f9}
+.tabs button[data-k=settings]{--tc:#64748b}
+html[data-page]:not([data-theme=night]) .card{border-top:3px solid var(--primary)}
+html[data-page]:not([data-theme=night]) .card h2{color:var(--primary-dark)}
+html[data-page]:not([data-theme=night]) .step{background:var(--primary);color:#fff}
+html[data-page]:not([data-theme=night]) .btn-primary,html[data-page]:not([data-theme=night]) .btn-run{background:var(--primary);color:#fff}
+html[data-page]:not([data-theme=night]) .btn-ghost{background:var(--chip);color:var(--primary-dark)}
+html[data-page]:not([data-theme=night]) .ws-page{background:var(--bg)}
+/* נקודת צבע ליד כל לשונית, וקו תחתון בצבע שלה כשהיא פעילה */
+[data-theme] .tabs button[data-k]::before{content:'';display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--tc);margin-inline-end:8px;vertical-align:middle}
+[data-theme] .tabs button[data-k].on{border-bottom-color:var(--tc)}
