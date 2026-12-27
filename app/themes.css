@@ -129,14 +129,14 @@
 [data-theme] .tabs .curwork{padding:3px 4px 3px 12px;font-size:.85rem}
 
 /* ---------- צבע שמח לכל חלק באפליקציה (נקבע לפי העמוד הפתוח, html[data-page]) ---------- */
-html[data-page=works]:not([data-theme=night]){--primary:#f07d1a;--primary-dark:#b85a00;--accent:#f07d1a;--chip:#fff1e3;--bg:#ffe0c2}
-.tabs button[data-k=works]{--tc:#f07d1a}
-html[data-page=work]:not([data-theme=night]){--primary:#0fa3a3;--primary-dark:#0a6f6f;--accent:#0fa3a3;--chip:#e0f6f6;--bg:#c4eeee}
-.tabs button[data-k=work]{--tc:#0fa3a3}
-html[data-page=fix]:not([data-theme=night]){--primary:#8b5cf6;--primary-dark:#5b34c4;--accent:#8b5cf6;--chip:#f1ecff;--bg:#e0d4ff}
-.tabs button[data-k=fix]{--tc:#8b5cf6}
-html[data-page=pair]:not([data-theme=night]){--primary:#e8478b;--primary-dark:#a8235f;--accent:#e8478b;--chip:#ffe8f1;--bg:#ffd0e4}
-.tabs button[data-k=pair]{--tc:#e8478b}
+html[data-page=works]:not([data-theme=night]){--primary:#e8478b;--primary-dark:#a8235f;--accent:#e8478b;--chip:#ffe8f1;--bg:#ffd0e4}
+.tabs button[data-k=works]{--tc:#e8478b}
+html[data-page=work]:not([data-theme=night]){--primary:#8b5cf6;--primary-dark:#5b34c4;--accent:#8b5cf6;--chip:#f1ecff;--bg:#e0d4ff}
+.tabs button[data-k=work]{--tc:#8b5cf6}
+html[data-page=fix]:not([data-theme=night]){--primary:#f07d1a;--primary-dark:#b85a00;--accent:#f07d1a;--chip:#fff1e3;--bg:#ffe0c2}
+.tabs button[data-k=fix]{--tc:#f07d1a}
+html[data-page=pair]:not([data-theme=night]){--primary:#0fa3a3;--primary-dark:#0a6f6f;--accent:#0fa3a3;--chip:#e0f6f6;--bg:#c4eeee}
+.tabs button[data-k=pair]{--tc:#0fa3a3}
 html[data-page=export]:not([data-theme=night]){--primary:#2fa84f;--primary-dark:#1d7a37;--accent:#2fa84f;--chip:#e3f6e8;--bg:#c8eed3}
 .tabs button[data-k=export]{--tc:#2fa84f}
 html[data-page=ac]:not([data-theme=night]){--primary:#e5a400;--primary-dark:#9a6d00;--accent:#e5a400;--chip:#fff3cf;--bg:#ffe9a6}
