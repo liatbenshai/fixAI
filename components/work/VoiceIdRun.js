@@ -2,11 +2,16 @@
 // חלון "זיהוי לפי קול": הסבר, התקדמות, ורשימת הצעות שמאשרים אחת אחת. שום דבר לא משתנה בלי אישור.
 import {useState} from 'react';
 import {clock} from '../../lib/range.js';
+const MAX_WIN=2400;   // עד 40 דקות בבדיקה אחת
 
 export default function VoiceIdRun({vid,onRun,onApply,onClose}){
   const [sel,setSel]=useState(new Set());
   const toggle=k=>setSel(x=>{const y=new Set(x);y.has(k)?y.delete(k):y.add(k);return y;});
-  const names=Object.keys(vid.ver||{});
+  const [fm,setFm]=useState(Math.floor((vid.from||0)/60)),[tm,setTm]=useState(vid.to>=1e9?'':Math.ceil((vid.to||0)/60));
+  const from=Math.max(0,(+fm||0)*60),to=tm===''?1e9:Math.max(from,(+tm||0)*60);
+  const inWin=(vid.plan||[]).filter(x=>x.a>=from&&x.b<=to);
+  const ver={};inWin.forEach(x=>{const l=vid.lines[x.i];if(l.ver)ver[l.speaker]=(ver[l.speaker]||0)+1;});
+  const names=Object.keys(ver),tooLong=vid.big&&(to-from>MAX_WIN||to>=1e9);
   return (
     <div className="ws-modal-bg" onMouseDown={e=>{if(e.target===e.currentTarget)onClose();}}>
       <div className="ws-modal" tabIndex={-1} onKeyDown={e=>{if(e.key==='Escape')onClose();}}>
@@ -14,10 +19,14 @@ export default function VoiceIdRun({vid,onRun,onApply,onClose}){
         <h3>זיהוי דוברים לפי קול</h3>
         {vid.phase==='ask'&&<>
           <p className="hint">המערכת לוקחת את הפסקאות המאומתות ✔ של כל דובר כדוגמה לקול שלו, ובודקת בשאר ההקלטה אם הקול בפסקה דומה יותר לדובר אחר. רק הצעות: את מאשרת כל אחת. פסקאות קצרות מאוד (פחות מכ-3 שניות) לא נבדקות, כי שם הקול לא מספיק לזיהוי.</p>
-          <p>פסקאות מאומתות לפי דובר: {names.length?names.map(n=><b key={n} style={{marginInlineEnd:10}}>{n} ({vid.ver[n]})</b>):'אין עדיין.'}</p>
+          <p>פסקאות מאומתות לפי דובר: {names.length?names.map(n=><b key={n} style={{marginInlineEnd:10}}>{n} ({ver[n]})</b>):'אין עדיין בטווח הזה.'}</p>
           {names.length<2&&<p className="hint">צריך פסקאות מאומתות ✔ של שני דוברים לפחות, באורך שלוש שניות לפחות (סימון: ⋯ של הדובר, "אימות").</p>}
-          {vid.big&&<p className="hint">ההקלטה גדולה (מעל 45MB). הדפדפן עלול לא להצליח לפענח אותה בשלמותה. אפשר לנסות, ואם זה נכשל, צריך להגביל את העבודה לטווח זמן.</p>}
-          <div className="row"><button className="btn btn-primary" disabled={names.length<2} onClick={onRun}>לבדוק {vid.count} פסקאות</button></div>
+          <div className="row"><b>טווח לבדיקה, בדקות מתחילת ההקלטה:</b>
+            מדקה <input type="number" min="0" value={fm} onChange={e=>setFm(e.target.value)} style={{width:70}}/>
+            עד דקה <input type="number" min="0" value={tm} placeholder="הסוף" onChange={e=>setTm(e.target.value)} style={{width:70}}/></div>
+          {vid.big&&<p className="hint">ההקלטה גדולה, ולכן בודקים טווח של עד 40 דקות בכל פעם. הפסקאות המאומתות ✔ צריכות להיות בתוך הטווח.</p>}
+          {tooLong&&<p className="hint">הטווח ארוך מ-40 דקות. מקצרים אותו.</p>}
+          <div className="row"><button className="btn btn-primary" disabled={names.length<2||tooLong||!inWin.length} onClick={()=>onRun(from,to)}>לבדוק {inWin.length} פסקאות</button></div>
         </>}
         {vid.phase==='run'&&<p className="hint">{vid.msg}… {Math.round((vid.p||0)*100)}%</p>}
         {vid.phase==='err'&&<p style={{color:'var(--danger,#b00020)'}}>{vid.msg}</p>}

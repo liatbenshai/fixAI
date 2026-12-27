@@ -648,7 +648,7 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
     else if(v==='unver:all')unverify([...ed.current.querySelectorAll('p[data-spver]')],'בתמליל');
     else spAction(i,v);
   };
-  const {vid,openVoiceId,runVoiceId,closeVoiceId,applyVoiceId}=useVoiceId({ed,file,dur,ensureSpeaker,snapSp,recount,dirty,setMsg});
+  const {vid,openVoiceId,runVoiceId,closeVoiceId,applyVoiceId}=useVoiceId({ed,file,dur,getCur:()=>{const x=a();return x&&x.currentTime;},ensureSpeaker,snapSp,recount,dirty,setMsg});
   const {fix,openFix,closeFix,applyFix}=useFixBack({ed,ensureSpeaker,snapSp,recount,dirty,setMsg,refreshSamples});
   // כל מי שהוקלד כמשתתף (דוברי הלקוח, נוכחים, משתתפים...) מופיע ברשימת הדוברים, גם אם המערכת לא זיהתה שדיבר
   useEffect(()=>{

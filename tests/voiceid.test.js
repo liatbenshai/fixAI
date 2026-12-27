@@ -30,3 +30,18 @@ test('בלי שני דוברים מאומתים לא משווים',()=>{
   assert.equal(r.ok,false);
 });
 test('centroid מנורמל',()=>{const c=centroid([[3,0],[3,0]]);assert.equal(c[0],1);});
+
+import {mp3Info,byteAt} from '../lib/mp3slice.js';
+test('mp3: קצב קבוע וחישוב מיקום לפי זמן',()=>{
+  const u=new Uint8Array(2000);u.set([0xff,0xfb,0x90,0x00],0);   // MPEG1 שכבה 3, 128kbps, 44.1k
+  const i=mp3Info(u);assert.ok(i.ok);assert.equal(i.bytesPerSec,16000);assert.equal(byteAt(i,10),160000);
+});
+test('mp3: Xing הוא קצב משתנה',()=>{
+  const u=new Uint8Array(2000);u.set([0xff,0xfb,0x90,0x00],0);u.set([0x58,0x69,0x6e,0x67],36);
+  assert.equal(mp3Info(u).ok,false);
+});
+test('mp3: תג ID3 מדלגים עליו',()=>{
+  const u=new Uint8Array(3000);u.set([0x49,0x44,0x33,4,0,0,0,0,0x01,0x00],0);   // גודל 128
+  u.set([0xff,0xfb,0x90,0x00],138);
+  assert.equal(mp3Info(u).dataStart,138);
+});
