@@ -139,7 +139,7 @@ export default function HomePage({rules,settings,setSettings,refreshRules,curren
   }
 
   /* ---------- כל התיקיות: רק תיקיות עם עבודה פעילה. בצד: התבניות, לפתיחת עבודה חדשה ---------- */
-  const tiles=[...folders.map(f=>({f,list:inFolder(f)})),{f:null,list:inFolder(null)}].filter(t=>t.list.length);
+  const tiles=[...folders.map(f=>({f,list:inFolder(f)})),{f:null,list:inFolder(null)}].filter(t=>t.f||t.list.length);   // תיקייה אמיתית נשארת גם בלי עבודות
   const busyT=tiles.sort((a,b)=>{
     const da=folderStats(a.list,a.f).due||'9',db=folderStats(b.list,b.f).due||'9';return da<db?-1:da>db?1:0;});
   const stats=busyT.map(t=>folderStats(t.list,t.f));
@@ -156,7 +156,7 @@ export default function HomePage({rules,settings,setSettings,refreshRules,curren
       <button key={key} className={'hcard '+cls} onClick={()=>setOpen(key)}>
         <span className="hc-top">
           <span><b className="hc-name">📂 {f?f.name:'בלי תיקייה'}</b>
-            <small>{list.length===1?'קובץ אחד':list.length+' קבצים'}{st.dur?' · '+fmtTime(st.dur,true):''}</small></span>
+            <small>{!list.length?'אין עבודות פתוחות':list.length===1?'קובץ אחד':list.length+' קבצים'}{st.dur?' · '+fmtTime(st.dur,true):''}</small></span>
           <Ring pct={st.pct} cls={cls}/>
         </span>
         <span className={'hc-due '+cls}><b>{d?d.txt:'ללא יעד'}</b><small>{d?'יעד '+d.date:'אפשר להגדיר בתיקייה'}</small></span>
@@ -186,9 +186,9 @@ export default function HomePage({rules,settings,setSettings,refreshRules,curren
             <div><b>{fmtTime(remainAll,true)}</b><span>נשאר לתקן בסך הכול</span></div>
             <div><b>{flagsAll}</b><span>סימונים פתוחים</span></div>
           </div>
-          {busyT.length?<div className="hcards">{busyT.map(tile)}</div>:<p className="empty">אין כרגע עבודות פתוחות. אפשר לפתוח עבודה חדשה מהתבניות בצד.</p>}
+          {busyT.length?<div className="hcards">{busyT.map(tile)}</div>:<p className="empty">אין עדיין תיקיות ועבודות. אפשר לפתוח עבודה חדשה מהתבניות בצד.</p>}
         </>}
-        <p className="hint">תיקייה = לקוח, והיא מופיעה כאן רק כשיש בה עבודה פעילה. מספר ההזמנה, דף הייצוא, הדוברים והנוכחים מוגדרים בה פעם אחת ונשמרים לעבודה הבאה. האחוז מחושב לפי המקום שאליו הגעת בהקלטה.</p>
+        <p className="hint">תיקייה = לקוח, והיא נשארת כאן גם כשאין בה עבודה פתוחה. מספר ההזמנה, דף הייצוא, הדוברים והנוכחים מוגדרים בה פעם אחת ונשמרים לעבודה הבאה. האחוז מחושב לפי המקום שאליו הגעת בהקלטה.</p>
       </div>
       <aside className="card home-tpl">
         <h3>פתיחת עבודה מתבנית</h3>

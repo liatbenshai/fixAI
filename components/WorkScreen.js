@@ -42,7 +42,6 @@ import CrossFix from './work/CrossFix.js';
 import {fixesFromEdits,mergeFixes} from '../lib/crossFix.js';
 import NameSpeaker from './work/NameSpeaker.js';
 import FixSpeakerRun from './work/FixSpeakerRun.js';
-import ConvertAudio from './work/ConvertAudio.js';
 import VoiceIdRun from './work/VoiceIdRun.js';
 import {useVoiceId} from './work/speakers/useVoiceId.js';
 import SectionsPanel from './work/SectionsPanel.js';
@@ -1058,7 +1057,7 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
   const vprops=isVid?{className:'pl-video vs-'+vsize+((noPic||P.hideVideo)?' off':''),playsInline:true,onClick:toggle,title:'לחיצה: הפעלה ועצירה'}:{};
   return (
     <div className={'ws'+(focusOn?' focus':'')}>
-      <PlayerBar auRef={au} setErr={setErr} convertUi={file&&err&&/לנגן/.test(err)?<ConvertAudio file={file} onDone={async(f,h)=>{loadFile(f);if(h){await saveHandle(work.id,h);setHandle(h);setMsg('ההקלטה הומרה ונשמרה כ-MP3 במחשב. מעכשיו העבודה נפתחת ממנו.');}else setMsg('ההקלטה הומרה ל-MP3 לצורך הניגון בלבד (הדפדפן הזה לא מאפשר שמירה). בפתיחה הבאה ההמרה תידרש שוב.');}}/>:null} tools={tools} aud={{bass:clampEq(P.bass),treble:clampEq(P.treble),lvl:clampLvl(P.lvl==null?1:P.lvl),slowOn:!!P.slowOn,slowRate:clampSlow(P.slowRate)}} onSlowRate={v=>setPlayerP({slowRate:clampSlow(v)})} spkName={nowSpk} solo={solo} onSolo={toggleSolo} onSoloMode={m=>setSolo(v=>v?{...v,mode:m}:v)} onTurn={jumpTurn} spkGain={gainOf(P.spGain,nowSpk)} onSpkGain={v=>setPlayerP({spGain:withGain(P.spGain,nowSpk,v)})} volume={P.volume==null?1:+P.volume} mode={P.audioMode||(P.boost?'speech':'off')} focus={focusOn} onFocus={()=>setFocus(!focusOn)} work={work} onRename={v=>onSave({name:v}).catch(()=>{})} file={file} pedal={pedal} onConnectPedal={()=>connectPedal().catch(e=>setErr(e.message))}
+      <PlayerBar auRef={au} setErr={setErr} tools={tools} aud={{bass:clampEq(P.bass),treble:clampEq(P.treble),lvl:clampLvl(P.lvl==null?1:P.lvl),slowOn:!!P.slowOn,slowRate:clampSlow(P.slowRate)}} onSlowRate={v=>setPlayerP({slowRate:clampSlow(v)})} spkName={nowSpk} solo={solo} onSolo={toggleSolo} onSoloMode={m=>setSolo(v=>v?{...v,mode:m}:v)} onTurn={jumpTurn} spkGain={gainOf(P.spGain,nowSpk)} onSpkGain={v=>setPlayerP({spGain:withGain(P.spGain,nowSpk,v)})} volume={P.volume==null?1:+P.volume} mode={P.audioMode||(P.boost?'speech':'off')} focus={focusOn} onFocus={()=>setFocus(!focusOn)} work={work} onRename={v=>onSave({name:v}).catch(()=>{})} file={file} pedal={pedal} onConnectPedal={()=>connectPedal().catch(e=>setErr(e.message))}
         saved={saved} src={src} handle={handle} reopen={reopen} openAudio={openAudio} onPickFile={loadFile}
         cur={cur} dur={dur} playing={playing} jump={jump} toggle={toggle} rate={P.rate||1}
         setRate={v=>setSettings({player:{...(settings.player||{}),rate:v}})} isVideo={isVid&&!noPic} videoSize={vsize} hideVideo={!!P.hideVideo}
@@ -1067,7 +1066,7 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
         <Media ref={au} src={tr.activeUrl||src||undefined} preload="auto" {...vprops} onTimeUpdate={onTime} onPlay={()=>setPlaying(true)} onPause={()=>{setPlaying(false);setTimeout(()=>savePos(true),50);}}
           onLoadedMetadata={e=>{if(e.target.videoWidth===0&&isVid)setNoPic(true);if(isFinite(e.target.duration)){setDur(e.target.duration);audioMeta(e.target.duration);}e.target.preservesPitch=true;e.target.playbackRate=effectiveRate(Pref.current);timesCache.current=null;
             if(!audioRestored.current){audioRestored.current=true;const lp=lastPosOf();if(lp&&lp.t&&lp.t<(e.target.duration||1e9))e.target.currentTime=lp.t;{const r=rangeNow();if(r&&(e.target.currentTime<r.start||(r.end!=null&&e.target.currentTime>r.end)))e.target.currentTime=r.start;}}}}
-          onError={()=>src&&setErr('הדפדפן לא מצליח לנגן את הקובץ הזה. אם זה WMA, צריך להמיר אותו ל-MP3 או M4A.')}/>
+          onError={()=>src&&setErr('הדפדפן לא מצליח לנגן את הקובץ הזה.')}/>
       </PlayerBar>
 
       <div className="ws-body" style={{'--sidew':sideW+'px'}}>
