@@ -2,6 +2,7 @@
 import {useEffect,useMemo,useState} from 'react';
 import {createWork} from '../lib/db.js';
 import {readTextFile} from '../lib/files.js';
+import {readPeopleFile} from '../lib/peopleFile.js';
 import {parseLines} from '../lib/engine.js';
 import {assignKnown} from '../lib/speakers.js';
 import {fmtTime,dateFromName,timeFromName} from '../lib/doc.js';
@@ -135,10 +136,18 @@ export function NewWork({rules,settings,setSettings,folderId,onCreated,onCancel}
   const prevPeople=((fo&&fo.client)||[]).filter(c=>(c.name||'').trim()&&!client.some(x=>x.name.trim()===c.name.trim()));
   const prevLists=Object.entries((fo&&fo.vars)||{}).filter(([k,v])=>v&&String(v).trim()&&nwFields.some(f=>f.name===k&&isListField(f.name,f.def))&&!(wVars[k]||'').trim());
   const [paste,setPaste]=useState(null);
+  const [moreSp,setMoreSp]=useState(false);
+  const spExtra=moreSp||client.some(c=>(c.desc||'').trim()||(c.order||'')||(c.label||'').trim());
   function addPasted(){
     const list=String(paste||'').split(/\n/).map(personOf).filter(Boolean);
     if(list.length)setClient(cs=>[...cs.filter(c=>c.name.trim()||(c.full||'').trim()),...list.filter(p=>!cs.some(c=>c.name.trim()===p.name)).map(p=>meeting?{...p,autoName:true}:{name:p.name,gender:p.gender})]);
     setPaste(null);
+  }
+  // קובץ וורד עם שמות הדוברים: הטקסט נכנס לתיבת ההדבקה לבדיקה, ואז "הוספה לרשימה"
+  async function onPeopleFile(e){
+    const f=e.target.files[0];e.target.value='';if(!f)return;
+    try{const t=await readPeopleFile(f);if(!t.trim()){setErr('לא נמצאו שמות בקובץ.');return;}setErr('');setPaste(t);}
+    catch(x){setErr('לא הצלחתי לקרוא את הקובץ: '+x.message);}
   }
   const pickName=(orig,val)=>{
     const c=names.find(x=>x.name.trim()===val);
@@ -182,7 +191,7 @@ export function NewWork({rules,settings,setSettings,folderId,onCreated,onCancel}
 
   async function go(){
     const scratch=!raw.trim();
-    if(scratch&&!audio){setErr('צריך להדביק את הפלט של תוכנת התמלול, או לפתוח הקלטה (בשלב 3) כדי לתמלל מההתחלה.');return;}
+    if(scratch&&!audio){setErr('צריך להדביק את הפלט של תוכנת התמלול, או לפתוח הקלטה (בשלב 2) כדי לתמלל מההתחלה.');return;}
     setBusy(true);setErr('');
     try{
       const year=recDate?recDate.slice(0,4):'';
@@ -203,52 +212,13 @@ export function NewWork({rules,settings,setSettings,folderId,onCreated,onCancel}
       <div className="col">
         <div className="card">
           <h2><span className="step">1</span> הפלט של תוכנת התמלול</h2>
-          <p className="hint">רוצה לתמלל מההתחלה, בלי תמלול AI? משאירים את התיבה ריקה, פותחים הקלטה בשלב 3, ומסך העבודה נפתח ריק עם הדוברים מוכנים.</p>
+          <p className="hint">רוצה לתמלל מההתחלה, בלי תמלול AI? משאירים את התיבה ריקה, פותחים הקלטה בשלב 2, ומסך העבודה נפתח ריק עם הדוברים מוכנים.</p>
           <textarea id="rawInput" value={raw} onChange={e=>setRaw(e.target.value)}
             placeholder={'מדביקים כאן את הפלט של Timeless, למשל:\nSpeaker 1: (0:00) : טקסט...\nSpeaker 2: (0:15) : טקסט...'}/>
           <div className="row"><label className="btn btn-ghost">פתיחת קובץ (TXT / Word)<input type="file" accept=".txt,.docx" hidden onChange={onRawFile}/></label></div>
         </div>
         <div className="card">
-          <h2><span className="step">2</span> הדוברים, כפי שקיבלת מהלקוח</h2>
-          <p className="hint">כשהמערכת יודעת את השמות, היא רק צריכה לשייך: לפי הצגה עצמית, פנייה בשם, תואר ולשון זכר או נקבה. גם התפקיד או הקשר (היו"ר, השופט, אבא, הבת) וסדר הדיבור (מי מדבר ראשון) עוזרים. כדאי למלא לפני העיבוד. אפשר גם להשאיר ריק.</p>
-          {useRole&&<p className="hint" style={{marginTop:0}}>בתיקייה הזו מופיע בתמליל התפקיד ולא השם (התובע, ב"כ התובע, השופט א'). אם לא כותבים אחרת, נלקח התפקיד.</p>}
-          {meeting&&<p className="hint" style={{marginTop:0}}>ישיבה: כותבים שם מלא ותפקיד (מר ירון סלמן, חבר מועצה). בתמליל יופיע "מר י. סלמן", וברשימת הנוכחים השם המלא. נשמר בתיקייה לישיבה הבאה.</p>}
-          {client.map((c,i)=>(
-            <div key={i} className="row" style={{marginTop:6}}>
-              {meeting&&<input type="text" className="search" style={{flex:2,minWidth:200}} placeholder={'שם מלא ותפקיד, למשל עו"ד יוסי כהן, יו"ר'} value={c.full||''}
-                onChange={e=>setFullC(i,e.target.value)}/>}
-              <input type="text" className="search" style={{flex:1,minWidth:150}} placeholder={'שם, למשל '+(i?'ירון':'אורית')} value={c.name}
-                onChange={e=>setC(i,{name:e.target.value,autoName:false})}
-                onKeyDown={e=>{if(e.key==='Enter'){e.preventDefault();setClient(cs=>[...cs,{name:'',gender:''}]);}}}/>
-              {!meeting&&<input type="text" className="search" list="roleSuggest" style={{flex:1,minWidth:120}} placeholder="תפקיד או קשר, למשל אבא" value={c.role||''}
-                onChange={e=>{const v=e.target.value;const g=genderOfRole(v);setC(i,{role:v,...(g&&!c.gender?{gender:g}:{})});}}/>}
-              {!meeting&&<input type="text" className="search" style={{flex:2,minWidth:180}} placeholder="תיאור חופשי, למשל מתגרש משלומית" title="עוזר לזהות מי מדבר: תפקיד, קשר, מה שידוע עליו. לא קובע שם בלי ראיה בטקסט" value={c.desc||''}
-                onChange={e=>{const v=e.target.value;const g=genderOfDesc(v);setC(i,{desc:v,...(g&&!c.gender?{gender:g}:{})});}}/>}
-              {useRole&&<input type="text" className="search" style={{flex:1,minWidth:110}} placeholder={'בתמליל: '+(roleOfC(c)||'למשל השופט א\'')} value={c.label||''}
-                title="איך הדובר יופיע לאורך התמליל" onChange={e=>setC(i,{label:e.target.value})}/>}
-              <select value={c.order||''} onChange={e=>setC(i,{order:e.target.value})} className="search" style={{minWidth:92}} title="מי מדבר ראשון בהקלטה, מי שני...">
-                <option value="">סדר</option>{client.map((x,k)=><option key={k} value={k+1}>{ordWord(k+1,c.gender)}</option>)}</select>
-              <select value={c.gender} onChange={e=>setC(i,{gender:e.target.value})} className="search" style={{minWidth:90}}>
-                <option value="">מין</option><option value="f">אישה</option><option value="m">גבר</option></select>
-              {client.length>1&&<button className="btn btn-ghost btn-sm" onClick={()=>setClient(cs=>cs.filter((x,j)=>j!==i))}>✕</button>}
-            </div>))}
-          {prevPeople.length>0&&<p className="hint" style={{margin:'4px 0'}}>מהדיון הקודם בתיקייה (לא נבחרו, מוסיפים רק מי שנמצא גם בדיון הזה): {prevPeople.map(c=><button key={c.name} className="lnk" style={{marginInlineEnd:8}} onClick={()=>setClient(cs=>[...cs.filter(x=>x.name.trim()||(x.full||'').trim()),{...c}])}>+ {c.full||c.name}</button>)}</p>}
-          <div className="row"><button className="btn btn-ghost btn-sm" onClick={()=>setClient(cs=>[...cs,{name:'',gender:''}])}>+ דובר נוסף</button>
-            <button className="btn btn-ghost btn-sm" onClick={()=>setPaste(paste==null?'':null)} title="מדביקים רשימת נוכחים מפרוטוקול קודם, שורה לכל אחד">הדבקת רשימה</button></div>
-          <datalist id="roleSuggest">{ROLE_SUGGEST.map(r=><option key={r} value={r}/>)}</datalist>
-          {paste!=null&&<div style={{marginTop:6}}>
-            <textarea rows={6} style={{width:'100%'}} value={paste} onChange={e=>setPaste(e.target.value)} autoFocus
-              placeholder={'שורה לכל משתתף, למשל:\nמר אלי דוקורסקי- ראש העיר\nעו"ד מימון פאר- חבר מועצה'}/>
-            <div className="row"><button className="btn btn-primary btn-sm" onClick={addPasted}>הוספה לרשימה</button></div></div>}
-          <ConvContext ctx={ctx} setCtx={setCtx} onAddRoles={t=>setClient(cs=>[...cs.filter(c=>c.name.trim()||(c.role||'').trim()||(c.desc||'').trim()),...t.roles.filter(r=>!cs.some(c=>(c.role||'').trim()===r.role)).map(r=>({name:'',gender:genderOfRole(r.role),role:r.role,desc:r.desc}))])}/>
-          <div className="row" style={{marginTop:8}}><RangeInputs range={null} onChange={(a,b)=>setRng([a,b])}/></div>
-          <RecorderSheetInput sheet={sheet} setSheet={setSheet} client={client}
-            onPeople={list=>{const cur=client.filter(c=>c.name.trim()||(c.full||'').trim());const add=list.filter(n=>!cur.some(c=>c.name.trim()===n||(c.full||'').includes(n))).map(n=>meeting?{...(personOf(n)||{name:n}),full:n,autoName:true}:{name:n,gender:''});setClient([...cur,...add]);}}/>
-        </div>
-      </div>
-      <div className="col">
-        <div className="card">
-          <h2><span className="step">3</span> ההקלטה ופרטי העבודה</h2>
+          <h2><span className="step">2</span> ההקלטה ופרטי העבודה</h2>
           <div className="row" style={{marginTop:0,marginBottom:12}}>
             <button className="btn btn-primary" onClick={openAudio}>פתיחת הקלטה</button>
             <input id="audioIn" type="file" multiple accept="audio/*,video/*" hidden onChange={e=>{const fs=[...e.target.files];e.target.value='';onAudioMany(fs);}}/>
@@ -271,6 +241,50 @@ export function NewWork({rules,settings,setSettings,folderId,onCreated,onCancel}
             <p className="hint" style={{margin:'0 0 4px'}}>פרטים לדף הייצוא של העבודה הזו{fo?' (ריק = מה שמוגדר בתיקייה)':''}. אפשר לשנות גם אחר כך במסך העבודה. הנוכחים נלקחים מרשימת הדוברים.</p>
             <FieldsForm fields={nwFields} own={wVars} inherited={inheritedVars(fo,nwFields)} from={fo?'התיקייה':''} onCommit={setWVars}/>
             {prevLists.length>0&&<p className="hint" style={{margin:'4px 0'}}>מהדיון הקודם בתיקייה: {prevLists.map(([k])=><button key={k} className="lnk" style={{marginInlineEnd:8}} onClick={()=>setWVars(v=>({...v,[k]:fo.vars[k]}))}>למלא "{k}" משם</button>)}</p>}</div>}
+        </div>
+      </div>
+      <div className="col">
+        <div className="card">
+          <h2><span className="step">3</span> הדוברים, כפי שקיבלת מהלקוח</h2>
+          <p className="hint">כשהמערכת יודעת את השמות, היא רק צריכה לשייך: לפי הצגה עצמית, פנייה בשם, תואר ולשון זכר או נקבה. גם התפקיד או הקשר (היו"ר, השופט, אבא, הבת) וסדר הדיבור (מי מדבר ראשון) עוזרים. כדאי למלא לפני העיבוד. אפשר גם להשאיר ריק.</p>
+          {useRole&&<p className="hint" style={{marginTop:0}}>בתיקייה הזו מופיע בתמליל התפקיד ולא השם (התובע, ב"כ התובע, השופט א'). אם לא כותבים אחרת, נלקח התפקיד.</p>}
+          {meeting&&<p className="hint" style={{marginTop:0}}>ישיבה: כותבים שם מלא ותפקיד (מר ירון סלמן, חבר מועצה). בתמליל יופיע "מר י. סלמן", וברשימת הנוכחים השם המלא. נשמר בתיקייה לישיבה הבאה.</p>}
+          {client.map((c,i)=>(
+            <div key={i} className="row" style={{marginTop:6}}>
+              {meeting&&<input type="text" className="search" style={{flex:2,minWidth:200}} placeholder={'שם מלא ותפקיד, למשל עו"ד יוסי כהן, יו"ר'} value={c.full||''}
+                onChange={e=>setFullC(i,e.target.value)}/>}
+              <input type="text" className="search" style={{flex:1,minWidth:150}} placeholder={'שם, למשל '+(i?'ירון':'אורית')} value={c.name}
+                onChange={e=>setC(i,{name:e.target.value,autoName:false})}
+                onKeyDown={e=>{if(e.key==='Enter'){e.preventDefault();setClient(cs=>[...cs,{name:'',gender:''}]);}}}/>
+              {!meeting&&<input type="text" className="search" list="roleSuggest" style={{flex:1,minWidth:120}} placeholder="תפקיד או קשר, למשל אבא" value={c.role||''}
+                onChange={e=>{const v=e.target.value;const g=genderOfRole(v);setC(i,{role:v,...(g&&!c.gender?{gender:g}:{})});}}/>}
+              {!meeting&&spExtra&&<input type="text" className="search" style={{flex:2,minWidth:180}} placeholder="תיאור חופשי, למשל מתגרש משלומית" title="עוזר לזהות מי מדבר: תפקיד, קשר, מה שידוע עליו. לא קובע שם בלי ראיה בטקסט" value={c.desc||''}
+                onChange={e=>{const v=e.target.value;const g=genderOfDesc(v);setC(i,{desc:v,...(g&&!c.gender?{gender:g}:{})});}}/>}
+              {useRole&&spExtra&&<input type="text" className="search" style={{flex:1,minWidth:110}} placeholder={'בתמליל: '+(roleOfC(c)||'למשל השופט א\'')} value={c.label||''}
+                title="איך הדובר יופיע לאורך התמליל" onChange={e=>setC(i,{label:e.target.value})}/>}
+              {spExtra&&<select value={c.order||''} onChange={e=>setC(i,{order:e.target.value})} className="search" style={{minWidth:92}} title="מי מדבר ראשון בהקלטה, מי שני...">
+                <option value="">סדר</option>{client.map((x,k)=><option key={k} value={k+1}>{ordWord(k+1,c.gender)}</option>)}</select>}
+              <select value={c.gender} onChange={e=>setC(i,{gender:e.target.value})} className="search" style={{minWidth:90}}>
+                <option value="">מין</option><option value="f">אישה</option><option value="m">גבר</option></select>
+              {client.length>1&&<button className="btn btn-ghost btn-sm" onClick={()=>setClient(cs=>cs.filter((x,j)=>j!==i))}>✕</button>}
+            </div>))}
+          {prevPeople.length>0&&<p className="hint" style={{margin:'4px 0'}}>מהדיון הקודם בתיקייה (לא נבחרו, מוסיפים רק מי שנמצא גם בדיון הזה): {prevPeople.map(c=><button key={c.name} className="lnk" style={{marginInlineEnd:8}} onClick={()=>setClient(cs=>[...cs.filter(x=>x.name.trim()||(x.full||'').trim()),{...c}])}>+ {c.full||c.name}</button>)}</p>}
+          <div className="row"><button className="btn btn-ghost btn-sm" onClick={()=>setClient(cs=>[...cs,{name:'',gender:''}])}>+ דובר נוסף</button>
+            <button className="btn btn-ghost btn-sm" onClick={()=>setMoreSp(!spExtra)} title="תיאור חופשי, סדר הדיבור ותווית בתמליל">{spExtra?'פחות פרטים':'עוד פרטים לכל דובר'}</button>
+            <button className="btn btn-ghost btn-sm" onClick={()=>setPaste(paste==null?'':null)} title="מדביקים רשימת נוכחים מפרוטוקול קודם, שורה לכל אחד">הדבקת רשימה</button>
+            <label className="btn btn-ghost btn-sm" title="קובץ וורד עם שמות הדוברים בהקלטה, שורה או שורה בטבלה לכל אחד">העלאת קובץ וורד עם השמות<input type="file" accept=".docx,.txt" hidden onChange={onPeopleFile}/></label></div>
+          <datalist id="roleSuggest">{ROLE_SUGGEST.map(r=><option key={r} value={r}/>)}</datalist>
+          {paste!=null&&<div style={{marginTop:6}}>
+            <textarea rows={6} style={{width:'100%'}} value={paste} onChange={e=>setPaste(e.target.value)} autoFocus
+              placeholder={'שורה לכל משתתף, למשל:\nמר אלי דוקורסקי- ראש העיר\nעו"ד מימון פאר- חבר מועצה'}/>
+            <div className="row"><button className="btn btn-primary btn-sm" onClick={addPasted}>הוספה לרשימה</button></div></div>}
+          <details style={{marginTop:10}} open={!!(ctx.type||ctx.notes||sheet||rng[0]||rng[1])}>
+            <summary style={{cursor:'pointer',fontWeight:600}}>אפשרויות מתקדמות: סוג שיחה, רמזים, תמלול חלקי ודף מקליט</summary>
+          <ConvContext ctx={ctx} setCtx={setCtx} onAddRoles={t=>setClient(cs=>[...cs.filter(c=>c.name.trim()||(c.role||'').trim()||(c.desc||'').trim()),...t.roles.filter(r=>!cs.some(c=>(c.role||'').trim()===r.role)).map(r=>({name:'',gender:genderOfRole(r.role),role:r.role,desc:r.desc}))])}/>
+          <div className="row" style={{marginTop:8}}><RangeInputs range={null} onChange={(a,b)=>setRng([a,b])}/></div>
+          <RecorderSheetInput sheet={sheet} setSheet={setSheet} client={client}
+            onPeople={list=>{const cur=client.filter(c=>c.name.trim()||(c.full||'').trim());const add=list.filter(n=>!cur.some(c=>c.name.trim()===n||(c.full||'').includes(n))).map(n=>meeting?{...(personOf(n)||{name:n}),full:n,autoName:true}:{name:n,gender:''});setClient([...cur,...add]);}}/>
+          </details>
         </div>
         <div className="card">
           <h2><span className="step">4</span> שיוך הדוברים</h2>
