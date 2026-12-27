@@ -13,3 +13,10 @@ test('מיזוג מסיר כפילויות', ()=>{
   const a={wrong:'א',right:'ב'};
   assert.equal(mergeFixes([a],[{...a}]).length,1);
 });
+test('מילים תלויות הקשר (את/אתה, כל/העיקר) לא מוצעות כתיקון גורף', async()=>{
+  const {isContextFix,withoutContextFixes}=await import('../lib/crossFix.js');
+  assert.equal(isContextFix('את','אתה'),true);
+  assert.equal(isContextFix('כל','העיקר'),true);
+  const left=withoutContextFixes([{wrong:'את',right:'אתה'},{wrong:'כל',right:'העיקר'},{wrong:'מועץ',right:'מועצת'}]);
+  assert.deepEqual(left.map(f=>f.wrong),['מועץ']);
+});
