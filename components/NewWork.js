@@ -10,7 +10,7 @@ import {inheritedVars} from '../lib/fields.js';
 import {foldersOf,newFolderId,rememberLists} from '../lib/folders.js';
 import {listTemplates} from '../lib/templates.js';
 import FieldsForm,{useTemplateFields} from './FieldsForm.js';
-import {canPick,pickAudio,audioDuration,saveHandle,mb} from '../lib/audio.js';
+import {canPick,pickAudio,pickAudioMany,audioDuration,saveHandle,mb} from '../lib/audio.js';
 import {parseFull} from '../lib/names.js';
 import {ROLE_SUGGEST,genderOfRole,ordWord} from '../lib/speakerHints.js';
 import {genderOfDesc} from '../lib/convTemplates.js';
@@ -71,6 +71,8 @@ export function NewWork({rules,settings,setSettings,folderId,onCreated,onCancel}
   const [showSum,setShowSum]=useState(false);
   const [absent,setAbsent]=useState([]);   // שמות מהרשימה שסומנו בסיכום כנעדרים
   const [err,setErr]=useState('');
+  const [queue,setQueue]=useState([]);   // הקלטות נוספות שבחרת יחד עם הראשונה: [{file,handle}]
+  const [done,setDone]=useState(0);      // כמה עבודות כבר נוצרו בתור הזה
 
   function gotName(fname){
     const base=fname.replace(/\.[^.]+$/,'');
@@ -85,9 +87,25 @@ export function NewWork({rules,settings,setSettings,folderId,onCreated,onCancel}
   }
   async function openAudio(){
     try{
-      if(canPick()){const r=await pickAudio();await onAudio(r.file,r.handle);}
-      else document.getElementById('audioIn').click();
+      if(canPick()){
+        const items=await pickAudioMany();
+        if(!items.length)return;
+        await onAudio(items[0].file,items[0].handle);setQueue(items.slice(1));setDone(0);
+      }else document.getElementById('audioIn').click();
     }catch(e){if(e.name!=='AbortError')setErr(e.message);}
+  }
+  // כמה הקלטות נבחרו: הראשונה נטענת, והשאר מחכות בתור. אחרי כל עבודה שנשמרת נטענת הבאה עם אותם דוברים ותיקייה
+  function onAudioMany(fs){
+    if(!fs.length)return;
+    onAudio(fs[0],null);setQueue(fs.slice(1).map(file=>({file,handle:null})));setDone(0);
+  }
+  function finish(w,file){
+    if(!queue.length){onCreated(w,file);return;}
+    const [nx,...rest]=queue;
+    setQueue(rest);setDone(d=>d+1);
+    setRaw('');setName('');setRecDate('');setRecTime('');setManual({});setAbsent([]);setSmartSum(null);setRng(['','']);setSheet(null);setWVars({});setErr('');
+    setAudio(null);onAudio(nx.file,nx.handle);
+    window.scrollTo({top:0});
   }
   async function onRawFile(e){
     const f=e.target.files[0];e.target.value='';if(!f)return;
@@ -159,7 +177,7 @@ export function NewWork({rules,settings,setSettings,folderId,onCreated,onCancel}
     const w=await createWork(scratchWork(buildArgs(),year));
     if(audio.handle)await saveHandle(w.id,audio.handle);
     saveFolder();
-    onCreated(w,audio.file);
+    finish(w,audio.file);
   }
 
   async function go(){
@@ -173,7 +191,7 @@ export function NewWork({rules,settings,setSettings,folderId,onCreated,onCancel}
       if(audio&&audio.handle)await saveHandle(w.id,audio.handle);
       // הדוברים של הלקוח נשמרים בתיקייה לקבצים הבאים
       saveFolder();
-      onCreated(w,audio?audio.file:null);
+      finish(w,audio?audio.file:null);
     }catch(e){
       setErr(/works/.test(e.message)?'טבלת העבודות עוד לא קיימת במסד. צריך להריץ את פקודת ה-SQL החדשה ב-Supabase (ההוראות ב-README).':e.message);
     }
@@ -233,10 +251,11 @@ export function NewWork({rules,settings,setSettings,folderId,onCreated,onCancel}
           <h2><span className="step">3</span> ההקלטה ופרטי העבודה</h2>
           <div className="row" style={{marginTop:0,marginBottom:12}}>
             <button className="btn btn-primary" onClick={openAudio}>פתיחת הקלטה</button>
-            <input id="audioIn" type="file" accept="audio/*,video/*" hidden onChange={e=>{const f=e.target.files[0];e.target.value='';if(f)onAudio(f,null);}}/>
+            <input id="audioIn" type="file" multiple accept="audio/*,video/*" hidden onChange={e=>{const fs=[...e.target.files];e.target.value='';onAudioMany(fs);}}/>
             {audio&&<span className="hint" style={{margin:0}}><b>{audio.file.name}</b> · {mb(audio.file.size)} · {audio.duration?fmtTime(audio.duration,true):'בודקת אורך...'}</span>}
           </div>
-          <p className="hint">ההקלטה נשארת במחשב שלך ומתנגנת בדפדפן. שם הקובץ ואורך ההקלטה נלקחים ממנה, וגם התאריך, אם הוא כתוב בשם הקובץ.</p>
+          {(queue.length>0||done>0)&&<p className="hint" style={{background:'#eef6ff',padding:'6px 10px',borderRadius:8}}><b>הקלטה {done+1} מתוך {done+1+queue.length}.</b> {queue.length?`אחרי שמסיימים (הכפתור הירוק למטה) נשמרת העבודה בתיקייה ונטענת ההקלטה הבאה (${queue[0].file.name}), עם אותם דוברים. התמליל והתאריך מתחילים מחדש.`:'זו ההקלטה האחרונה. אחרי השמירה היא נפתחת במסך העבודה, והקודמות מחכות בתיקייה.'}</p>}
+          <p className="hint">אפשר לבחור כמה הקלטות בבת אחת בלחיצה על "פתיחת הקלטה". ההקלטה נשארת במחשב שלך ומתנגנת בדפדפן. שם הקובץ ואורך ההקלטה נלקחים ממנה, וגם התאריך, אם הוא כתוב בשם הקובץ.</p>
           <div className="fields">
             <div><label>תיקייה</label><select value={folder} onChange={e=>{if(e.target.value==='__new')newFolder();else chooseFolder(e.target.value);}}>
               <option value="">בלי תיקייה</option>{folders.map(f=><option key={f.id} value={f.id}>{f.name}{f.order?' · '+f.order:''}</option>)}
