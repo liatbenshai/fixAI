@@ -15,7 +15,7 @@ import OverlapSplit from './OverlapSplit.js';
 const Arrow=({right})=><svg width="18" height="10" viewBox="0 0 18 10" aria-hidden="true" style={{transform:right?'none':'scaleX(-1)'}}><path d="M1 1l4 4-4 4M8 1l4 4-4 4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/></svg>;
 
 export default function PlayerBar({work,onRename,file,pedal,onConnectPedal,saved,src,handle,reopen,openAudio,onPickFile,
-  cur,dur,playing,jump,toggle,rate,setRate,seekTo,err,children,onRange,isVideo,videoSize,hideVideo,setVideo,focus,onFocus,tools,volume,mode,tracksUi,spkName,spkGain=1,onSpkGain,solo,onSolo,onSoloMode,onTurn,aud={},onSlowRate,auRef,setErr}){
+  cur,dur,playing,jump,toggle,rate,setRate,seekTo,err,children,onRange,isVideo,videoSize,hideVideo,setVideo,focus,onFocus,tools,volume,mode,tracksUi,spkName,spkGain=1,onSpkGain,solo,onSolo,onSoloMode,onTurn,aud={},onSlowRate,auRef,setErr,convertUi}){
   const rg=rangeOf(work.meta);
   const pct=dur?Math.min(100,cur/dur*100):0;
   return (
@@ -90,7 +90,7 @@ export default function PlayerBar({work,onRename,file,pedal,onConnectPedal,saved
         {isVideo&&src&&<div className="pl-meta" style={{margin:'2px 0 6px'}}>
           וידאו: <select value={videoSize} onChange={e=>setVideo({videoSize:e.target.value})} title="גודל החלון"><option value="s">קטן</option><option value="m">בינוני</option><option value="l">גדול</option></select>
           {' '}<button className="lnk" onClick={()=>setVideo({hideVideo:!hideVideo})}>{hideVideo?'להציג את התמונה':'להסתיר את התמונה (הקול ממשיך)'}</button></div>}
-        {err&&<div className="pl-err">{err}</div>}
+        {err&&<div className="pl-err">{err}{convertUi}</div>}
       </div>
   );
 }
