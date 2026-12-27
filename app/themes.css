@@ -174,3 +174,11 @@ html[data-page]:not([data-theme=night]) .btn-ghost{border:1.5px solid var(--prim
 html[data-page]:not([data-theme=night]) .btn-primary,html[data-page]:not([data-theme=night]) .btn-run{box-shadow:0 3px 10px rgba(0,0,0,.2)}
 html[data-page]:not([data-theme=night]) .folder-row td{background:var(--chip)}
 html[data-page]:not([data-theme=night]) .side-card{border-top:4px solid var(--primary)}
+
+/* תפריט "עוד" בלשוניות */
+.more-tabs{position:relative;display:inline-flex}
+.more-shade{position:fixed;inset:0;z-index:40}
+.more-menu{position:absolute;top:100%;inset-inline-start:0;z-index:41;background:#fff;border-radius:12px;box-shadow:0 8px 28px rgba(0,0,0,.2);padding:6px;display:flex;flex-direction:column;min-width:190px}
+.more-menu button{color:var(--ink)!important;background:none!important;text-align:right;border-radius:8px!important;border-bottom:none!important;padding:10px 14px!important;font-weight:400!important}
+.more-menu button:hover{background:var(--chip)!important}
+.more-menu button.on{font-weight:700!important;background:var(--chip)!important}

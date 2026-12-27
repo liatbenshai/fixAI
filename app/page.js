@@ -43,6 +43,7 @@ function Login(){
 export default function Home(){
   const [session,setSession]=useState(undefined);
   const [tab,setTab]=useState('works');
+  const [moreOpen,setMoreOpen]=useState(false);
   const [work,setWork]=useState(null);
   const [audioFile,setAudioFile]=useState(null);
   const [rules,setRules]=useState([]);
@@ -168,6 +169,7 @@ export default function Home(){
   if(session===undefined)return null;
   if(!session)return (<><header className="top"><h1>מתקן תמלול לומד</h1><p>המרכז הישראלי לתמלול והקלטה</p></header><Login/></>);
 
+  const MAIN_TABS=['works','work','export','archive'];
   const T=[['works','בית'],['work','מסך עבודה'],['fix',work?'סקירה':'תיקון תמליל'],
     ['pair','למידה מזוג קבצים'],['export','ייצוא'],['ac','החלפות אוטומטיות'],['archive','ארכיון'],['memory','הזיכרון ('+rules.filter(r=>r.source!=='manual').length+')'],['settings','הגדרות']];
   return (
@@ -178,7 +180,13 @@ export default function Home(){
       </header>}
       <UpdateBanner/>
       <nav className="tabs">
-        {T.map(([k,l])=><button key={k} data-k={k} className={tab===k?'on':''} onClick={()=>setTab(k)}>{l}</button>)}
+        {T.filter(([k])=>MAIN_TABS.includes(k)).map(([k,l])=><button key={k} data-k={k} className={tab===k?'on':''} onClick={()=>setTab(k)}>{l}</button>)}
+        {(()=>{const rest=T.filter(([k])=>!MAIN_TABS.includes(k));const cur=rest.find(([k])=>k===tab);
+          return <span className="more-tabs">
+            <button data-k={cur?cur[0]:'settings'} className={cur?'on':''} onClick={()=>setMoreOpen(o=>!o)}>{cur?cur[1]:'עוד'} ▾</button>
+            {moreOpen&&<><div className="more-shade" onClick={()=>setMoreOpen(false)}/><div className="more-menu">
+              {rest.map(([k,l])=><button key={k} data-k={k} className={tab===k?'on':''} onClick={()=>{setTab(k);setMoreOpen(false);}}>{l}</button>)}</div></>}
+          </span>;})()}
         {work&&<span className="curwork"><button className="cw-open" title="חזרה למסך העבודה של העבודה הזו" onClick={()=>setTab('work')}>{work.name}</button> <button className="btn-ghost btn" title="סגירת העבודה"
           onClick={()=>{setWork(null);localStorage.removeItem('timlul-work');if(tab==='work')setTab('works');}}>✕</button></span>}
         <span className="who"><InstallButton/>{session.user.email} <button className="btn-ghost btn" onClick={()=>sb().auth.signOut()}>יציאה</button></span>
