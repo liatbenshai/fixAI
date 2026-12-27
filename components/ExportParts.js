@@ -44,7 +44,7 @@ export default function ExportParts({work,settings,paras,info,templateId}){
   }
   const toggle=id=>setPick(p=>p.includes(id)?p.filter(x=>x!==id):[...p,id]);
   return (
-    <div style={{marginTop:14,paddingTop:10,borderTop:'1px solid var(--line)'}}>
+    <div style={{marginTop:8}}>
       <h3 style={{margin:'0 0 4px'}}>ייצוא חלק מהתמליל</h3>
       <p className="tip" style={{marginTop:0}}>לסיום יום עבודה: מורידים את מה שכבר גמור. מספרי השורות הם אלה שמופיעים בשולי העורך (בתמליל הזה יש {total.toLocaleString('he-IL')}). התמליל המלא נשאר שמור במערכת, ובסוף מייצאים אותו בכפתור למעלה, כבר מאוחד.</p>
       <div className="row" style={{alignItems:'center',gap:6}}>
