@@ -1,6 +1,7 @@
 'use client';
 import {useEffect,useMemo,useState} from 'react';
-import {createWork} from '../lib/db.js';
+import {createWork,updateWork} from '../lib/db.js';
+import {addPages} from '../lib/recPages.js';
 import {readTextFile} from '../lib/files.js';
 import {readPeopleFile} from '../lib/peopleFile.js';
 import {parseLines} from '../lib/engine.js';
@@ -181,9 +182,19 @@ export function NewWork({rules,settings,setSettings,folderId,onCreated,onCancel}
   }
   const ctxMeta=()=>ctx.type.trim()||ctx.notes.trim()?{type:ctx.type.trim(),notes:ctx.notes.trim(),...(ctx.template?{template:ctx.template}:{})}:undefined;
   // תמלול מההתחלה: בלי פלט של תוכנה, רק הקלטה. נפתח מסך עבודה עם פסקה ריקה, והדוברים מהשלב השני מוכנים עם קודים
+  // דפי המקליט המקוריים נשמרים במחשב לעבודה, ומספרי הדוברים מהדף נשמרים עם העבודה
+  async function keepSheet(w){
+    if(!sheet)return;
+    try{
+      const seats=((sheet.seats&&sheet.seats.length?sheet.seats.filter(x=>!x.absent):sheet.people)||[]).filter(x=>x.name&&String(x.num??'').trim()!=='').map(x=>({num:String(x.num).trim(),name:x.name}));
+      if(seats.length){w.meta={...(w.meta||{}),recSeats:seats};await updateWork(w.id,{meta:w.meta});}
+      if(sheet.files&&sheet.files.length)await addPages(w.id,sheet.files);
+    }catch(e){}
+  }
   const buildArgs=()=>({names,rows,raw,settings,rules,useRole,meeting,recDate,recTime,fo,order,folder,audio,wVars,rng,ctxMeta:ctxMeta(),smartSum,name});
   async function goScratch(year){
     const w=await createWork(scratchWork(buildArgs(),year));
+    await keepSheet(w);
     if(audio.handle)await saveHandle(w.id,audio.handle);
     saveFolder();
     finish(w,audio.file);
@@ -197,6 +208,7 @@ export function NewWork({rules,settings,setSettings,folderId,onCreated,onCancel}
       const year=recDate?recDate.slice(0,4):'';
       if(scratch){await goScratch(year);setBusy(false);return;}
       const w=await createWork(await processedWork(buildArgs(),year));
+      await keepSheet(w);
       if(audio&&audio.handle)await saveHandle(w.id,audio.handle);
       // הדוברים של הלקוח נשמרים בתיקייה לקבצים הבאים
       saveFolder();

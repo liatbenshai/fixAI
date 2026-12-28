@@ -65,7 +65,7 @@ export function RecorderSheetInput({sheet,setSheet,client,onPeople}){
         const seats=j.seats||[];
         const byNum=Object.fromEntries(seats.map(x=>[String(x.num).trim(),x.name]));
         const rows=(j.rows||[]).map(r=>({...r,name:r.name||byNum[String(r.num||'').trim()]||''})).filter(r=>r.name||r.words);
-        setSheet({start:j.start||'',timeKind:j.timeKind||'',seats,people:seats.filter(x=>!x.absent).map(x=>({name:x.name,role:'',addr:''})),rows,source:'image'});
+        setSheet({start:j.start||'',timeKind:j.timeKind||'',seats,people:seats.filter(x=>!x.absent).map(x=>({name:x.name,role:'',addr:'',num:String(x.num??'')})),rows,source:'image',files:files.filter(f=>!/\.xlsx$/i.test(f.name))});
       }
     }catch(x){setErr(x.message);}
     setBusy('');

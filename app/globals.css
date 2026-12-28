@@ -571,3 +571,22 @@ body:has(.home2){background:#f6f4ef}
 .help{display:inline-block;margin-inline-start:6px}
 .help-b{width:18px;height:18px;line-height:16px;border-radius:50%;border:1px solid var(--line,#ccd);background:#fff;color:var(--muted,#667);font-size:12px;font-weight:600;padding:0;cursor:pointer}
 .help-t{display:block;margin-top:6px;font-weight:400}
+
+/* דפי מקליט: חלון צף */
+.recpg{position:fixed;z-index:60;width:min(460px,92vw);height:min(70vh,640px);min-width:260px;min-height:220px;display:flex;flex-direction:column;resize:both;overflow:hidden;
+  background:#fff;border:1px solid var(--line);border-radius:10px;box-shadow:0 8px 30px rgba(0,0,0,.28);direction:rtl}
+.recpg-h{display:flex;align-items:center;gap:10px;padding:6px 10px;background:var(--primary-dark,#1f3a5f);color:#fff;cursor:move;touch-action:none;user-select:none}
+.recpg-h .lnk{margin-inline-start:auto;color:#fff}
+.recpg-n{font-size:.8rem;opacity:.85}
+.recpg-t{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:6px 8px;border-bottom:1px solid var(--line)}
+.recpg-l{display:flex;flex-wrap:wrap;gap:4px 12px;padding:4px 10px;border-bottom:1px solid var(--line);font-size:.85rem}
+.recpg-l b{display:inline-block;min-width:1.4em;text-align:center;border:1px solid currentColor;border-radius:5px;padding:0 3px}
+.recpg-b{flex:1;overflow:auto;background:#eee}
+.recpg-img{position:relative;cursor:crosshair}
+.recpg-img img{display:block;width:100%;height:auto;user-select:none}
+.recpg-pos{position:absolute;inset-inline:0;height:0;border-top:3px solid #e11d48;pointer-events:none}
+.recpg-pos::before{content:"";position:absolute;inset-inline:0;top:-12px;height:24px;background:rgba(250,204,21,.28)}
+.recpg-pos span{position:absolute;top:-24px;inset-inline-end:0;background:#e11d48;color:#fff;font-size:.75rem;padding:0 6px;border-radius:4px 4px 0 0}
+.recpg-tick{position:absolute;transform:translate(-50%,-50%);color:#15803d;font-weight:700;font-size:1.1rem;text-shadow:0 0 2px #fff;pointer-events:none}
+.sp-num{display:inline-block;min-width:1.5em;text-align:center;font-size:.75rem;font-weight:700;border:1px solid currentColor;border-radius:5px;padding:0 3px;margin-inline-end:4px}
+.sp-numin{width:4.5em}
