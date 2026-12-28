@@ -3,7 +3,7 @@ import { hiSupported, setHilite, wordRangeAt } from '../lib/wordHilite';
 import {useEffect,useRef,useState,useCallback,useMemo} from 'react';
 import {readParas,learnEdits,previewLearning,fmtTime,withCodes,headingOf,isNoteText} from '../lib/doc.js';
 import {markTexts} from '../lib/prefix.js';
-import {parseLines,tsSeconds,setRepeatKeep} from '../lib/engine.js';
+import {parseLines,tsSeconds,setRepeatKeep,repeatKeepList} from '../lib/engine.js';
 import {CODES,colorOf,codeFor} from '../lib/speakers.js';
 import {rangeOf,rangesOf,snapToRanges,metaWithRanges} from '../lib/range.js';
 import {canPick,pickAudio,reopenHandle,loadHandle,saveHandle} from '../lib/audio.js';
@@ -170,7 +170,7 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
     getDraft(draftKey).then(d=>{if(d&&d.html&&d.html!==loaded)setDraft(d);else if(d)delDraft(draftKey);});
     recount();updateNav(-1);listMarks();restorePos();
     // מילה עברית תקינה שסומנה כחשודה רק בגלל כלל כללי (בלי ההקשר שבו תיקנת אותה): הסימון יורד
-    addOkWords(settings.okWords);setRepeatKeep(settings.repeatKeep);
+    addOkWords(settings.okWords);setRepeatKeep(settings);
     loadDict().then(()=>{
       if(!ed.current)return;
       const bad=[...ed.current.querySelectorAll('mark.lrn-f')].filter(m=>!m.dataset.ctx&&!/\s/.test(m.textContent.trim())&&isWord(m.textContent)===true);
@@ -1253,7 +1253,7 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
           <ReviewCard nav={nav} np={np} markNav={markNav} nextUnpunct={nextUnpunct} resolveMark={resolveMark} ruleOff={ruleOff} kwOff={kwOff} rulesAct={{cross:openCross,open:openRules,verbs:()=>openVerbs(false),undo:undoRules,canUndo:canUndoRules,spell:openSpell,spellBusy,teach:teach.start,punct:openPunct}}/>
           <TagsCard allTags={allTags} blockCount={tags.block.length} tagClick={tagClick} onNote={note.start}/>
           <VisualCard key={vkey} open={!!vnote} t={vnote&&vnote.t} fmt={VS.format} isVideo={isVid} onOpen={openVisual} onSubmit={submitVisual} onCancel={()=>closeVisual(true)}/>
-          {pre&&<PreCheckCard issues={pre.issues} only={pre.only} fromExport={pre.fromExport} onJump={jumpIssue} onKeepRepeat={w=>{const l=settings.repeatKeep||[];if(!l.includes(w))setSettings({repeatKeep:[...l,w]});setRepeatKeep([...l,w]);setMsg('המילה "'+w+'" נוספה לחריגים: בלי פסיק בין שתי מופעים שלה');}} onRecheck={()=>runPreCheck(pre.fromExport,pre.only)}
+          {pre&&<PreCheckCard issues={pre.issues} only={pre.only} fromExport={pre.fromExport} onJump={jumpIssue} onKeepRepeat={w=>{const l=repeatKeepList(settings);if(!l.includes(w)){setSettings({repeatKeepAll:[...l,w]});setRepeatKeep({repeatKeepAll:[...l,w]});}setMsg('המילה "'+w+'" נוספה לחריגים: בלי פסיק בין שתי מופעים שלה');}} onRecheck={()=>runPreCheck(pre.fromExport,pre.only)}
             onExport={()=>{flush();setPre(null);goExport&&goExport();}} onClose={()=>setPre(null)}/>}
           <FinishCard busy={busy} msg={msg} lastLearn={m0.lastLearn} preview={learnPrev} onPreview={previewLearn} onExport={exportClick} onPreCheck={()=>runPreCheck(false)} onFinalCheck={fcheck.start} onPunctSuggest={()=>runPreCheck(false,'academy')}
             onFinish={()=>finish(false)} onReview={()=>{flush();goReview();}}/>

@@ -85,7 +85,7 @@ export default function Home(){
   },[session,refreshRules]);
 
   // חריגים לכלל הפסיק בין מילים זהות: זמינים לכל המנוע מיד
-  useEffect(()=>{setRepeatKeep(settings&&settings.repeatKeep);},[settings&&settings.repeatKeep]);
+  useEffect(()=>{setRepeatKeep(settings);},[settings&&settings.repeatKeepAll,settings&&settings.repeatKeep]);
 
   // כל שינוי בהגדרות נשמר במסד אחרי שנייה, כך שזה זמין בכל מחשב
   const setSettings=useCallback(patch=>{
