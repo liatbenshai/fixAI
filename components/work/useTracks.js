@@ -12,15 +12,30 @@ const newId=()=>'b'+Date.now().toString(36)+Math.random().toString(36).slice(2,5
 const R1=n=>Math.round(n*10)/10;
 
 // מחליף את currentTime ו-duration של האלמנט כך שיעבדו בציר הזמן הראשי
-function install(x){
+export function install(x){
   if(!x||x.__fxTrk)return;
   const P=HTMLMediaElement.prototype,ct=Object.getOwnPropertyDescriptor(P,'currentTime'),du=Object.getOwnPropertyDescriptor(P,'duration');
   x.__fxTrk=true;x.__fxOff=0;x.__fxActive=false;
+  // x.__fxSegs: כשיש כמה קבצים עוקבים (useParts), ציר הזמן הוא רצף אחד: זמן וירטואלי = תחילת הקובץ הנוכחי + זמן בתוכו
   Object.defineProperty(x,'currentTime',{configurable:true,
-    get(){return ct.get.call(this)-(this.__fxOff||0);},
-    set(v){ct.set.call(this,(+v||0)+(this.__fxOff||0));}});
+    get(){
+      const s=this.__fxSegs;
+      if(s&&s.length>1){const st=s[this.__fxSeg||0].start;return st+(this.__fxPend!=null?this.__fxPend:ct.get.call(this)-(this.__fxOff||0));}
+      return ct.get.call(this)-(this.__fxOff||0);},
+    set(v){
+      v=+v||0;const s=this.__fxSegs;
+      if(s&&s.length>1&&this.__fxGoSeg){
+        let i=0;for(let k=0;k<s.length;k++)if(v>=s[k].start)i=k;
+        if(i!==(this.__fxSeg||0)){this.__fxGoSeg(i,v-s[i].start);return;}
+        v-=s[i].start;
+      }
+      if(this.__fxPend!=null){this.__fxPend=v;return;}
+      ct.set.call(this,v+(this.__fxOff||0));}});
   Object.defineProperty(x,'duration',{configurable:true,
-    get(){return this.__fxActive&&this.__fxMainDur?this.__fxMainDur:du.get.call(this);}});
+    get(){
+      const s=this.__fxSegs;
+      if(s&&s.length>1){const l=s[s.length-1];return l.start+l.dur;}
+      return this.__fxActive&&this.__fxMainDur?this.__fxMainDur:du.get.call(this);}});
   x.__fxNative=()=>ct.get.call(x);
   x.__fxSetNative=v=>ct.set.call(x,v);
   x.__fxRawDur=()=>du.get.call(x);
@@ -79,6 +94,7 @@ export default function useTracks({au,work,onSave,isVid,setErr}){
   const offsetOf=id=>{const b=list.find(z=>z.id===id);return b?+b.offset||0:0;};
   const switchTo=id=>{
     if(id===activeId)return;
+    if(id!=='main'&&au.current&&(au.current.__fxSeg||0)>0){setErr&&setErr('אי אפשר לעבור לגיבוי כשעומדים בקובץ השני או אחריו. הגיבויים הם של הקובץ הראשון.');return;}
     if(id!=='main'){const b=list.find(z=>z.id===id);if(!b||!b.loaded){setErr&&setErr('הקובץ הזה עוד לא נפתח במחשב הזה. לוחצים עליו ובוחרים את הקובץ.');return;}}
     apply(id,offsetOf(id));
   };

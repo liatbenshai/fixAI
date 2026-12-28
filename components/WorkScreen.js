@@ -57,6 +57,7 @@ import {effectiveRate,clampSlow,clampEq,clampLvl,packAud,unpackAud,sameAud} from
 import {gainOf,withGain} from '../lib/speakerGain.js';
 import {soloFactor,soloAction,nextTurn,prevTurn} from '../lib/soloSpeaker.js';
 import useTracks from './work/useTracks.js';
+import useParts from './work/useParts.js';
 import TracksBar from './work/TracksBar.js';
 import useFinalCheck from './work/FinalCheck.js';
 import {onPedal,onPedalStatus,autoConnectPedal,connectPedal,DEFAULT_PLAYER} from '../lib/pedal.js';
@@ -1165,6 +1166,7 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
   },[]);
   const isVid=isVideoFile(file);
   const tr=useTracks({au,work,onSave,isVid,setErr});
+  const pt=useParts({au,work,onSave,setErr});
   const TrRef=useRef(tr);TrRef.current=tr;
   useEffect(()=>{
     const h=e=>{const st=SetRef.current;
@@ -1182,7 +1184,7 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
         cur={cur} dur={dur} playing={playing} jump={jump} toggle={toggle} rate={P.rate||1}
         setRate={v=>setSettings({player:{...(settings.player||{}),rate:v}})} isVideo={isVid&&!noPic} videoSize={vsize} hideVideo={!!P.hideVideo}
         setVideo={patch=>setSettings({player:{...(settings.player||{}),...patch,...(patch.videoSize?{vw:0}:{})}})} seekTo={seekTo} err={err} onRange={setRange}
-        tracksUi={<TracksBar tr={tr} mainName={file&&file.name} mainDur={dur}/>}>
+        tracksUi={<TracksBar tr={tr} pt={src?pt:null} mainName={file&&file.name} mainDur={dur}/>}>
         {isVid?<div className={'vfloat'+((noPic||P.hideVideo)?' off':'')} style={{left:vbox.x,top:vbox.y,width:vbox.w}}>
           <div className="vfloat-h" onPointerDown={dragVid} title="גוררים מכאן כדי להזיז את הסרטון">
             <span>🎬 סרטון</span>
@@ -1196,7 +1198,7 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
               <button type="button" onClick={fillVid} title="הכי גדול שנכנס במסך">⛶</button>
             </span>
           </div>
-          <Media ref={au} src={tr.activeUrl||src||undefined} preload="auto" {...vprops} onTimeUpdate={onTime} onPlay={()=>setPlaying(true)} onPause={()=>{setPlaying(false);setTimeout(()=>savePos(true),50);}}
+          <Media ref={au} src={tr.activeUrl||pt.partUrl||src||undefined} onEnded={pt.onEnded} preload="auto" {...vprops} onTimeUpdate={onTime} onPlay={()=>setPlaying(true)} onPause={()=>{setPlaying(false);setTimeout(()=>savePos(true),50);}}
           onLoadedMetadata={e=>{if(e.target.videoWidth===0&&isVid)setNoPic(true);if(isFinite(e.target.duration)){setDur(e.target.duration);audioMeta(e.target.duration);}e.target.preservesPitch=true;e.target.playbackRate=effectiveRate(Pref.current);timesCache.current=null;
             if(!audioRestored.current){audioRestored.current=true;const lp=lastPosOf();if(lp&&lp.t&&lp.t<(e.target.duration||1e9))e.target.currentTime=lp.t;{const r=rangeNow();if(r&&(e.target.currentTime<r.start||(r.end!=null&&e.target.currentTime>r.end)))e.target.currentTime=r.start;}}}}
           onError={onPlayFail}/>
@@ -1209,7 +1211,7 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
           <div className="vrs vrs-se" onPointerDown={resizeVid('se')}/>
           <div className="vrs vrs-sw" onPointerDown={resizeVid('sw')}/>
         </div>:
-        <Media ref={au} src={tr.activeUrl||src||undefined} preload="auto" {...vprops} onTimeUpdate={onTime} onPlay={()=>setPlaying(true)} onPause={()=>{setPlaying(false);setTimeout(()=>savePos(true),50);}}
+        <Media ref={au} src={tr.activeUrl||pt.partUrl||src||undefined} onEnded={pt.onEnded} preload="auto" {...vprops} onTimeUpdate={onTime} onPlay={()=>setPlaying(true)} onPause={()=>{setPlaying(false);setTimeout(()=>savePos(true),50);}}
           onLoadedMetadata={e=>{if(e.target.videoWidth===0&&isVid)setNoPic(true);if(isFinite(e.target.duration)){setDur(e.target.duration);audioMeta(e.target.duration);}e.target.preservesPitch=true;e.target.playbackRate=effectiveRate(Pref.current);timesCache.current=null;
             if(!audioRestored.current){audioRestored.current=true;const lp=lastPosOf();if(lp&&lp.t&&lp.t<(e.target.duration||1e9))e.target.currentTime=lp.t;{const r=rangeNow();if(r&&(e.target.currentTime<r.start||(r.end!=null&&e.target.currentTime>r.end)))e.target.currentTime=r.start;}}}}
           onError={onPlayFail}/>}
