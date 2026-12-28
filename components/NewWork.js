@@ -319,7 +319,7 @@ export function NewWork({rules,settings,setSettings,folderId,onCreated,onCancel}
                       {names.map(c=><option key={c.name} value={c.name.trim()}>{c.name.trim()}</option>)}
                     </select>
                     :<input type="text" value={r.name} placeholder="דובר ללא שם" onChange={e=>setManual(m=>({...m,[r.orig]:{name:e.target.value,gender:r.gender}}))}/>}
-                  {r.why&&<small className="sp-ev">{r.sure?'':'כנראה: '}{r.why}</small>}
+                  {r.why&&<small className="sp-ev">{r.sure?'':'כנראה: '}{r.why}</small>}{r.name&&!r.sure&&<button type="button" className="btn btn-sm" style={{marginTop:4}} onClick={()=>pickName(r.orig,r.name)} title="שמעתי, זה הוא">✓ זה {r.name}, לאשר</button>}
                 </td>
                 <td><select value={r.gender} onChange={e=>setManual(m=>({...m,[r.orig]:{name:r.name,gender:e.target.value}}))}>
                   <option value="">לא ידוע</option><option value="m">דובר</option><option value="f">דוברת</option></select></td>
