@@ -136,8 +136,8 @@
   .pl-err{background:#5a1d1d;color:#ffdede;font-size:.85rem;padding:6px}
   .ws-body{flex:1;display:grid;grid-template-columns:1fr 300px;min-height:0}
   .ws-page{overflow-y:auto;background:#e3e8ec;padding:24px 0}
-  #editor{max-width:880px;margin:0 auto;background:#fff;min-height:100%;padding:28px 36px 28px 40px;box-shadow:0 1px 6px rgba(0,0,0,.08);
-    font-family:'Heebo';font-size:1.02rem;line-height:2.1;outline:none}
+  #editor{max-width:calc(880px*var(--ez,1));margin:0 auto;background:#fff;min-height:100%;padding:28px 36px 28px 40px;box-shadow:0 1px 6px rgba(0,0,0,.08);
+    font-family:'Heebo';font-size:calc(1.02rem*var(--ez,1));line-height:2.1;outline:none}
   #editor p{position:relative;padding-right:150px;margin-bottom:8px;border-radius:4px;text-align:justify}
   #editor p::before{content:attr(data-n);position:absolute;right:0;top:0;width:36px;text-align:center;color:#8a99a6;font-size:.85rem;cursor:pointer}
   #editor p:hover::before{color:var(--primary)}
@@ -421,6 +421,15 @@ body.ws-focus .tabs,body.ws-focus .update-banner{display:none}
 [data-theme] body.ws-focus .ws,body.ws-focus .ws{height:100vh}
 .ws.focus .ws-body{grid-template-columns:1fr}
 .ws.focus .ws-side,.ws.focus .side-resize{display:none}
+.ws.focus.fshow .ws-body{grid-template-columns:1fr var(--sidew,300px)}
+.ws.focus.fshow .ws-side,.ws.focus.fshow .side-resize{display:block}
+.pl-zoom{position:absolute;top:10px;left:150px;z-index:3;display:flex;align-items:center;gap:2px;font-size:.78rem}
+.pl-zoom button{background:transparent;border:1px solid currentColor;border-radius:12px;color:inherit;font:inherit;min-width:26px;padding:1px 6px;cursor:pointer;opacity:.8}
+.pl-zoom button:hover{opacity:1}
+.pl-zoom .zv{min-width:44px}
+.pl-fshow{position:absolute;top:36px;left:16px;z-index:5;background:#fff;color:#223;border:1px solid var(--line,#ccd);border-radius:8px;padding:8px 12px;box-shadow:0 4px 14px rgba(0,0,0,.2);font-size:.85rem;display:flex;flex-direction:column;gap:4px}
+.pl-fshow label{display:flex;gap:6px;align-items:center;cursor:pointer}
+.ws.focus .player.mini .pl-clock b{font-size:1.5rem}
 .ws.focus .player.mini{padding:6px 16px 0;display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:4px 16px}
 .ws.focus .player.mini .pl-title,.ws.focus .player.mini .pl-meta,.ws.focus .player.mini .pl-range{display:none}
 .ws.focus .player.mini .pl-clock{margin:0;order:2}
