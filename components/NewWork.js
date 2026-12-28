@@ -12,6 +12,8 @@ import {inheritedVars} from '../lib/fields.js';
 import {foldersOf,newFolderId,rememberLists} from '../lib/folders.js';
 import {listTemplates} from '../lib/templates.js';
 import FieldsForm,{useTemplateFields} from './FieldsForm.js';
+import {useRowListen,RowListenBtn} from './RowListen.js';
+import {sampleWindows} from '../lib/recSummary.js';
 import {canPick,pickAudio,pickAudioMany,audioDuration,saveHandle,mb} from '../lib/audio.js';
 import {parseFull} from '../lib/names.js';
 import {ROLE_SUGGEST,genderOfRole,ordWord} from '../lib/speakerHints.js';
@@ -122,6 +124,8 @@ export function NewWork({rules,settings,setSettings,folderId,onCreated,onCancel}
     const s={};parseLines(raw).forEach(l=>{if(l.speaker&&!s[l.speaker]&&l.content.length>8)s[l.speaker]=l.content.slice(0,70);});return s;
   },[raw]);
   const rows=auto.map(r=>manual[r.orig]?{...r,...manual[r.orig],why:'',sure:true}:r);
+  const listenL=useRowListen(audio?audio.file:null);
+  const wins=useMemo(()=>{try{return sampleWindows(raw,rows,audio?audio.duration:null);}catch(e){return {};}},[raw,auto,audio]);
   const names=client.filter(c=>c.name.trim());
 
   const setC=(i,patch)=>setClient(cs=>cs.map((c,j)=>j===i?{...c,...patch}:c));
@@ -307,7 +311,7 @@ export function NewWork({rules,settings,setSettings,folderId,onCreated,onCancel}
             {rows.map(r=>(
               <tr key={r.orig}>
                 <td style={{whiteSpace:'nowrap'}}>{r.orig}<small className="cnt" style={{display:'block'}}>{r.count} שורות</small></td>
-                <td className="ex" style={{maxWidth:200}}>{samples[r.orig]||''}</td>
+                <td className="ex" style={{maxWidth:200}}>{samples[r.orig]||''}<RowListenBtn id={r.orig} win={wins[r.orig]} L={listenL}/></td>
                 <td>
                   {names.length?
                     <select value={r.name} onChange={e=>pickName(r.orig,e.target.value)} className={r.name&&!manual[r.orig]?'suggested':''} style={{width:'100%'}}>
