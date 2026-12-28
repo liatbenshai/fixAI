@@ -16,6 +16,7 @@ import WorkScreen from '../components/WorkScreen.js';
 import ExportPage from '../components/ExportPage.js';
 import AutocorrectPage from '../components/AutocorrectPage.js';
 import ClientsPage from '../components/ClientsPage.js';
+import ChatExport from '../components/ChatExport.js';
 import {countOpenFlags} from '../lib/openFlags.js';
 import {matches} from '../lib/shortcuts.js';
 import {loadAutocorrect,upsertAutocorrect} from '../lib/autocorrect.js';
@@ -172,7 +173,7 @@ export default function Home(){
 
   const MAIN_TABS=['works','work','clients','export','archive'];
   const T=[['works','בית'],['work','מסך עבודה'],['clients','לקוחות'],['fix',work?'סקירה':'תיקון תמליל'],
-    ['pair','למידה מזוג קבצים'],['export','ייצוא'],['ac','החלפות אוטומטיות'],['archive','ארכיון'],['memory','הזיכרון ('+rules.filter(r=>r.source!=='manual').length+')'],['settings','הגדרות']];
+    ['pair','למידה מזוג קבצים'],['export','ייצוא'],['chat','צ\'אט וואטסאפ'],['ac','החלפות אוטומטיות'],['archive','ארכיון'],['memory','הזיכרון ('+rules.filter(r=>r.source!=='manual').length+')'],['settings','הגדרות']];
   return (
     <>
       {tab!=='work'&&<header className="top">
@@ -210,6 +211,7 @@ export default function Home(){
       {tab==='pair'&&<PairTab rules={rules} settings={settings} setSettings={setSettings} refreshRules={refreshRules}/>}
       {tab==='memory'&&<MemoryTab rules={rules} settings={settings} setSettings={setSettings} refreshRules={refreshRules}/>}
       {tab==='export'&&<ExportPage key={work?work.id+':'+rev:'none'} work={work} settings={settings} setSettings={setSettings} rules={rules} refreshRules={refreshRules} onSaveWork={saveWork} goWork={()=>setTab('work')}/>}
+      {tab==='chat'&&<ChatExport settings={settings}/>}
       {tab==='clients'&&<ClientsPage settings={settings} setSettings={setSettings}/>}
       {tab==='ac'&&<div className="wrap one"><AutocorrectPage settings={settings} setSettings={setSettings}/></div>}
       {tab==='settings'&&<SettingsTab settings={settings} setSettings={setSettings}/>}
