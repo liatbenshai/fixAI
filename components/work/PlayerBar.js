@@ -1,10 +1,11 @@
 'use client';
 // הנגן שבראש מסך העבודה: שם העבודה, שעון גדול, כפתורי קפיצה, מהירות ופס התקדמות.
 // רק תצוגה: כל הפעולות מגיעות ממסך העבודה. children = תגית ה-audio עצמה.
+import {useState} from 'react';
 import {fmtTime} from '../../lib/doc.js';
 import {mb} from '../../lib/audio.js';
 import RangeInputs from './RangeInputs.js';
-import {rangeOf,clock} from '../../lib/range.js';
+import {rangesOf,rangeIndexAt,clock} from '../../lib/range.js';
 import {MODES} from './useAudioTools.js';
 import {pedalSupported} from '../../lib/pedal.js';
 import {SOLO_MODES} from '../../lib/soloSpeaker.js';
@@ -16,7 +17,9 @@ const Arrow=({right})=><svg width="18" height="10" viewBox="0 0 18 10" aria-hidd
 
 export default function PlayerBar({work,onRename,file,pedal,onConnectPedal,saved,src,handle,reopen,openAudio,onPickFile,
   cur,dur,playing,jump,toggle,rate,setRate,seekTo,err,children,onRange,isVideo,videoSize,hideVideo,setVideo,focus,onFocus,tools,volume,mode,tracksUi,spkName,spkGain=1,onSpkGain,solo,onSolo,onSoloMode,onTurn,aud={},onSlowRate,auRef,setErr}){
-  const rg=rangeOf(work.meta);
+  const rgs=rangesOf(work.meta),rg=rgs.length?rgs:null;
+  const [rgOpen,setRgOpen]=useState(false);
+  const rgIdx=rg?rangeIndexAt(rgs,cur,dur):-1;
   const pct=dur?Math.min(100,cur/dur*100):0;
   return (
       <div className={'player'+(focus?' mini':'')}>
@@ -79,10 +82,11 @@ export default function PlayerBar({work,onRename,file,pedal,onConnectPedal,saved
             </details>
           </div>}
           {tracksUi}</>}
-        {src&&rg&&<div className="pl-range" style={{margin:'4px 0'}}>
-          <RangeInputs compact key={work.id+'|'+(rg?rg.start+'-'+rg.end:'')} getCur={()=>cur} range={rg} onChange={onRange}/>
-          {rg&&<div className="pl-meta" style={{color:'#ffd27a',fontWeight:600}} dir="rtl">⚠ תמלול חלקי: ההשמעה מוגבלת ל-{clock(rg.start)} עד {rg.end!=null?clock(rg.end):'סוף ההקלטה'} ונעצרת בסיום הטווח</div>}
+        {src&&(rg||rgOpen)&&<div className="pl-range" style={{margin:'4px 0'}}>
+          <RangeInputs compact key={work.id+'|'+JSON.stringify(rgs)} getCur={()=>cur} ranges={rgs} onChange={onRange}/>
+          {rg&&<div className="pl-meta" style={{color:'#ffd27a',fontWeight:600}} dir="rtl">⚠ תמלול חלקי: {rgs.length>1?rgs.length+' קטעים. ':''}{rgs.map((r,i)=>(rgs.length>1?'קטע '+(i+1)+': ':'')+clock(r.start)+' עד '+(r.end!=null?clock(r.end):'סוף ההקלטה')).join(' · ')}. מה שמחוץ לקטעים מדולג{rgIdx>=0&&rgs.length>1?' (עכשיו בקטע '+(rgIdx+1)+' מתוך '+rgs.length+')':''}</div>}
         </div>}
+        {src&&!rg&&!rgOpen&&<div style={{margin:'2px 0'}}><button type="button" className="lnk" onClick={()=>setRgOpen(true)} title="לתמלל רק קטעים מסוימים מההקלטה">סמן קטעים לתמלול</button></div>}
         {src&&<input className="seek" type="range" min={0} max={dur||0} step={0.1} value={cur} dir="rtl"
           onChange={e=>seekTo(+e.target.value)} style={{'--p':pct+'%'}}/>}
 
