@@ -3,12 +3,33 @@
 import {useRef,useState} from 'react';
 import {fmtTime} from '../../lib/doc.js';
 
-export default function TracksBar({tr,mainName,mainDur}){
-  const inp=useRef(null),pending=useRef(null);
+export default function TracksBar({tr,pt,mainName,mainDur}){
+  const inp=useRef(null),pending=useRef(null),pinp=useRef(null),ppending=useRef(null);
   const [open,setOpen]=useState(false);
   const off=tr.active?+tr.active.offset||0:0;
   const diff=tr.active&&tr.active.dur&&mainDur?Math.round(tr.active.dur-mainDur):0;
-  return (
+  return (<>
+    {pt&&<div className="pl-tracks" dir="rtl">
+      <input ref={pinp} type="file" accept="audio/*,video/*" multiple hidden onChange={e=>{
+        const fs=[...e.target.files];e.target.value='';
+        if(ppending.current){const id=ppending.current;ppending.current=null;if(fs[0])pt.reopen(id,null,fs[0]);}
+        else if(fs.length)pt.add(fs.map(file=>({file,handle:null})));}}/>
+      <span className="pt-lbl" title="דיון אחד שהוקלט בכמה קבצים: הקבצים באים זה אחרי זה, והנגן, המספור והייצוא רואים אותם כהקלטה אחת">קבצים בסדר:</span>
+      {pt.list.length>0&&<button type="button" className={'tl'+(pt.seg===0?' on':'')} onClick={()=>pt.goTo(0)} title={mainName||'הקובץ הראשון'}>חלק 1</button>}
+      {pt.list.map((b,i)=>(
+        <span key={b.id} className="tl-grp">
+          <button type="button" className={'tl'+(pt.seg===i+1?' on':'')+(b.loaded?'':' miss')}
+            onClick={()=>{if(b.loaded)pt.goTo(i+1);else{ppending.current=pt.canPick?null:b.id;pt.reopen(b.id,pinp.current);}}}
+            title={b.loaded?b.name+' · מתחיל ב-'+fmtTime(b.start,b.start>=3600):'הקובץ '+b.name+' עוד לא נפתח במחשב הזה. לחיצה לבחירת הקובץ'}>
+            {b.label}{b.loaded?'':' ⚠ לפתוח'}</button>
+          {pt.seg===i+1&&<>
+            {i>0&&<button type="button" className="tl" onClick={()=>pt.move(b.id,-1)} title="להקדים (אחרי ההזזה צריך לבדוק שהתמליל תואם)">→</button>}
+            {i<pt.list.length-1&&<button type="button" className="tl" onClick={()=>pt.move(b.id,1)} title="לאחר">←</button>}
+            <button type="button" className="tl" onClick={()=>{if(confirm('להסיר את "'+b.label+'" מהעבודה? הקובץ עצמו לא נמחק.'))pt.remove(b.id);}} title="הסרה מהעבודה">✕</button></>}
+        </span>))}
+      {pt.list.length<pt.max&&<button type="button" className="tl" onClick={()=>{ppending.current=null;pt.pick(pinp.current);}} title="הוספת קובץ קול שממשיך את הקובץ הנוכחי (אפשר לבחור כמה יחד, לפי סדר השמות)">+ קובץ המשך</button>}
+      {pt.list.length>0&&<span className="pt-off" dir="ltr" title="אורך כולל של כל הקבצים">{fmtTime(pt.total,pt.total>=3600)}</span>}
+    </div>}
     <div className="pl-tracks" dir="rtl">
       <input ref={inp} type="file" accept="audio/*,video/*" multiple hidden onChange={e=>{
         const fs=[...e.target.files];e.target.value='';
@@ -40,5 +61,5 @@ export default function TracksBar({tr,mainName,mainDur}){
         {tr.active.dur&&<div>אורך הגיבוי: <bdi dir="ltr">{fmtTime(tr.active.dur,tr.active.dur>=3600)}</bdi>{Math.abs(diff)>2?' (שונה מהראשית ב-'+Math.abs(diff)+' שניות)':''}</div>}
       </div>}
     </div>
-  );
+  </>);
 }
