@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {parseRoster,mergeRoster,clientOf,rememberSpeakers,roleOfEntry} from '../lib/roster.js';
+import {parseRoster,mergeRoster,clientOf,roleOfEntry} from '../lib/roster.js';
 
 const txt='מר אלי דוקורסקי- ראש העיר\nגב\' ענת וורמברנד- המשנה לראש העיר\nעו"ד מימון פאר- חבר מועצה';
 test('paste: name, role and gender from title',()=>{
@@ -19,9 +19,15 @@ test('clientOf: meeting keeps full name, plain talk gets role',()=>{
   assert.equal(clientOf(e,true).full,'מר אלי דוקורסקי, ראש העיר');
   assert.equal(clientOf(e,false).role,'ראש העיר');
 });
-test('speakers typed in a job are remembered as casual, once',()=>{
-  const r=parseRoster(txt,true);
-  const n=rememberSpeakers(r,[{name:'אלי דוקורסקי'},{name:'דנה'}],false);
-  assert.equal(n.length,4);assert.equal(n[3].perm,false);
-  assert.equal(rememberSpeakers(n,[{name:'דנה'}],false),null);
+
+import {typeFieldOf,varsWithType,parseTypes} from '../lib/meetingTypes.js';
+test('meeting type goes into the template field when there is one',()=>{
+  const fields=[{name:'מספר ישיבה'},{name:'סוג ישיבה'}];
+  assert.equal(typeFieldOf(fields),'סוג ישיבה');
+  assert.deepEqual(varsWithType({a:'1'},fields,'ישיבת דירקטוריון'),{a:'1','סוג ישיבה':'ישיבת דירקטוריון'});
+  assert.deepEqual(varsWithType({a:'1'},[{name:'x'}],'ועדה'),{a:'1'});
+  assert.deepEqual(parseTypes('ועדת כספים\nדירקטוריון, ועדת כספים'),['ועדת כספים','דירקטוריון']);
+});
+test('roster never selects anyone by itself',()=>{
+  assert.equal(parseRoster('מר א ב- יו"ר',true).length,1);
 });

@@ -15,7 +15,8 @@ import FieldsForm,{useTemplateFields} from './FieldsForm.js';
 import {useRowListen,RowListenBtn} from './RowListen.js';
 import {sampleWindows} from '../lib/recSummary.js';
 import {canPick,pickAudio,pickAudioMany,audioDuration,saveHandle,mb} from '../lib/audio.js';
-import {personOf,clientOf,rememberSpeakers} from '../lib/roster.js';
+import {personOf,clientOf,parseRoster} from '../lib/roster.js';
+import {typesOf,parseTypes,typeFieldOf,varsWithType} from '../lib/meetingTypes.js';
 import RosterEditor from './RosterEditor.js';
 import {ROLE_SUGGEST,genderOfRole,ordWord} from '../lib/speakerHints.js';
 import {genderOfDesc} from '../lib/convTemplates.js';
@@ -57,17 +58,9 @@ export function NewWork({rules,settings,setSettings,folderId,onCreated,onCancel}
   }
   // בחירת תיקייה ממלאת את הדוברים של הלקוח ששמורים בה
   function chooseFolder(id){
-    setFolder(id);const f=folders.find(x=>x.id===id);
+    setFolder(id);setMType('');const f=folders.find(x=>x.id===id);
     if(f&&f.ctxType&&!ctx.type)setCtx(x=>({...x,type:f.ctxType}));
-    presetRoster(f);
   }
-  // רשימת הלקוח: הקבועים מסומנים מראש, אבל רק כשעוד לא הוקלד אף דובר
-  function presetRoster(f){
-    const perm=((f&&f.roster)||[]).filter(e=>e.perm);
-    if(!perm.length)return;
-    setClient(cs=>cs.some(c=>c.name.trim()||(c.full||'').trim())?cs:perm.map(e=>clientOf(e,f.kind==='meeting')));
-  }
-  useEffect(()=>{if(folderId)presetRoster(folders.find(x=>x.id===folderId));},[]);   // eslint-disable-line react-hooks/exhaustive-deps
   const [manual,setManual]=useState({});   // שינויים ידניים בשיוך: orig -> {name, gender}
   const [busy,setBusy]=useState(false);
   const [showSum,setShowSum]=useState(false);
@@ -145,8 +138,15 @@ export function NewWork({rules,settings,setSettings,folderId,onCreated,onCancel}
     if(inWork(e))setClient(cs=>{const n=cs.filter(c=>c.name.trim()!==e.name);return n.length?n:[{name:'',gender:''}];});
     else setClient(cs=>[...cs.filter(c=>c.name.trim()||(c.full||'').trim()),clientOf(e,meeting)]);
   }
-  const pickRoster=perm=>setClient(cs=>{const keep=cs.filter(c=>(c.name.trim()||(c.full||'').trim())&&!roster.some(e=>e.name===c.name.trim()));
-    return [...roster.filter(e=>perm?e.perm:true).map(e=>clientOf(e,meeting)),...keep];});
+  const pickAll=()=>setClient(cs=>{const keep=cs.filter(c=>(c.name.trim()||(c.full||'').trim())&&!roster.some(e=>e.name===c.name.trim()));
+    return [...roster.map(e=>clientOf(e,meeting)),...keep];});
+  // סוג הישיבה: לכל לקוח רשימה משלו, והבחירה נכנסת גם לשדה בדף הייצוא אם יש כזה
+  const mTypes=typesOf(fo);
+  const [mType,setMType]=useState('');
+  const pickType=t=>{setMType(t);setCtx(x=>({...x,type:t||x.type}));setWVars(v=>varsWithType(v,nwFields,t));};
+  const addType=()=>{const t=prompt('סוג ישיבה חדש (למשל ישיבת דירקטוריון):');if(!t||!t.trim())return;
+    const n=parseTypes([...mTypes,t].join('\n'));
+    if(fo)setSettings({folders:folders.map(f=>f.id===fo.id?{...f,meetingTypes:n}:f)});pickType(t.trim());};
   const saveRoster=list=>fo&&setSettings({folders:folders.map(f=>f.id===fo.id?{...f,roster:list}:f)});
   const [paste,setPaste]=useState(null);
   const [moreSp,setMoreSp]=useState(false);
@@ -185,13 +185,12 @@ export function NewWork({rules,settings,setSettings,folderId,onCreated,onCancel}
   }
 
   // הדוברים של הלקוח ורשימות האנשים (נוכחים, משתתפים...) נשמרים בתיקייה לעבודה הבאה
-  const rosterPatch=f=>{const r=rememberSpeakers(f.roster,names,meeting);return r?{roster:r}:{};};
   function saveFolder(){
     if(!fo)return;
     const lists=rememberLists(settings,fo.id,wVars,nwFields);
     const base=lists?lists.folders:folders;
     if(!names.length&&!lists&&!ctx.type.trim())return;
-    setSettings({folders:base.map(f=>f.id===fo.id?{...f,...(names.length?{client:names}:{}),...(ctx.type.trim()?{ctxType:ctx.type.trim()}:{}),...rosterPatch(f)}:f)});
+    setSettings({folders:base.map(f=>f.id===fo.id?{...f,...(names.length?{client:names}:{}),...(ctx.type.trim()?{ctxType:ctx.type.trim()}:{})}:f)});
   }
   const ctxMeta=()=>ctx.type.trim()||ctx.notes.trim()?{type:ctx.type.trim(),notes:ctx.notes.trim(),...(ctx.template?{template:ctx.template}:{})}:undefined;
   // תמלול מההתחלה: בלי פלט של תוכנה, רק הקלטה. נפתח מסך עבודה עם פסקה ריקה, והדוברים מהשלב השני מוכנים עם קודים
@@ -204,7 +203,7 @@ export function NewWork({rules,settings,setSettings,folderId,onCreated,onCancel}
       if(sheet.files&&sheet.files.length)await addPages(w.id,sheet.files);
     }catch(e){}
   }
-  const buildArgs=()=>({names,rows,raw,settings,rules,useRole,meeting,recDate,recTime,fo,order,folder,audio,wVars,rng,ctxMeta:ctxMeta(),smartSum,name});
+  const buildArgs=()=>({names,rows,raw,settings,rules,useRole,meeting,recDate,recTime,fo,order,folder,audio,wVars,rng,ctxMeta:ctxMeta(),smartSum,name,meetingType:mType});
   async function goScratch(year){
     const w=await createWork(scratchWork(buildArgs(),year));
     await keepSheet(w);
@@ -262,32 +261,39 @@ export function NewWork({rules,settings,setSettings,folderId,onCreated,onCancel}
             <div><label>תאריך ההקלטה (גם שנה לתאריכים שנאמרו בלי שנה)</label><input type="date" value={recDate} onChange={e=>setRecDate(e.target.value)}/></div>
             <div><label>שעת ההקלטה</label><input type="time" value={recTime} onChange={e=>setRecTime(e.target.value)}/></div>
           </div>
-          {nwFields.length>0&&<div style={{marginTop:10}}>
-            <p className="hint" style={{margin:'0 0 4px'}}>פרטים לדף הייצוא של העבודה הזו{fo?' (ריק = מה שמוגדר בתיקייה)':''}. אפשר לשנות גם אחר כך במסך העבודה. הנוכחים נלקחים מרשימת הדוברים.</p>
-            <FieldsForm fields={nwFields} own={wVars} inherited={inheritedVars(fo,nwFields)} from={fo?'התיקייה':''} onCommit={setWVars}/>
-            {prevLists.length>0&&<p className="hint" style={{margin:'4px 0'}}>מהדיון הקודם בתיקייה: {prevLists.map(([k])=><button key={k} className="lnk" style={{marginInlineEnd:8}} onClick={()=>setWVars(v=>({...v,[k]:fo.vars[k]}))}>למלא "{k}" משם</button>)}</p>}</div>}
         </div>
       </div>
       <div className="col">
+        {(nwFields.length>0||meeting||mTypes.length>0)&&<div className="card" id="meetingDetails" style={{borderInlineStart:'4px solid var(--primary,#2b6cb0)'}}>
+          <h2>פרטי {meeting||mTypes.length?'הישיבה':'העבודה'} לדף הייצוא</h2>
+          <p className="hint" style={{marginTop:0}}>כאן ממלאים את מה שמופיע בראש הדף של הלקוח: {nwFields.length?nwFields.filter(f=>!f.main).slice(0,6).map(f=>f.name).join(', ')+(nwFields.length>6?'...':''):'מספר ישיבה, נוכחים, חסרים, מקום'}.{fo?' ריק = מה שמוגדר ללקוח.':''} אפשר לשנות גם אחר כך במסך העבודה, בכפתור "פרטי הדיון".</p>
+          {fo&&(meeting||mTypes.length>0)&&<div className="fields" style={{marginBottom:8}}><div><label>סוג הישיבה</label>
+            <div className="row" style={{margin:0}}>
+              <select value={mType} onChange={e=>{if(e.target.value==='__new')addType();else pickType(e.target.value);}}>
+                <option value="">לא נבחר</option>{mTypes.map(t=><option key={t} value={t}>{t}</option>)}<option value="__new">+ סוג חדש...</option></select>
+              {mType&&!typeFieldOf(nwFields)&&<small className="hint">בדף הייצוא של הלקוח אין שדה "סוג ישיבה", הסוג נשמר בעבודה.</small>}</div></div></div>}
+          {nwFields.length>0&&<div>
+            <FieldsForm fields={nwFields} own={wVars} inherited={inheritedVars(fo,nwFields)} from={fo?'התיקייה':''} onCommit={setWVars}/>
+            {prevLists.length>0&&<p className="hint" style={{margin:'4px 0'}}>מהדיון הקודם בתיקייה: {prevLists.map(([k])=><button key={k} className="lnk" style={{marginInlineEnd:8}} onClick={()=>setWVars(v=>({...v,[k]:fo.vars[k]}))}>למלא "{k}" משם</button>)}</p>}</div>}
+        </div>}
         <div className="card">
           <h2><span className="step">3</span> הדוברים, כפי שקיבלת מהלקוח</h2>
           <p className="hint">כשהמערכת יודעת את השמות, היא רק צריכה לשייך: לפי הצגה עצמית, פנייה בשם, תואר ולשון זכר או נקבה. גם התפקיד או הקשר (היו"ר, השופט, אבא, הבת) וסדר הדיבור (מי מדבר ראשון) עוזרים. כדאי למלא לפני העיבוד. אפשר גם להשאיר ריק.</p>
           {useRole&&<p className="hint" style={{marginTop:0}}>בתיקייה הזו מופיע בתמליל התפקיד ולא השם (התובע, ב"כ התובע, השופט א'). אם לא כותבים אחרת, נלקח התפקיד.</p>}
           {meeting&&<p className="hint" style={{marginTop:0}}>ישיבה: כותבים שם מלא ותפקיד (מר ירון סלמן, חבר מועצה). בתמליל יופיע "מר י. סלמן", וברשימת הנוכחים השם המלא. נשמר בתיקייה לישיבה הבאה.</p>}
           {fo&&<div className="roster-pick" style={{background:'#f4f8ff',borderRadius:8,padding:'8px 10px',margin:'6px 0'}}>
-            <b>רשימת המשתתפים של {fo.name}</b>
+            <b>רשימת המשתתפים של {fo.name}</b> <small className="hint">(הכול מוצג, שום דבר לא מסומן לבד: מסמנים מי נוכח בישיבה הזו)</small>
             {roster.length>0?<>
               <div style={{display:'flex',flexWrap:'wrap',gap:'4px 14px',margin:'6px 0'}}>
                 {roster.map(e=><label key={e.name} style={{display:'inline-flex',gap:4,alignItems:'center'}} title={e.full||e.name}>
                   <input type="checkbox" checked={inWork(e)} onChange={()=>toggleRoster(e)}/>{e.full||e.name}{e.perm?'':' · מזדמן'}</label>)}
               </div>
               <div className="row" style={{margin:0}}>
-                <button className="btn btn-ghost btn-sm" onClick={()=>pickRoster(true)}>רק הקבועים</button>
-                <button className="btn btn-ghost btn-sm" onClick={()=>pickRoster(false)}>כל הרשימה</button>
+                <button className="btn btn-ghost btn-sm" onClick={pickAll}>סימון כולם</button>
                 <button className="btn btn-ghost btn-sm" onClick={()=>setClient([{name:'',gender:''},{name:'',gender:''}])}>ניקוי</button>
                 <button className="btn btn-ghost btn-sm" onClick={()=>setEditRoster(!editRoster)}>{editRoster?'סגירת הניהול':'ניהול הרשימה'}</button>
               </div></>
-              :<p className="hint" style={{margin:'4px 0'}}>עוד אין רשימה ללקוח הזה. <button className="lnk" onClick={()=>setEditRoster(true)}>להוספת משתתפים קבועים ומזדמנים</button>. מי שתכתבי בעבודה הזו יישמר ברשימה כמזדמן.</p>}
+              :<p className="hint" style={{margin:'4px 0'}}>עוד אין רשימה ללקוח הזה. <button className="lnk" onClick={()=>setEditRoster(true)}>להוספת משתתפים קבועים ומזדמנים</button>. </p>}
             {editRoster&&<RosterEditor roster={roster} onChange={saveRoster}/>}
           </div>}
           {client.map((c,i)=>(
@@ -386,7 +392,8 @@ export function FolderForm({init,onSave,onCancel,settings}){
   const [due,setDue]=useState(init&&init.due||'');
   const [roleLabels,setRoleLabels]=useState(!!(init&&init.roleLabels));
   const [roster,setRoster]=useState((init&&init.roster)||[]);
-  const save=()=>onSave({roster:roster.length?roster:undefined,name:name.trim(),order:order.trim(),template:tpl||undefined,vars,kind:kind||undefined,due:due||undefined,roleLabels:roleLabels||undefined});
+  const [types,setTypes]=useState(((init&&init.meetingTypes)||[]).join('\n'));
+  const save=()=>onSave({roster:roster.length?roster:undefined,meetingTypes:parseTypes(types).length?parseTypes(types):undefined,name:name.trim(),order:order.trim(),template:tpl||undefined,vars,kind:kind||undefined,due:due||undefined,roleLabels:roleLabels||undefined});
   return (
     <div className="row folder-form">
       <input className="search" style={{flex:2,minWidth:160}} placeholder="שם התיקייה, למשל שם הלקוח" value={name} autoFocus onChange={e=>setName(e.target.value)}/>
@@ -400,9 +407,13 @@ export function FolderForm({init,onSave,onCancel,settings}){
       <label className="due-in" title="תאריך יעד למסירה (לא חובה)">יעד <input type="date" value={due} onChange={e=>setDue(e.target.value)}/></label>
       <button className="btn btn-primary btn-sm" disabled={!name.trim()} onClick={save}>שמירה</button>
       <button className="btn btn-ghost btn-sm" onClick={onCancel}>ביטול</button>
+      {kind==='meeting'&&<div style={{flexBasis:'100%'}}>
+        <label style={{fontWeight:600}}>סוגי ישיבות של הלקוח (שורה לכל סוג)</label>
+        <textarea rows={3} style={{width:'100%'}} value={types} onChange={e=>setTypes(e.target.value)} placeholder={'ישיבת דירקטוריון\nוועדת כספים\nוועדת ביקורת'}/>
+        <small className="hint">בעבודה חדשה בוחרים מהרשימה את סוג הישיבה, והוא נכנס לדף הייצוא אם יש בו שדה "סוג ישיבה".</small></div>}
       <details style={{flexBasis:'100%'}} open={roster.length>0}>
-        <summary style={{cursor:'pointer',fontWeight:600}}>רשימת משתתפים של הלקוח ({roster.length}): שמות, תפקידים, קבועים ומזדמנים</summary>
-        <p className="hint" style={{margin:'4px 0'}}>נשמרת בתיקייה ומוצעת בכל עבודה חדשה של הלקוח: הקבועים מסומנים מראש, המזדמנים לבחירה.</p>
+        <summary style={{cursor:'pointer',fontWeight:600}}>רשימת משתתפים של הלקוח ({roster.length}): שם ותפקיד</summary>
+        <p className="hint" style={{margin:'4px 0'}}>נשמרת ללקוח ומוצגת בכל עבודה חדשה שלו. שום דבר לא נכנס לבד: בכל ישיבה מסמנים מי נוכח.</p>
         <RosterEditor roster={roster} onChange={setRoster}/>
       </details>
       {fields.length>0&&<div style={{flexBasis:'100%'}}>

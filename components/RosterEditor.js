@@ -40,7 +40,7 @@ export default function RosterEditor({roster,onChange}){
             onBlur={ev=>{if(ev.target.value.trim()!==(e.full||e.name))setText(i,ev.target.value);}}/>
           <select className="search" style={{minWidth:90}} value={e.gender||''} onChange={ev=>set(i,{gender:ev.target.value})} title="מין, לזיהוי דוברים">
             <option value="">מין</option><option value="f">אישה</option><option value="m">גבר</option></select>
-          <select className="search" style={{minWidth:90}} value={e.perm?'p':'c'} onChange={ev=>set(i,{perm:ev.target.value==='p'})} title="קבוע: מסומן מראש בכל עבודה חדשה. מזדמן: מופיע לבחירה">
+          <select className="search" style={{minWidth:90}} value={e.perm?'p':'c'} onChange={ev=>set(i,{perm:ev.target.value==='p'})} title="רק תווית להבחנה בין חברים קבועים למוזמנים. שום דבר לא מסומן לבד">
             <option value="p">קבוע</option><option value="c">מזדמן</option></select>
           <button className="btn btn-ghost btn-sm" onClick={()=>del(i)} title="הסרה מהרשימה">✕</button>
         </div>))}
