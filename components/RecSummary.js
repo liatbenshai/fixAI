@@ -27,7 +27,7 @@ export default function RecSummary({raw,rows,names,prevNames,duration,folders,fo
   const hasRaw=!!raw.trim();
 
   const listen=i=>i.sample?(<span className="rs-listen">
-    {url?<button className="btn btn-sm" onClick={()=>play(i.id,i.sample)}>{now===i.id?'עצירה':'שמיעת 10 שניות'}</button>:null}
+    {url?<button className="btn btn-sm" onClick={()=>play(i.id,i.sample)}>{now===i.id?'עצירה':'שמיעת 10 שניות'}</button>:<small className="cnt" style={{color:'#b3261e'}}>כדי לשמוע: חזרה ופתיחת הקלטה בשלב 2. </small>}
     <small className="cnt"> "{i.sample.text}" · ב-{fmtTime(i.sample.t,true)}</small></span>):<small className="cnt">אין זמן בפלט, אז אין קטע להשמעה.</small>;
   const pickName=(i,label)=>(<select value="" onChange={e=>{const v=e.target.value;if(!v)return;onPick(i.orig,v);mark(i.id,`שויך ל-${v}`);}}>
     <option value="">{label}</option>{names.map(c=><option key={c.name} value={c.name.trim()}>{c.name.trim()}</option>)}</select>);
