@@ -186,3 +186,12 @@ html[data-page]:not([data-theme=night]) .side-card{border-top:4px solid var(--pr
 /* ניגודיות: טקסט לבן על צבעים כהים מספיק, כרטיסים עם רקע לבן */
 html[data-page]:not([data-theme=night]) .tabs button.on{background:rgba(255,255,255,.25)}
 html[data-page]:not([data-theme=night]) .step{color:#fff}
+
+/* ניגודיות בסרגל העליון: תגית העבודה הפתוחה, המייל וכפתור היציאה */
+html[data-page]:not([data-theme=night]) .tabs .curwork{background:rgba(0,0,0,.38);color:#fff;border:1px solid rgba(255,255,255,.55);font-weight:700}
+html[data-page]:not([data-theme=night]) .tabs .curwork button.cw-open{color:#fff;font-weight:700;text-decoration-color:rgba(255,255,255,.7);text-shadow:0 1px 2px rgba(0,0,0,.35)}
+html[data-page]:not([data-theme=night]) .tabs .curwork button:hover{background:rgba(255,255,255,.2)}
+html[data-page]:not([data-theme=night]) .tabs .who{color:#fff;font-weight:500;text-shadow:0 1px 2px rgba(0,0,0,.35)}
+html[data-page]:not([data-theme=night]) .tabs .who button{background:rgba(0,0,0,.32);border:1px solid rgba(255,255,255,.7);color:#fff;font-weight:700;text-shadow:none}
+html[data-page]:not([data-theme=night]) .tabs .who button:hover{background:rgba(255,255,255,.25)}
+html[data-page]:not([data-theme=night]) .tabs button{color:#fff}
