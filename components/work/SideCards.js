@@ -56,8 +56,8 @@ export function SpeakersCard({numOf=()=>'',speakers,kind,setKind,counts,verCount
                 <tr key={i}>
                   <td><input className="code" style={{color:s.color}} value={s.code||''} maxLength={2} title={'מקלידים '+(s.code||'')+' ואז Tab בתמליל. לשינוי: לוחצים כאן ומקלידים אות אחרת'}
                     onFocus={e=>e.target.select()} onChange={e=>act.setCode(i,e.target.value)} onKeyDown={e=>{if(e.key==='Enter'||e.key==='Escape')e.target.blur();}}/></td>
-                  <td>{!spOpen(s)?<button className="sp-nm" style={{color:s.color}} title={(s.full?s.full+'. ':'')+'לחיצה לפתיחת הפרטים'} onClick={()=>toggleSp(s.name,true)}>{numOf(s)&&<span className="sp-num" title="מספר הדובר בדפי המקליט">{numOf(s)}</span>}{s.name} ▾</button>:<>
-                    {numOf(s)&&<span className="sp-num" style={{color:s.color}} title="מספר הדובר בדפי המקליט">{numOf(s)}</span>}
+                  <td><input type="text" className="sp-numin" key={'n'+s.name+(s.num||'')+numOf(s)} defaultValue={numOf(s)} placeholder="מס׳" inputMode="numeric" maxLength={3} style={{color:s.color}}
+                    title="מספר הדובר בדף המקליט. כותבים כאן ונשמר" onFocus={e=>e.target.select()} onBlur={e=>act.setNum&&e.target.value.trim()!==numOf(s)&&act.setNum(i,e.target.value)} onKeyDown={e=>{if(e.key==='Enter'){e.preventDefault();e.target.blur();}}}/>{!spOpen(s)?<button className="sp-nm" style={{color:s.color}} title={(s.full?s.full+'. ':'')+'לחיצה לפתיחת הפרטים'} onClick={()=>toggleSp(s.name,true)}>{s.name} ▾</button>:<>
                     <input type="text" key={s.name} defaultValue={s.name} style={{color:s.color}} list="clientNames" title="שינוי השם משנה אותו בכל הפסקאות"
                       onBlur={e=>act.renameSpeaker(i,e.target.value)} onKeyDown={e=>{if(e.key==='Enter'){e.preventDefault();e.target.blur();}if(e.key==='Escape'){e.target.value=s.name;e.target.blur();}}}/>
                     <select value={s.gender||''} onChange={e=>act.setGender(i,e.target.value)}><option value="">זכר/נקבה?</option><option value="m">זכר</option><option value="f">נקבה</option></select>
@@ -87,8 +87,6 @@ export function SpeakersCard({numOf=()=>'',speakers,kind,setKind,counts,verCount
                     </select></td>
                 </tr>,
                 spOpen(s)&&<tr key={'f'+i} className="fullrow"><td/><td colSpan={2}>
-                  <label className="hint" style={{display:'block',margin:'0 0 4px'}}>מספר בדפי המקליט: <input type="text" className="sp-numin" key={'num'+s.name+(s.num||'')} defaultValue={s.num||numOf(s)} inputMode="numeric" maxLength={3}
-                    title="המספר שהמקליט רשם ליד הדובר הזה. מוצג ליד השם בכל מקום" onBlur={e=>act.setNum&&act.setNum(i,e.target.value)} onKeyDown={e=>{if(e.key==='Enter'){e.preventDefault();e.target.blur();}}}/></label>
                   {kind!=='meeting'&&<small className="hint" style={{display:'block',margin:'0 0 2px'}}>בשורת "דוברים" בראש התמליל:</small>}
                   <input type="text" key={'full'+s.name+(s.full||'')} defaultValue={s.full||''} placeholder={kind==='meeting'?'שם מלא ותפקיד, למשל עו"ד יוסי כהן, יו"ר':s.name+' (אפשר לכתוב שם אחר)'}
                     title={kind==='meeting'?'':'כך יופיע הדובר בשורת "דוברים" בראש התמליל. בתוך התמליל השם לא משתנה'}
