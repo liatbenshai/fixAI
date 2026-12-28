@@ -118,6 +118,8 @@ function PlayerCard({settings,setSettings}){
           <option value="ctrl">רק עם Ctrl</option><option value="paused">מקפיצה כשההקלטה עצורה</option><option value="always">תמיד מקפיצה</option></select></div>
       <div className="param"><span><b>גלילה אחרי ההקלטה</b><small>הפסקה שמושמעת נגללת לקו הכתיבה (או למרכז), אבל לא בזמן שאת מקלידה</small></span>
         <input type="checkbox" checked={!!P.autoScroll} onChange={e=>setP({autoScroll:e.target.checked})}/></div>
+      <div className="param"><span><b>הדגשת המקום המושמע</b><small>שלוש מילים בפסקה מודגשות לפי מיקום ההקלטה (הערכה, כי אין זמן לכל מילה). לא נכנס לשמירה ולא לייצוא. קיצור: Alt+H</small></span>
+        <input type="checkbox" checked={P.wordHi!==false} onChange={e=>setP({wordHi:e.target.checked})}/></div>
       <div className="param"><span><b>קו כתיבה קבוע</b><small>השורה שמקלידים בה, והפסקה שמושמעת, נשארות בגובה הזה במסך (באחוזים מלמעלה). 0 מכבה. אפשר גם לגרור את הסימן ▸ בצד הדף</small></span>
         <input type="number" className="numin" min={0} max={85} step={5} value={P.focusLine??40} onChange={e=>setP({focusLine:Math.max(0,Math.min(85,+e.target.value||0))})}/></div>
       <p className="hint" style={{marginTop:12}}>מקשים במקום פדל (F2, F3, F4) משנים בעמוד "קיצורי מקלדת" בתפריט הצד.</p>
