@@ -52,7 +52,7 @@ export function useUnsure({ed,spRef,verTargets,snapSp,recount,dirty,setMsg}){
   // kind: 'unsure' | 'ver' | 'clear'. סימון שכבר קיים בכל הפסקאות מוסר (שוב F6 = ביטול)
   function markParas(kind,paras){
     const ps=(paras||verTargets()).filter(p=>spOf(p));
-    if(!ps.length){setMsg('מעמידים את הסמן בפסקה (או מסמנים כמה פסקאות) ואז F6 = לא בטוח, Shift+F6 = מאומת. או קליק ימני על שם הדובר.');return;}
+    if(!ps.length){setMsg('מעמידים את הסמן בפסקה (או מסמנים כמה פסקאות) ואז F6 = לא בטוח, Alt+A (או Shift+F6) = מאומת. או קליק ימני על שם הדובר.');return;}
     if(kind==='clear'||(kind==='unsure'&&ps.every(isUnsure))||(kind==='ver'&&ps.every(isVerified))){
       snapSp('הסרת סימון דובר');ps.forEach(p=>{setUnsure(p,false);if(isVerified(p)){setVerifiedOff(p);}});
       recount();dirty();setMsg(`הסימון הוסר מ-${ps.length} פסקאות. הדובר נשאר.`);return;
@@ -63,7 +63,7 @@ export function useUnsure({ed,spRef,verTargets,snapSp,recount,dirty,setMsg}){
     }
     snapSp(`אימות ${ps.length} פסקאות`);
     ps.forEach(p=>{const sp=spRef.current.find(x=>x.name===nameOf(p));if(sp)setSpeakerOn(p,sp,true,true);});
-    recount();dirty();setMsg(`${ps.length} פסקאות סומנו "דובר מאומת" ✔. Shift+F6 שוב מבטל.`);
+    recount();dirty();setMsg(`${ps.length} פסקאות סומנו "דובר מאומת" ✔. Alt+A שוב מבטל.`);
   }
   // נתב של פעולות התפריט: מחזיר true אם טיפל
   function unsureAction(i,v){
