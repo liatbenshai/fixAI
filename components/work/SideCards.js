@@ -33,7 +33,7 @@ function Help({children}){
 }
 
 /* דוברים: החלפה גורפת, סוג התמלול, טבלת הדוברים. act = הפעולות של מסך העבודה */
-export function SpeakersCard({speakers,kind,setKind,counts,verCounts={},unsureCounts={},roster,canUndoSp,act}){
+export function SpeakersCard({numOf=()=>'',speakers,kind,setKind,counts,verCounts={},unsureCounts={},roster,canUndoSp,act}){
   const [swA,setSwA]=useState('');const [swB,setSwB]=useState('');
   // ברירת מחדל: כל דובר בשורה אחת (קוד, שם, מספר פסקאות). חץ ליד השם פותח את הפרטים שלו,
   // ומתג "הצג פרטים" פותח את כולם. ההעדפה נשמרת במחשב
@@ -56,7 +56,8 @@ export function SpeakersCard({speakers,kind,setKind,counts,verCounts={},unsureCo
                 <tr key={i}>
                   <td><input className="code" style={{color:s.color}} value={s.code||''} maxLength={2} title={'מקלידים '+(s.code||'')+' ואז Tab בתמליל. לשינוי: לוחצים כאן ומקלידים אות אחרת'}
                     onFocus={e=>e.target.select()} onChange={e=>act.setCode(i,e.target.value)} onKeyDown={e=>{if(e.key==='Enter'||e.key==='Escape')e.target.blur();}}/></td>
-                  <td>{!spOpen(s)?<button className="sp-nm" style={{color:s.color}} title={(s.full?s.full+'. ':'')+'לחיצה לפתיחת הפרטים'} onClick={()=>toggleSp(s.name,true)}>{s.name} ▾</button>:<>
+                  <td>{!spOpen(s)?<button className="sp-nm" style={{color:s.color}} title={(s.full?s.full+'. ':'')+'לחיצה לפתיחת הפרטים'} onClick={()=>toggleSp(s.name,true)}>{numOf(s)&&<span className="sp-num" title="מספר הדובר בדפי המקליט">{numOf(s)}</span>}{s.name} ▾</button>:<>
+                    {numOf(s)&&<span className="sp-num" style={{color:s.color}} title="מספר הדובר בדפי המקליט">{numOf(s)}</span>}
                     <input type="text" key={s.name} defaultValue={s.name} style={{color:s.color}} list="clientNames" title="שינוי השם משנה אותו בכל הפסקאות"
                       onBlur={e=>act.renameSpeaker(i,e.target.value)} onKeyDown={e=>{if(e.key==='Enter'){e.preventDefault();e.target.blur();}if(e.key==='Escape'){e.target.value=s.name;e.target.blur();}}}/>
                     <select value={s.gender||''} onChange={e=>act.setGender(i,e.target.value)}><option value="">זכר/נקבה?</option><option value="m">זכר</option><option value="f">נקבה</option></select>
@@ -86,6 +87,8 @@ export function SpeakersCard({speakers,kind,setKind,counts,verCounts={},unsureCo
                     </select></td>
                 </tr>,
                 spOpen(s)&&<tr key={'f'+i} className="fullrow"><td/><td colSpan={2}>
+                  <label className="hint" style={{display:'block',margin:'0 0 4px'}}>מספר בדפי המקליט: <input type="text" className="sp-numin" key={'num'+s.name+(s.num||'')} defaultValue={s.num||numOf(s)} inputMode="numeric" maxLength={3}
+                    title="המספר שהמקליט רשם ליד הדובר הזה. מוצג ליד השם בכל מקום" onBlur={e=>act.setNum&&act.setNum(i,e.target.value)} onKeyDown={e=>{if(e.key==='Enter'){e.preventDefault();e.target.blur();}}}/></label>
                   {kind!=='meeting'&&<small className="hint" style={{display:'block',margin:'0 0 2px'}}>בשורת "דוברים" בראש התמליל:</small>}
                   <input type="text" key={'full'+s.name+(s.full||'')} defaultValue={s.full||''} placeholder={kind==='meeting'?'שם מלא ותפקיד, למשל עו"ד יוסי כהן, יו"ר':s.name+' (אפשר לכתוב שם אחר)'}
                     title={kind==='meeting'?'':'כך יופיע הדובר בשורת "דוברים" בראש התמליל. בתוך התמליל השם לא משתנה'}
@@ -93,6 +96,7 @@ export function SpeakersCard({speakers,kind,setKind,counts,verCounts={},unsureCo
             </tbody></table>
             {canUndoSp&&<div className="sp-undo"><button className="btn btn-primary btn-sm" onClick={act.undoSp}>↶ ביטול: {canUndoSp}</button></div>}
             <button className="btn btn-ghost btn-sm" onClick={act.addSpeaker}>+ דובר</button>{' '}
+            {act.openRec&&<><button className="btn btn-run btn-sm" onMouseDown={e=>e.preventDefault()} onClick={act.openRec} title="פותח על המסך את דפי המקליט המקוריים, עם סימון המקום שבו את נמצאת">📄 דפי מקליט</button>{' '}</>}
             <button className="btn btn-ghost btn-sm" onClick={()=>act.checkGender(speakers)} title="מסמן מקומות כמו &quot;אני יודע&quot; אצל דוברת">בדיקת זכר/נקבה</button>
             <FoldBox id="spActions" title="פעולות נוספות">
             {speakers.length>=2&&<div className="sp-swap">

@@ -45,6 +45,7 @@ import FixSpeakerRun from './work/FixSpeakerRun.js';
 import VoiceIdRun from './work/VoiceIdRun.js';
 import {useVoiceId} from './work/speakers/useVoiceId.js';
 import SectionsPanel from './work/SectionsPanel.js';
+import RecorderPages from './work/RecorderPages.js';
 import {listSections,sectionOf,headingText,resequence} from '../lib/sections.js';
 import {findIssues} from '../lib/precheck.js';
 import {loadDict,isWord,addOkWords} from '../lib/hebDict.js';
@@ -675,6 +676,20 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
   const {rulesPlan, setRulesPlan, rulesUndo, canUndoRules, setCanUndoRules, openRules, verbPlan, setVerbPlan, openVerbs, applyVerbs, applyRules, spellPlan, setSpellPlan, spellBusy, openSpell, punctPlan, setPunctPlan, openPunct, applyPunct, applySpell, undoRules}=useApplyPlans({ed,flush,rules,settings,work,kind,spRef,recount,dirty,setMsg});
   /* ---------- זיהוי דוברים מחדש (Claude) ---------- */
   const [smartOpen,setSmartOpen]=useState(false);
+  // דפי מקליט: חלון צף עם הדפים המקוריים, סימון מקום, ומספר כל דובר בדפים
+  const [recOpen,setRecOpen]=useState(false);
+  const numOf=s=>{
+    if(s.num)return String(s.num);
+    const seats=(work.meta&&work.meta.recSeats)||[];
+    const nm=(s.name||'').trim(),fl=(s.full||'').trim();
+    const hit=seats.find(x=>x.name&&(x.name===nm||x.name===fl||(fl&&fl.includes(x.name))||(nm.length>2&&x.name.includes(nm))));
+    return hit?String(hit.num):'';
+  };
+  const setNum=(i,v)=>{v=String(v||'').trim();setSpeakers(sp=>sp.map((x,k)=>k===i?{...x,num:v||undefined}:x));dirty();};
+  const markRec=patch=>{const m={...(workR.current.meta||{})};
+    if('pos' in patch){if(patch.pos)m.recPos=patch.pos;else delete m.recPos;}
+    if('done' in patch){if(patch.done&&patch.done.length)m.recDone=patch.done;else delete m.recDone;}
+    onSave({meta:m}).catch(()=>{});};
   const [detailsOpen,setDetailsOpen]=useState(false);
   const {applySmart,quickBusy,quickRedo,clearSpChecks,saveSmartPeople}=useSmart({ed,spRef,setSpeakers,snapSp,recount,dirty,setMsg,flush,settings,setSettings,work,kind,onSave});
   function setKind(v){onSave({meta:{...(work.meta||{}),kind:v}}).catch(()=>{});}
@@ -1107,8 +1122,8 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
 
         <aside className="ws-side">
           {kind==='meeting'&&<SectionsPanel heads={heads} active={activeHead} hasAudio={!!src} act={{add:addSection,go:goSection}}/>}
-          <SpeakersCard speakers={speakers} kind={kind} setKind={setKind} counts={counts} verCounts={verCounts} unsureCounts={unsureCounts} roster={roster} canUndoSp={canUndoSp}
-            act={{swapSpeaker,setCode,renameSpeaker,setGender,spAction:spAction2,openFix,samples:{play:playSample,playing:vs.playing},setFull,undoSp,checkGender,openSmart:()=>{flush();setSmartOpen(true);},openDetails:()=>setDetailsOpen(true),openVoiceId,quickRedo,quickBusy,clearSpChecks,askName,addSpeaker:askNew}}/>
+          <SpeakersCard numOf={numOf} speakers={speakers} kind={kind} setKind={setKind} counts={counts} verCounts={verCounts} unsureCounts={unsureCounts} roster={roster} canUndoSp={canUndoSp}
+            act={{setNum,openRec:()=>setRecOpen(true),swapSpeaker,setCode,renameSpeaker,setGender,spAction:spAction2,openFix,samples:{play:playSample,playing:vs.playing},setFull,undoSp,checkGender,openSmart:()=>{flush();setSmartOpen(true);},openDetails:()=>setDetailsOpen(true),openVoiceId,quickRedo,quickBusy,clearSpChecks,askName,addSpeaker:askNew}}/>
           <TimeMarksCard tms={tms} goMark={goMark} delMark={delMark}/>
           <ReviewCard nav={nav} np={np} markNav={markNav} nextUnpunct={nextUnpunct} resolveMark={resolveMark} ruleOff={ruleOff} kwOff={kwOff} rulesAct={{cross:openCross,open:openRules,verbs:()=>openVerbs(false),undo:undoRules,canUndo:canUndoRules,spell:openSpell,spellBusy,teach:teach.start,punct:openPunct}}/>
           <TagsCard allTags={allTags} blockCount={tags.block.length} tagClick={tagClick} onNote={note.start}/>
@@ -1119,6 +1134,7 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
             onFinish={()=>finish(false)} onReview={()=>{flush();goReview();}}/>
         </aside>
       </div>
+        {recOpen&&<RecorderPages workId={work.id} pos={m0.recPos} done={m0.recDone} speakers={speakers} numOf={numOf} onMark={markRec} onClose={()=>setRecOpen(false)}/>}
         {acPop.el}{teach.el}{note.el}{fcheck.el}
         {vid&&<VoiceIdRun vid={vid} onRun={runVoiceId} onApply={applyVoiceId} onClose={closeVoiceId}/>}
         {fix&&<FixSpeakerRun lines={fix.lines} speakers={speakers} onApply={applyFix} onClose={closeFix}/>}
