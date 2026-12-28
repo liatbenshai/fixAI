@@ -21,6 +21,7 @@ export default function RecorderPages({workId,pos,done,speakers,numOf,onMark,onC
     const u=pages.map(p=>URL.createObjectURL(p.blob));setUrls(u);
     return ()=>u.forEach(x=>URL.revokeObjectURL(x));
   },[pages]);
+  useEffect(()=>{if(scroller.current)scroller.current.scrollTop=0;},[cur]);
   useEffect(()=>{if(pages&&cur>=pages.length)setCur(Math.max(0,pages.length-1));},[pages,cur]);
 
   async function onFiles(e){
