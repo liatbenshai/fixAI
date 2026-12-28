@@ -593,3 +593,15 @@ body:has(.home2){background:#f6f4ef}
 .sp-numin{width:2.6em;text-align:center;padding:1px 2px;font-weight:700;margin-inline-end:4px}
 .sp-numin::placeholder{font-weight:400;font-size:.7rem}
 #editor b.sp[data-num]::before{content:attr(data-num) " · ";font-weight:400;opacity:.75;font-size:.85em}
+
+/* סרטון צף וחלק עליון גמיש */
+.vfloat{position:fixed;z-index:55;background:#000;border:1px solid #ffffff55;border-radius:10px;box-shadow:0 8px 30px rgba(0,0,0,.4);overflow:hidden;min-width:200px}
+.vfloat.off{display:none}
+.vfloat-h{background:#1d5a5a;color:#fff;font-size:.8rem;padding:3px 10px;cursor:move;touch-action:none;user-select:none}
+.vfloat .pl-video{display:block;width:100%;height:auto;max-height:80vh;margin:0;border-radius:0}
+.vfloat-rs{position:absolute;bottom:0;inset-inline-end:0;width:18px;height:18px;cursor:nwse-resize;touch-action:none;background:linear-gradient(135deg,transparent 50%,#fff 50%,#fff 60%,transparent 60%,transparent 72%,#fff 72%,#fff 82%,transparent 82%)}
+.ws.focus .vfloat{display:none}
+.top-resize{height:7px;margin:-3px 0;position:relative;z-index:6;cursor:ns-resize;touch-action:none}
+.top-resize:hover,.top-resize:active{background:rgba(31,95,168,.35)}
+.ws.has-toph:not(.focus) .player{height:var(--toph);flex:none;overflow-y:auto}
+.ws.focus .top-resize{display:none}

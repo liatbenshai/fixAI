@@ -549,6 +549,40 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
       setSettings({player:{...(settings.player||{}),sideW:w(ev.clientX)}});};
     addEventListener('pointermove',mv);addEventListener('pointerup',up);
   }
+  // סרטון בחלון צף (כמו דפי המקליט): גוררים מהכותרת, מושכים את הפינה להגדלה. המקום והגודל נשמרים.
+  const [vBox,setVBox]=useState(null);
+  const VW={s:240,m:360,l:560};
+  const vbox=vBox||{x:P.vx==null?16:+P.vx,y:P.vy==null?110:+P.vy,w:+P.vw||VW[P.videoSize||'m']||360};
+  function dragVid(e){
+    if(e.target.closest('button'))return;
+    e.preventDefault();
+    const sx=e.clientX,sy=e.clientY,o=vbox;
+    const nb=ev=>({...o,x:Math.max(0,Math.min(innerWidth-80,o.x+ev.clientX-sx)),y:Math.max(0,Math.min(innerHeight-40,o.y+ev.clientY-sy))});
+    const mv=ev=>setVBox(nb(ev));
+    const up=ev=>{removeEventListener('pointermove',mv);removeEventListener('pointerup',up);
+      const b=nb(ev);setVBox(null);setPlayerP({vx:b.x,vy:b.y,vw:b.w});};
+    addEventListener('pointermove',mv);addEventListener('pointerup',up);
+  }
+  function resizeVid(e){
+    e.preventDefault();e.stopPropagation();
+    const sx=e.clientX,o=vbox;
+    const nb=ev=>({...o,w:Math.max(200,Math.min(innerWidth*0.95,o.w+(ev.clientX-sx)))});
+    const mv=ev=>setVBox(nb(ev));
+    const up=ev=>{removeEventListener('pointermove',mv);removeEventListener('pointerup',up);
+      const b=nb(ev);setVBox(null);setPlayerP({vx:b.x,vy:b.y,vw:Math.round(b.w)});};
+    addEventListener('pointermove',mv);addEventListener('pointerup',up);
+  }
+  // גובה החלק העליון (נגן וכפתורים): גוררים את הפס שמתחתיו. לחיצה כפולה מחזירה לאוטומטי
+  const [topDrag,setTopDrag]=useState(null);
+  const topH=topDrag??(P.topH?+P.topH:null);
+  function dragTop(e){
+    e.preventDefault();
+    const pl=e.currentTarget.previousElementSibling;const top=pl.getBoundingClientRect().top;
+    const h=y=>Math.max(80,Math.min(innerHeight*0.7,Math.round(y-top)));
+    const mv=ev=>setTopDrag(h(ev.clientY));
+    const up=ev=>{removeEventListener('pointermove',mv);removeEventListener('pointerup',up);setTopDrag(null);setPlayerP({topH:h(ev.clientY)});};
+    addEventListener('pointermove',mv);addEventListener('pointerup',up);
+  }
   function dragLine(e){
     e.preventDefault();
     const pg=pageRef.current;const box=pg.getBoundingClientRect();
@@ -1091,18 +1125,27 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
   const vsize=P.videoSize||'m';
   const vprops=isVid?{className:'pl-video vs-'+vsize+((noPic||P.hideVideo)?' off':''),playsInline:true,onClick:toggle,title:'לחיצה: הפעלה ועצירה'}:{};
   return (
-    <div className={'ws'+(focusOn?' focus':'')}>
+    <div className={'ws'+(focusOn?' focus':'')+(topH?' has-toph':'')} style={topH?{'--toph':topH+'px'}:undefined}>
       <PlayerBar auRef={au} setErr={setErr} tools={tools} aud={{bass:clampEq(P.bass),treble:clampEq(P.treble),lvl:clampLvl(P.lvl==null?1:P.lvl),slowOn:!!P.slowOn,slowRate:clampSlow(P.slowRate)}} onSlowRate={v=>setPlayerP({slowRate:clampSlow(v)})} spkName={nowSpk} solo={solo} onSolo={toggleSolo} onSoloMode={m=>setSolo(v=>v?{...v,mode:m}:v)} onTurn={jumpTurn} spkGain={gainOf(P.spGain,nowSpk)} onSpkGain={v=>setPlayerP({spGain:withGain(P.spGain,nowSpk,v)})} volume={P.volume==null?1:+P.volume} mode={P.audioMode||(P.boost?'speech':'off')} focus={focusOn} onFocus={()=>setFocus(!focusOn)} work={work} onRename={v=>onSave({name:v}).catch(()=>{})} file={file} pedal={pedal} onConnectPedal={()=>connectPedal().catch(e=>setErr(e.message))}
         saved={saved} src={src} handle={handle} reopen={reopen} openAudio={openAudio} onPickFile={loadFile}
         cur={cur} dur={dur} playing={playing} jump={jump} toggle={toggle} rate={P.rate||1}
         setRate={v=>setSettings({player:{...(settings.player||{}),rate:v}})} isVideo={isVid&&!noPic} videoSize={vsize} hideVideo={!!P.hideVideo}
-        setVideo={patch=>setSettings({player:{...(settings.player||{}),...patch}})} seekTo={seekTo} err={err} onRange={setRange}
+        setVideo={patch=>setSettings({player:{...(settings.player||{}),...patch,...(patch.videoSize?{vw:0}:{})}})} seekTo={seekTo} err={err} onRange={setRange}
         tracksUi={<TracksBar tr={tr} mainName={file&&file.name} mainDur={dur}/>}>
-        <Media ref={au} src={tr.activeUrl||src||undefined} preload="auto" {...vprops} onTimeUpdate={onTime} onPlay={()=>setPlaying(true)} onPause={()=>{setPlaying(false);setTimeout(()=>savePos(true),50);}}
+        {isVid?<div className={'vfloat'+((noPic||P.hideVideo)?' off':'')} style={{left:vbox.x,top:vbox.y,width:vbox.w}}>
+          <div className="vfloat-h" onPointerDown={dragVid} title="גוררים מכאן כדי להזיז את הסרטון. את הפינה התחתונה מושכים להגדלה והקטנה">🎬 סרטון</div>
+          <Media ref={au} src={tr.activeUrl||src||undefined} preload="auto" {...vprops} onTimeUpdate={onTime} onPlay={()=>setPlaying(true)} onPause={()=>{setPlaying(false);setTimeout(()=>savePos(true),50);}}
           onLoadedMetadata={e=>{if(e.target.videoWidth===0&&isVid)setNoPic(true);if(isFinite(e.target.duration)){setDur(e.target.duration);audioMeta(e.target.duration);}e.target.preservesPitch=true;e.target.playbackRate=effectiveRate(Pref.current);timesCache.current=null;
             if(!audioRestored.current){audioRestored.current=true;const lp=lastPosOf();if(lp&&lp.t&&lp.t<(e.target.duration||1e9))e.target.currentTime=lp.t;{const r=rangeNow();if(r&&(e.target.currentTime<r.start||(r.end!=null&&e.target.currentTime>r.end)))e.target.currentTime=r.start;}}}}
           onError={onPlayFail}/>
+          <div className="vfloat-rs" onPointerDown={resizeVid} title="משיכה: הגדלה והקטנה"/>
+        </div>:
+        <Media ref={au} src={tr.activeUrl||src||undefined} preload="auto" {...vprops} onTimeUpdate={onTime} onPlay={()=>setPlaying(true)} onPause={()=>{setPlaying(false);setTimeout(()=>savePos(true),50);}}
+          onLoadedMetadata={e=>{if(e.target.videoWidth===0&&isVid)setNoPic(true);if(isFinite(e.target.duration)){setDur(e.target.duration);audioMeta(e.target.duration);}e.target.preservesPitch=true;e.target.playbackRate=effectiveRate(Pref.current);timesCache.current=null;
+            if(!audioRestored.current){audioRestored.current=true;const lp=lastPosOf();if(lp&&lp.t&&lp.t<(e.target.duration||1e9))e.target.currentTime=lp.t;{const r=rangeNow();if(r&&(e.target.currentTime<r.start||(r.end!=null&&e.target.currentTime>r.end)))e.target.currentTime=r.start;}}}}
+          onError={onPlayFail}/>}
       </PlayerBar>
+      <div className="top-resize" onPointerDown={dragTop} onDoubleClick={()=>setPlayerP({topH:0})} title="גררי כדי להגדיל או להקטין את החלק העליון. לחיצה כפולה: חזרה לגודל אוטומטי"/>
 
       <div className="ws-body" style={{'--sidew':sideW+'px'}}>
         <div className="side-resize" style={{left:sideW-4}} onPointerDown={dragSide} title="גררי כדי להרחיב או לצמצם את הפאנל"/>
