@@ -15,6 +15,7 @@ import ArchivePage from '../components/home/ArchivePage.js';
 import WorkScreen from '../components/WorkScreen.js';
 import ExportPage from '../components/ExportPage.js';
 import AutocorrectPage from '../components/AutocorrectPage.js';
+import ClientsPage from '../components/ClientsPage.js';
 import {countOpenFlags} from '../lib/openFlags.js';
 import {matches} from '../lib/shortcuts.js';
 import {loadAutocorrect,upsertAutocorrect} from '../lib/autocorrect.js';
@@ -169,8 +170,8 @@ export default function Home(){
   if(session===undefined)return null;
   if(!session)return (<><header className="top"><h1>מתקן תמלול לומד</h1><p>המרכז הישראלי לתמלול והקלטה</p></header><Login/></>);
 
-  const MAIN_TABS=['works','work','export','archive'];
-  const T=[['works','בית'],['work','מסך עבודה'],['fix',work?'סקירה':'תיקון תמליל'],
+  const MAIN_TABS=['works','work','clients','export','archive'];
+  const T=[['works','בית'],['work','מסך עבודה'],['clients','לקוחות'],['fix',work?'סקירה':'תיקון תמליל'],
     ['pair','למידה מזוג קבצים'],['export','ייצוא'],['ac','החלפות אוטומטיות'],['archive','ארכיון'],['memory','הזיכרון ('+rules.filter(r=>r.source!=='manual').length+')'],['settings','הגדרות']];
   return (
     <>
@@ -209,6 +210,7 @@ export default function Home(){
       {tab==='pair'&&<PairTab rules={rules} settings={settings} setSettings={setSettings} refreshRules={refreshRules}/>}
       {tab==='memory'&&<MemoryTab rules={rules} settings={settings} setSettings={setSettings} refreshRules={refreshRules}/>}
       {tab==='export'&&<ExportPage key={work?work.id+':'+rev:'none'} work={work} settings={settings} setSettings={setSettings} rules={rules} refreshRules={refreshRules} onSaveWork={saveWork} goWork={()=>setTab('work')}/>}
+      {tab==='clients'&&<ClientsPage settings={settings} setSettings={setSettings}/>}
       {tab==='ac'&&<div className="wrap one"><AutocorrectPage settings={settings} setSettings={setSettings}/></div>}
       {tab==='settings'&&<SettingsTab settings={settings} setSettings={setSettings}/>}
     </>

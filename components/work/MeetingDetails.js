@@ -6,6 +6,7 @@ import FieldsForm,{useTemplateFields} from '../FieldsForm.js';
 import {inheritedVars} from '../../lib/fields.js';
 import {templateIdFor} from '../../lib/templates.js';
 import {isListField} from '../../lib/people.js';
+import {typesOf,varsWithType} from '../../lib/meetingTypes.js';
 
 export default function MeetingDetails({work,settings,folder,onSave,onClose}){
   const m=work.meta||{};
@@ -21,6 +22,9 @@ export default function MeetingDetails({work,settings,folder,onSave,onClose}){
     onClose();
   }
   const saveVars=v=>onSave({meta:{...(work.meta||{}),vars:v}}).catch(()=>{});
+  const mTypes=typesOf(folder);const [mType,setMType]=useState(m.meetingType||'');
+  const allTypes=[...new Set([...mTypes,...(m.meetingType?[m.meetingType]:[])])];
+  const pickType=t=>{setMType(t);onSave({meta:{...(work.meta||{}),meetingType:t||undefined,vars:varsWithType(m.vars,fields,t)}}).catch(()=>{});};
   return (
     <div className="ws-modal-bg" onMouseDown={e=>{if(e.target===e.currentTarget)onClose();}}>
       <div className="ws-modal" style={{width:'min(760px,96vw)'}}>
@@ -36,6 +40,8 @@ export default function MeetingDetails({work,settings,folder,onSave,onClose}){
         </tbody></table>
         <button className="btn btn-ghost btn-sm" onClick={()=>setPeople(ps=>[...ps,{name:'',gender:''}])}>+ משתתף</button>
         {prev.length>0&&<p className="hint" style={{margin:'6px 0'}}>מהדיון הקודם בתיקייה (לא ברשימה): {prev.map(c=><button key={c.name} className="lnk" style={{marginInlineEnd:8}} onClick={()=>add(c)}>+ {c.full||c.name}</button>)}</p>}
+        {allTypes.length>0&&<div className="row" style={{margin:'8px 0'}}><b>סוג הישיבה:</b>
+          <select value={mType} onChange={e=>pickType(e.target.value)}><option value="">לא נבחר</option>{allTypes.map(t=><option key={t} value={t}>{t}</option>)}</select></div>}
         {fields.length>0&&<>
           <h4 style={{margin:'12px 0 4px'}}>שדות דף הייצוא</h4>
           <FieldsForm fields={fields} own={m.vars} inherited={inheritedVars(folder,fields)} from={folder?'התיקייה':''} dateDefault={m.fDate} onCommit={saveVars}/>
