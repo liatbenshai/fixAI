@@ -5,6 +5,7 @@ import {OPTIONS} from '../lib/files.js';
 import {runPipeline,stripAll,DEFAULT_PARAMS} from '../lib/engine.js';
 import {useEffect,useState} from 'react';
 import {visualOf,DEFAULT_VISUAL} from '../lib/visual.js';
+import {KEEP_REPEAT,cleanRepeatWord} from '../lib/engine.js';
 import {TYPING_RULES,typingOf,tagsOf,DEFAULT_TIME_EXCEPTIONS} from '../lib/typing.js';
 import {numStylesOf,REF_WORDS} from '../lib/numbers.js';
 import {DEFAULT_PLAYER,ACTIONS,PEDAL_NAMES,connectPedal,autoConnectPedal,onPedal,onPedalStatus,pedalSupported} from '../lib/pedal.js';
@@ -49,6 +50,22 @@ function NumStyles({settings,setSettings}){
   </>);
 }
 
+/* חריגים לכלל "מילה שחוזרת מקבלת פסיק": מילים שנכתבות פעמיים בלי פסיק (לאט לאט) */
+function RepeatKeep({settings,setSettings}){
+  const list=settings.repeatKeep||[];
+  const [add,setAdd]=useState('');
+  const addWord=()=>{const w=cleanRepeatWord(add);if(!w)return;if(!list.includes(w)&&!KEEP_REPEAT.has(w))setSettings({repeatKeep:[...list,w]});setAdd('');};
+  return (<div style={{marginTop:6}}>
+    <small>חריגים לפסיק בין שתי מילים זהות: המילים האלה נשארות בלי פסיק (לאט לאט, בדיוק בדיוק). מקלידים מילה אחת, או את הצמד ("מאוד מאוד")</small>
+    <div className="numsty-list">
+      {list.map(w=><span key={w} className="chip">{w}<button title="הסרה" onClick={()=>setSettings({repeatKeep:list.filter(x=>x!==w)})}>✕</button></span>)}
+      <input type="text" value={add} placeholder="מילה או צמד" style={{width:130}} onChange={e=>setAdd(e.target.value)} onKeyDown={e=>{if(e.key==='Enter')addWord();}}/>
+      <button className="btn btn-ghost btn-sm" onClick={addWord}>הוספה</button>
+    </div>
+    <div className="hint" style={{marginTop:4}}>חריגים מובנים: {[...KEEP_REPEAT].join(', ')}</div>
+  </div>);
+}
+
 function TypingCard({settings,setSettings}){
   const {styles:_st,academy:_ac,...T}=typingOf(settings);
   const tags=tagsOf(settings);
@@ -59,6 +76,7 @@ function TypingCard({settings,setSettings}){
       <p className="hint">תיקונים קטנים שקורים לבד בזמן ההקלדה, במסך העבודה ובסקירה. Ctrl+Z מבטל כל תיקון.</p>
       {TYPING_RULES.map(([k,label])=>(
         <label key={k} className="opt"><input type="checkbox" checked={T[k]} onChange={e=>setSettings({typing:{...T,[k]:e.target.checked}})}/><span>{label}</span></label>))}
+      {T.repeatComma&&<RepeatKeep settings={settings} setSettings={setSettings}/>}
       {T.times&&<label style={{display:'block',marginTop:6}}><small>ביטויים שלא יהפכו לשעה (אלא אם מוסיפים י, ע או פ בסוף). שורה לכל ביטוי</small>
         <textarea rows={3} style={{width:'100%'}} defaultValue={(T.timeExceptions||DEFAULT_TIME_EXCEPTIONS).join('\n')}
           onBlur={e=>setSettings({typing:{...T,timeExceptions:e.target.value.split('\n').map(x=>x.trim()).filter(Boolean)}})}/></label>}

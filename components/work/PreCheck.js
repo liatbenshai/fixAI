@@ -4,7 +4,7 @@
 import {useState} from 'react';
 import {KINDS} from '../../lib/precheck.js';
 
-export default function PreCheckCard({issues:all,only,onJump,onRecheck,onExport,onClose,fromExport}){
+export default function PreCheckCard({issues:all,only,onJump,onRecheck,onExport,onClose,fromExport,onKeepRepeat}){
   const issues=only?all.filter(x=>x.kind===only):all;
   // הצעות הפיסוק פתוחות מההתחלה, כדי שיראו אותן בלי ללחוץ
   const [open,setOpen]=useState({academy:true});
@@ -20,7 +20,7 @@ export default function PreCheckCard({issues:all,only,onJump,onRecheck,onExport,
             {open[g.k]?'▾':'◂'} {g.title} <span className="count">{g.list.length}</span></button>
           {open[g.k]&&<ul>{g.list.slice(0,80).map((x,n)=>(
             <li key={n}><button className="lnk" onClick={()=>onJump(x)}>
-              <span className="ln">{x.line}</span> {x.why?<b>{x.why}: </b>:null}{x.snip}</button></li>))}
+              <span className="ln">{x.line}</span> {x.why?<b>{x.why}: </b>:null}{x.snip}</button>{x.kind==='repeat'&&onKeepRepeat&&<button className="lnk" title="בלי פסיק בין המילים האלה, גם בהמשך" onClick={()=>onKeepRepeat(x.word.split(' ')[0])}> ➕ חריג</button>}</li>))}
             {g.list.length>80&&<li className="ex">ועוד {g.list.length-80}…</li>}</ul>}
         </div>))}
       <div className="row" style={{marginTop:8}}>
