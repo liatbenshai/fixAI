@@ -15,7 +15,8 @@ import FieldsForm,{useTemplateFields} from './FieldsForm.js';
 import {useRowListen,RowListenBtn} from './RowListen.js';
 import {sampleWindows} from '../lib/recSummary.js';
 import {canPick,pickAudio,pickAudioMany,audioDuration,saveHandle,mb} from '../lib/audio.js';
-import {parseFull} from '../lib/names.js';
+import {personOf,clientOf,rememberSpeakers} from '../lib/roster.js';
+import RosterEditor from './RosterEditor.js';
 import {ROLE_SUGGEST,genderOfRole,ordWord} from '../lib/speakerHints.js';
 import {genderOfDesc} from '../lib/convTemplates.js';
 import RangeInputs from './work/RangeInputs.js';
@@ -26,17 +27,6 @@ import RecSummary from './RecSummary.js';
 import {scratchWork,processedWork} from '../lib/newWorkBuild.js';
 
 /* ---------- עבודה חדשה: קליטה ועיבוד ראשוני ---------- */
-// בישיבה: "מר ירון סלמן- חבר מועצה" -> {name:'ירון סלמן', full:'מר ירון סלמן, חבר מועצה', gender:'m'}
-const F_TITLE=/^(גב['׳]|גברת|הגב['׳])$/,M_TITLE=/^(מר|הרב|אדון)$/;
-function personOf(line){
-  let t=String(line||'').replace(/[\u200e\u200f]/g,'').replace(/^[\s\-–•·*\d.)]+/,'').trim();
-  if(!t)return null;
-  t=t.replace(/\s*\t+\s*/g,' ').replace(/\s+[-–—]\s*|\s*[-–—]\s+/,', ').replace(/\s+/g,' ').trim();
-  const f=parseFull(t);if(!f)return null;
-  const title=(f.title||'').split(' ')[0]||'';
-  const g=F_TITLE.test(title)?'f':M_TITLE.test(title)?'m':(/(ית|ת)$/.test((f.role||'').split(/[\s,]/)[0]||'')&&f.role?'f':'');
-  return {name:[f.first,f.last].filter(Boolean).join(' '),full:t,gender:g};
-}
 export function NewWork({rules,settings,setSettings,folderId,onCreated,onCancel}){
   const folders=foldersOf(settings);
   const [folder,setFolder]=useState(folderId||'');
@@ -69,7 +59,15 @@ export function NewWork({rules,settings,setSettings,folderId,onCreated,onCancel}
   function chooseFolder(id){
     setFolder(id);const f=folders.find(x=>x.id===id);
     if(f&&f.ctxType&&!ctx.type)setCtx(x=>({...x,type:f.ctxType}));
+    presetRoster(f);
   }
+  // רשימת הלקוח: הקבועים מסומנים מראש, אבל רק כשעוד לא הוקלד אף דובר
+  function presetRoster(f){
+    const perm=((f&&f.roster)||[]).filter(e=>e.perm);
+    if(!perm.length)return;
+    setClient(cs=>cs.some(c=>c.name.trim()||(c.full||'').trim())?cs:perm.map(e=>clientOf(e,f.kind==='meeting')));
+  }
+  useEffect(()=>{if(folderId)presetRoster(folders.find(x=>x.id===folderId));},[]);   // eslint-disable-line react-hooks/exhaustive-deps
   const [manual,setManual]=useState({});   // שינויים ידניים בשיוך: orig -> {name, gender}
   const [busy,setBusy]=useState(false);
   const [showSum,setShowSum]=useState(false);
@@ -140,6 +138,16 @@ export function NewWork({rules,settings,setSettings,folderId,onCreated,onCancel}
   // דוברי הדיון הקודם בתיקייה: הצעה בלבד, מי שלא נבחר לא נכנס לעבודה
   const prevPeople=((fo&&fo.client)||[]).filter(c=>(c.name||'').trim()&&!client.some(x=>x.name.trim()===c.name.trim()));
   const prevLists=Object.entries((fo&&fo.vars)||{}).filter(([k,v])=>v&&String(v).trim()&&nwFields.some(f=>f.name===k&&isListField(f.name,f.def))&&!(wVars[k]||'').trim());
+  const roster=(fo&&fo.roster)||[];
+  const [editRoster,setEditRoster]=useState(false);
+  const inWork=e=>client.some(c=>c.name.trim()===e.name);
+  function toggleRoster(e){
+    if(inWork(e))setClient(cs=>{const n=cs.filter(c=>c.name.trim()!==e.name);return n.length?n:[{name:'',gender:''}];});
+    else setClient(cs=>[...cs.filter(c=>c.name.trim()||(c.full||'').trim()),clientOf(e,meeting)]);
+  }
+  const pickRoster=perm=>setClient(cs=>{const keep=cs.filter(c=>(c.name.trim()||(c.full||'').trim())&&!roster.some(e=>e.name===c.name.trim()));
+    return [...roster.filter(e=>perm?e.perm:true).map(e=>clientOf(e,meeting)),...keep];});
+  const saveRoster=list=>fo&&setSettings({folders:folders.map(f=>f.id===fo.id?{...f,roster:list}:f)});
   const [paste,setPaste]=useState(null);
   const [moreSp,setMoreSp]=useState(false);
   const spExtra=moreSp||client.some(c=>(c.desc||'').trim()||(c.order||'')||(c.label||'').trim());
@@ -177,12 +185,13 @@ export function NewWork({rules,settings,setSettings,folderId,onCreated,onCancel}
   }
 
   // הדוברים של הלקוח ורשימות האנשים (נוכחים, משתתפים...) נשמרים בתיקייה לעבודה הבאה
+  const rosterPatch=f=>{const r=rememberSpeakers(f.roster,names,meeting);return r?{roster:r}:{};};
   function saveFolder(){
     if(!fo)return;
     const lists=rememberLists(settings,fo.id,wVars,nwFields);
     const base=lists?lists.folders:folders;
     if(!names.length&&!lists&&!ctx.type.trim())return;
-    setSettings({folders:base.map(f=>f.id===fo.id?{...f,...(names.length?{client:names}:{}),...(ctx.type.trim()?{ctxType:ctx.type.trim()}:{})}:f)});
+    setSettings({folders:base.map(f=>f.id===fo.id?{...f,...(names.length?{client:names}:{}),...(ctx.type.trim()?{ctxType:ctx.type.trim()}:{}),...rosterPatch(f)}:f)});
   }
   const ctxMeta=()=>ctx.type.trim()||ctx.notes.trim()?{type:ctx.type.trim(),notes:ctx.notes.trim(),...(ctx.template?{template:ctx.template}:{})}:undefined;
   // תמלול מההתחלה: בלי פלט של תוכנה, רק הקלטה. נפתח מסך עבודה עם פסקה ריקה, והדוברים מהשלב השני מוכנים עם קודים
@@ -265,6 +274,22 @@ export function NewWork({rules,settings,setSettings,folderId,onCreated,onCancel}
           <p className="hint">כשהמערכת יודעת את השמות, היא רק צריכה לשייך: לפי הצגה עצמית, פנייה בשם, תואר ולשון זכר או נקבה. גם התפקיד או הקשר (היו"ר, השופט, אבא, הבת) וסדר הדיבור (מי מדבר ראשון) עוזרים. כדאי למלא לפני העיבוד. אפשר גם להשאיר ריק.</p>
           {useRole&&<p className="hint" style={{marginTop:0}}>בתיקייה הזו מופיע בתמליל התפקיד ולא השם (התובע, ב"כ התובע, השופט א'). אם לא כותבים אחרת, נלקח התפקיד.</p>}
           {meeting&&<p className="hint" style={{marginTop:0}}>ישיבה: כותבים שם מלא ותפקיד (מר ירון סלמן, חבר מועצה). בתמליל יופיע "מר י. סלמן", וברשימת הנוכחים השם המלא. נשמר בתיקייה לישיבה הבאה.</p>}
+          {fo&&<div className="roster-pick" style={{background:'#f4f8ff',borderRadius:8,padding:'8px 10px',margin:'6px 0'}}>
+            <b>רשימת המשתתפים של {fo.name}</b>
+            {roster.length>0?<>
+              <div style={{display:'flex',flexWrap:'wrap',gap:'4px 14px',margin:'6px 0'}}>
+                {roster.map(e=><label key={e.name} style={{display:'inline-flex',gap:4,alignItems:'center'}} title={e.full||e.name}>
+                  <input type="checkbox" checked={inWork(e)} onChange={()=>toggleRoster(e)}/>{e.full||e.name}{e.perm?'':' · מזדמן'}</label>)}
+              </div>
+              <div className="row" style={{margin:0}}>
+                <button className="btn btn-ghost btn-sm" onClick={()=>pickRoster(true)}>רק הקבועים</button>
+                <button className="btn btn-ghost btn-sm" onClick={()=>pickRoster(false)}>כל הרשימה</button>
+                <button className="btn btn-ghost btn-sm" onClick={()=>setClient([{name:'',gender:''},{name:'',gender:''}])}>ניקוי</button>
+                <button className="btn btn-ghost btn-sm" onClick={()=>setEditRoster(!editRoster)}>{editRoster?'סגירת הניהול':'ניהול הרשימה'}</button>
+              </div></>
+              :<p className="hint" style={{margin:'4px 0'}}>עוד אין רשימה ללקוח הזה. <button className="lnk" onClick={()=>setEditRoster(true)}>להוספת משתתפים קבועים ומזדמנים</button>. מי שתכתבי בעבודה הזו יישמר ברשימה כמזדמן.</p>}
+            {editRoster&&<RosterEditor roster={roster} onChange={saveRoster}/>}
+          </div>}
           {client.map((c,i)=>(
             <div key={i} className="row" style={{marginTop:6}}>
               {meeting&&<input type="text" className="search" style={{flex:2,minWidth:200}} placeholder={'שם מלא ותפקיד, למשל עו"ד יוסי כהן, יו"ר'} value={c.full||''}
@@ -360,7 +385,8 @@ export function FolderForm({init,onSave,onCancel,settings}){
   const [kind,setKind]=useState(init&&init.kind||'');
   const [due,setDue]=useState(init&&init.due||'');
   const [roleLabels,setRoleLabels]=useState(!!(init&&init.roleLabels));
-  const save=()=>onSave({name:name.trim(),order:order.trim(),template:tpl||undefined,vars,kind:kind||undefined,due:due||undefined,roleLabels:roleLabels||undefined});
+  const [roster,setRoster]=useState((init&&init.roster)||[]);
+  const save=()=>onSave({roster:roster.length?roster:undefined,name:name.trim(),order:order.trim(),template:tpl||undefined,vars,kind:kind||undefined,due:due||undefined,roleLabels:roleLabels||undefined});
   return (
     <div className="row folder-form">
       <input className="search" style={{flex:2,minWidth:160}} placeholder="שם התיקייה, למשל שם הלקוח" value={name} autoFocus onChange={e=>setName(e.target.value)}/>
@@ -374,6 +400,11 @@ export function FolderForm({init,onSave,onCancel,settings}){
       <label className="due-in" title="תאריך יעד למסירה (לא חובה)">יעד <input type="date" value={due} onChange={e=>setDue(e.target.value)}/></label>
       <button className="btn btn-primary btn-sm" disabled={!name.trim()} onClick={save}>שמירה</button>
       <button className="btn btn-ghost btn-sm" onClick={onCancel}>ביטול</button>
+      <details style={{flexBasis:'100%'}} open={roster.length>0}>
+        <summary style={{cursor:'pointer',fontWeight:600}}>רשימת משתתפים של הלקוח ({roster.length}): שמות, תפקידים, קבועים ומזדמנים</summary>
+        <p className="hint" style={{margin:'4px 0'}}>נשמרת בתיקייה ומוצעת בכל עבודה חדשה של הלקוח: הקבועים מסומנים מראש, המזדמנים לבחירה.</p>
+        <RosterEditor roster={roster} onChange={setRoster}/>
+      </details>
       {fields.length>0&&<div style={{flexBasis:'100%'}}>
         <p className="hint" style={{margin:'6px 0 0'}}>שדות של דף הייצוא, לכל העבודות בתיקייה (בעבודה עצמה אפשר לשנות):</p>
         <FieldsForm fields={fields} own={vars} onCommit={setVars}/></div>}
