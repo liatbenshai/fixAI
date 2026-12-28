@@ -685,6 +685,12 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
     const hit=seats.find(x=>x.name&&(x.name===nm||x.name===fl||(fl&&fl.includes(x.name))||(nm.length>2&&x.name.includes(nm))));
     return hit?String(hit.num):'';
   };
+  // מספר הדובר בדפי המקליט ליד השם בכל שורה בתמליל (תצוגה בלבד, לא נשמר ולא מיוצא)
+  useEffect(()=>{
+    if(!ed.current)return;
+    const by={};speakers.forEach(s=>{by[s.name]=numOf(s);});
+    ed.current.querySelectorAll('b.sp').forEach(b=>{const n=by[b.textContent.replace(/:\s*$/,'')];if(n){if(b.dataset.num!==n)b.dataset.num=n;}else if(b.dataset.num)delete b.dataset.num;});
+  });
   const setNum=(i,v)=>{v=String(v||'').trim();setSpeakers(sp=>sp.map((x,k)=>k===i?{...x,num:v||undefined}:x));dirty();};
   const markRec=patch=>{const m={...(workR.current.meta||{})};
     if('pos' in patch){if(patch.pos)m.recPos=patch.pos;else delete m.recPos;}

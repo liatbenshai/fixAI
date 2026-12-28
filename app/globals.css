@@ -589,4 +589,7 @@ body:has(.home2){background:#f6f4ef}
 .recpg-pos span{position:absolute;top:-24px;inset-inline-end:0;background:#e11d48;color:#fff;font-size:.75rem;padding:0 6px;border-radius:4px 4px 0 0}
 .recpg-tick{position:absolute;transform:translate(-50%,-50%);color:#15803d;font-weight:700;font-size:1.1rem;text-shadow:0 0 2px #fff;pointer-events:none}
 .sp-num{display:inline-block;min-width:1.5em;text-align:center;font-size:.75rem;font-weight:700;border:1px solid currentColor;border-radius:5px;padding:0 3px;margin-inline-end:4px}
-.sp-numin{width:4.5em}
+
+.sp-numin{width:2.6em;text-align:center;padding:1px 2px;font-weight:700;margin-inline-end:4px}
+.sp-numin::placeholder{font-weight:400;font-size:.7rem}
+#editor b.sp[data-num]::before{content:attr(data-num) " · ";font-weight:400;opacity:.75;font-size:.85em}
