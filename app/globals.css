@@ -603,5 +603,5 @@ body:has(.home2){background:#f6f4ef}
 .ws.focus .vfloat{display:none}
 .top-resize{height:7px;margin:-3px 0;position:relative;z-index:6;cursor:ns-resize;touch-action:none}
 .top-resize:hover,.top-resize:active{background:rgba(31,95,168,.35)}
-.ws.has-toph:not(.focus) .player{height:var(--toph);flex:none;overflow-y:auto}
+.ws.has-toph:not(.focus) .player{zoom:var(--tops)}
 .ws.focus .top-resize{display:none}

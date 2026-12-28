@@ -572,15 +572,17 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
       const b=nb(ev);setVBox(null);setPlayerP({vx:b.x,vy:b.y,vw:Math.round(b.w)});};
     addEventListener('pointermove',mv);addEventListener('pointerup',up);
   }
-  // גובה החלק העליון (נגן וכפתורים): גוררים את הפס שמתחתיו. לחיצה כפולה מחזירה לאוטומטי
+  // גודל החלק העליון (נגן וכפתורים): גוררים את הפס שמתחתיו והכל מוקטן או מוגדל יחד, כמקשה אחת.
+  // לחיצה כפולה מחזירה לגודל רגיל
   const [topDrag,setTopDrag]=useState(null);
-  const topH=topDrag??(P.topH?+P.topH:null);
+  const topS=topDrag??(P.topScale?+P.topScale:null);
   function dragTop(e){
     e.preventDefault();
-    const pl=e.currentTarget.previousElementSibling;const top=pl.getBoundingClientRect().top;
-    const h=y=>Math.max(80,Math.min(innerHeight*0.7,Math.round(y-top)));
-    const mv=ev=>setTopDrag(h(ev.clientY));
-    const up=ev=>{removeEventListener('pointermove',mv);removeEventListener('pointerup',up);setTopDrag(null);setPlayerP({topH:h(ev.clientY)});};
+    const pl=e.currentTarget.previousElementSibling;const r=pl.getBoundingClientRect();
+    const natural=r.height/(topS||1);
+    const sc=y=>Math.max(0.5,Math.min(1.3,Math.round((y-r.top)/natural*100)/100));
+    const mv=ev=>setTopDrag(sc(ev.clientY));
+    const up=ev=>{removeEventListener('pointermove',mv);removeEventListener('pointerup',up);setTopDrag(null);setPlayerP({topScale:sc(ev.clientY)});};
     addEventListener('pointermove',mv);addEventListener('pointerup',up);
   }
   function dragLine(e){
@@ -1125,7 +1127,7 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
   const vsize=P.videoSize||'m';
   const vprops=isVid?{className:'pl-video vs-'+vsize+((noPic||P.hideVideo)?' off':''),playsInline:true,onClick:toggle,title:'לחיצה: הפעלה ועצירה'}:{};
   return (
-    <div className={'ws'+(focusOn?' focus':'')+(topH?' has-toph':'')} style={topH?{'--toph':topH+'px'}:undefined}>
+    <div className={'ws'+(focusOn?' focus':'')+(topS?' has-toph':'')} style={topS?{'--tops':topS}:undefined}>
       <PlayerBar auRef={au} setErr={setErr} tools={tools} aud={{bass:clampEq(P.bass),treble:clampEq(P.treble),lvl:clampLvl(P.lvl==null?1:P.lvl),slowOn:!!P.slowOn,slowRate:clampSlow(P.slowRate)}} onSlowRate={v=>setPlayerP({slowRate:clampSlow(v)})} spkName={nowSpk} solo={solo} onSolo={toggleSolo} onSoloMode={m=>setSolo(v=>v?{...v,mode:m}:v)} onTurn={jumpTurn} spkGain={gainOf(P.spGain,nowSpk)} onSpkGain={v=>setPlayerP({spGain:withGain(P.spGain,nowSpk,v)})} volume={P.volume==null?1:+P.volume} mode={P.audioMode||(P.boost?'speech':'off')} focus={focusOn} onFocus={()=>setFocus(!focusOn)} work={work} onRename={v=>onSave({name:v}).catch(()=>{})} file={file} pedal={pedal} onConnectPedal={()=>connectPedal().catch(e=>setErr(e.message))}
         saved={saved} src={src} handle={handle} reopen={reopen} openAudio={openAudio} onPickFile={loadFile}
         cur={cur} dur={dur} playing={playing} jump={jump} toggle={toggle} rate={P.rate||1}
@@ -1145,7 +1147,7 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
             if(!audioRestored.current){audioRestored.current=true;const lp=lastPosOf();if(lp&&lp.t&&lp.t<(e.target.duration||1e9))e.target.currentTime=lp.t;{const r=rangeNow();if(r&&(e.target.currentTime<r.start||(r.end!=null&&e.target.currentTime>r.end)))e.target.currentTime=r.start;}}}}
           onError={onPlayFail}/>}
       </PlayerBar>
-      <div className="top-resize" onPointerDown={dragTop} onDoubleClick={()=>setPlayerP({topH:0})} title="גררי כדי להגדיל או להקטין את החלק העליון. לחיצה כפולה: חזרה לגודל אוטומטי"/>
+      <div className="top-resize" onPointerDown={dragTop} onDoubleClick={()=>setPlayerP({topScale:0})} title="גררי כדי להקטין או להגדיל את כל החלק העליון יחד. לחיצה כפולה: חזרה לגודל רגיל"/>
 
       <div className="ws-body" style={{'--sidew':sideW+'px'}}>
         <div className="side-resize" style={{left:sideW-4}} onPointerDown={dragSide} title="גררי כדי להרחיב או לצמצם את הפאנל"/>
