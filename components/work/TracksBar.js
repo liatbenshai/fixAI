@@ -3,7 +3,7 @@
 import {useRef,useState} from 'react';
 import {fmtTime} from '../../lib/doc.js';
 
-export default function TracksBar({tr,pt,mainName,mainDur}){
+export default function TracksBar({tr,pt,onAlign,mainName,mainDur}){
   const inp=useRef(null),pending=useRef(null),pinp=useRef(null),ppending=useRef(null);
   const [open,setOpen]=useState(false);
   const off=tr.active?+tr.active.offset||0:0;
@@ -23,6 +23,7 @@ export default function TracksBar({tr,pt,mainName,mainDur}){
             title={b.loaded?b.name+' · מתחיל ב-'+fmtTime(b.start,b.start>=3600):'הקובץ '+b.name+' עוד לא נפתח במחשב הזה. לחיצה לבחירת הקובץ'}>
             {b.label}{b.loaded?'':' ⚠ לפתוח'}</button>
           {pt.seg===i+1&&<>
+            {onAlign&&<button type="button" className="tl" onClick={()=>onAlign(b.start,b.label)} title="אם התמליל של הקובץ הזה נעשה בנפרד והחותמות בו מתחילות מ-0: מוסיפה להן את תחילת הקובץ בציר המשותף, כדי שלחיצה על מילה תקפיץ למקום הנכון">⏱ יישור התמליל</button>}
             {i>0&&<button type="button" className="tl" onClick={()=>pt.move(b.id,-1)} title="להקדים (אחרי ההזזה צריך לבדוק שהתמליל תואם)">→</button>}
             {i<pt.list.length-1&&<button type="button" className="tl" onClick={()=>pt.move(b.id,1)} title="לאחר">←</button>}
             <button type="button" className="tl" onClick={()=>{if(confirm('להסיר את "'+b.label+'" מהעבודה? הקובץ עצמו לא נמחק.'))pt.remove(b.id);}} title="הסרה מהעבודה">✕</button></>}
