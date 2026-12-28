@@ -1,6 +1,6 @@
 'use client';
 import {useEffect,useRef,useState,useCallback,useMemo} from 'react';
-import {readParas,learnEdits,previewLearning,fmtTime,withCodes,headingOf} from '../lib/doc.js';
+import {readParas,learnEdits,previewLearning,fmtTime,withCodes,headingOf,isNoteText} from '../lib/doc.js';
 import {markTexts} from '../lib/prefix.js';
 import {parseLines,tsSeconds} from '../lib/engine.js';
 import {CODES,colorOf,codeFor} from '../lib/speakers.js';
@@ -124,6 +124,7 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
   const recount=useCallback(()=>{
     const c={};ed.current&&ed.current.querySelectorAll('b.sp').forEach(b=>{const n=b.textContent.replace(/:\s*$/,'');c[n]=(c[n]||0)+1;});
     setCounts(c);
+    ed.current&&ed.current.querySelectorAll('p').forEach(p=>{const on=!p.querySelector('b.sp')&&!/\b(h1|h2|h3|tagline)\b/.test(p.className)&&isNoteText(p.textContent);if(p.classList.contains('note')!==on)p.classList.toggle('note',on);});
     const vc={};ed.current&&ed.current.querySelectorAll('p[data-spver]').forEach(p=>{const b=p.querySelector('b.sp');if(!b)return;const n=b.textContent.replace(/:\s*$/,'');vc[n]=(vc[n]||0)+1;});setVerCounts(vc);
     const uc={};ed.current&&ed.current.querySelectorAll('p[data-spun]').forEach(p=>{const b=p.querySelector('b.sp');if(!b)return;const n=b.textContent.replace(/:\s*$/,'');uc[n]=(uc[n]||0)+1;});setUnsureCounts(uc);refreshHeads();
   },[]);

@@ -225,7 +225,7 @@ select.mv{font-size:12px;padding:3px 4px;max-width:120px}
 .fieldsform.compact .ff-row{grid-template-columns:1fr}
 .fieldsform.compact .ff-auto{grid-column:1}
 .tplfields{font-size:12px;color:var(--muted,#667);margin-top:3px}
-#editor p.tagline{color:var(--muted);font-style:italic}
+#editor p.tagline,#editor p.note{color:var(--muted);font-style:italic;font-weight:700}
 .install-btn{margin-inline-end:8px;font-size:13px;padding:4px 10px;color:inherit;border-color:currentColor}
 
 /* קו הכתיבה */
