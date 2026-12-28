@@ -5,7 +5,7 @@ import {OPTIONS} from '../lib/files.js';
 import {runPipeline,stripAll,DEFAULT_PARAMS} from '../lib/engine.js';
 import {useEffect,useState} from 'react';
 import {visualOf,DEFAULT_VISUAL} from '../lib/visual.js';
-import {KEEP_REPEAT,cleanRepeatWord} from '../lib/engine.js';
+import {KEEP_REPEAT,cleanRepeatWord,repeatKeepList} from '../lib/engine.js';
 import {TYPING_RULES,typingOf,tagsOf,DEFAULT_TIME_EXCEPTIONS} from '../lib/typing.js';
 import {numStylesOf,REF_WORDS} from '../lib/numbers.js';
 import {DEFAULT_PLAYER,ACTIONS,PEDAL_NAMES,connectPedal,autoConnectPedal,onPedal,onPedalStatus,pedalSupported} from '../lib/pedal.js';
@@ -50,19 +50,20 @@ function NumStyles({settings,setSettings}){
   </>);
 }
 
-/* חריגים לכלל "מילה שחוזרת מקבלת פסיק": מילים שנכתבות פעמיים בלי פסיק (לאט לאט) */
+/* חריגים לכלל "מילה שחוזרת מקבלת פסיק": מילים שנכתבות פעמיים בלי פסיק (לאט לאט). כל הרשימה שלי: מוסיפים, מוחקים, ומחזירים את ברירת המחדל */
 function RepeatKeep({settings,setSettings}){
-  const list=settings.repeatKeep||[];
+  const list=repeatKeepList(settings);
   const [add,setAdd]=useState('');
-  const addWord=()=>{const w=cleanRepeatWord(add);if(!w)return;if(!list.includes(w)&&!KEEP_REPEAT.has(w))setSettings({repeatKeep:[...list,w]});setAdd('');};
+  const save=l=>setSettings({repeatKeepAll:l});
+  const addWord=()=>{const w=cleanRepeatWord(add);if(!w)return;if(!list.includes(w))save([...list,w]);setAdd('');};
   return (<div style={{marginTop:6}}>
-    <small>חריגים לפסיק בין שתי מילים זהות: המילים האלה נשארות בלי פסיק (לאט לאט, בדיוק בדיוק). מקלידים מילה אחת, או את הצמד ("מאוד מאוד")</small>
+    <small>חריגים לפסיק בין שתי מילים זהות: המילים האלה נשארות בלי פסיק (לאט לאט, בדיוק בדיוק). הרשימה כולה שלך: אפשר למחוק כל מילה, להוסיף מילה או צמד ("מאוד מאוד"), ולהחזיר את ברירת המחדל</small>
     <div className="numsty-list">
-      {list.map(w=><span key={w} className="chip">{w}<button title="הסרה" onClick={()=>setSettings({repeatKeep:list.filter(x=>x!==w)})}>✕</button></span>)}
+      {list.map(w=><span key={w} className="chip">{w}<button title="הסרה" onClick={()=>save(list.filter(x=>x!==w))}>✕</button></span>)}
       <input type="text" value={add} placeholder="מילה או צמד" style={{width:130}} onChange={e=>setAdd(e.target.value)} onKeyDown={e=>{if(e.key==='Enter')addWord();}}/>
       <button className="btn btn-ghost btn-sm" onClick={addWord}>הוספה</button>
+      <button className="btn btn-ghost btn-sm" onClick={()=>{if(confirm('להחזיר את רשימת ברירת המחדל? המילים שהוספת יימחקו.'))save([...KEEP_REPEAT]);}}>החזרת ברירת מחדל</button>
     </div>
-    <div className="hint" style={{marginTop:4}}>חריגים מובנים: {[...KEEP_REPEAT].join(', ')}</div>
   </div>);
 }
 
