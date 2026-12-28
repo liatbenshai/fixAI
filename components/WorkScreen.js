@@ -552,7 +552,8 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
   // סרטון בחלון צף (כמו דפי המקליט): גוררים מהכותרת, מושכים את הפינה להגדלה. המקום והגודל נשמרים.
   const [vBox,setVBox]=useState(null);
   const VW={s:240,m:360,l:560};
-  const vbox=vBox||{x:P.vx==null?16:+P.vx,y:P.vy==null?110:+P.vy,w:+P.vw||VW[P.videoSize||'m']||360};
+  const vbox0=vBox||{x:P.vx==null?16:+P.vx,y:P.vy==null?110:+P.vy,w:+P.vw||VW[P.videoSize||'m']||360};
+  const vbox=typeof innerWidth==='undefined'?vbox0:{...vbox0,w:Math.min(vbox0.w,innerWidth-8),x:Math.max(0,Math.min(vbox0.x,innerWidth-Math.min(vbox0.w,innerWidth-8))),y:Math.max(0,Math.min(vbox0.y,innerHeight-60))};
   function dragVid(e){
     if(e.target.closest('button'))return;
     e.preventDefault();
@@ -563,15 +564,33 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
       const b=nb(ev);setVBox(null);setPlayerP({vx:b.x,vy:b.y,vw:b.w});};
     addEventListener('pointermove',mv);addEventListener('pointerup',up);
   }
-  function resizeVid(e){
+  const VH=26;   // גובה כותרת החלון הצף
+  const vAspect=()=>{const m=au.current;return m&&m.videoWidth&&m.videoHeight?m.videoWidth/m.videoHeight:16/9;};
+  const vMaxW=()=>Math.max(120,Math.min(innerWidth-8,(innerHeight-8-VH)*vAspect()));
+  const saveV=b=>setPlayerP({vx:Math.round(b.x),vy:Math.round(b.y),vw:Math.round(b.w)});
+  // שינוי גודל מכל צד ומכל פינה, תמיד באותו יחס מידות. הצד הנגדי נשאר במקומו
+  function resizeVid(dir){return e=>{
     e.preventDefault();e.stopPropagation();
-    const sx=e.clientX,o=vbox;
-    const nb=ev=>({...o,w:Math.max(200,Math.min(innerWidth*0.95,o.w+(ev.clientX-sx)))});
+    const sx=e.clientX,sy=e.clientY,o=vbox,a=vAspect(),oh=o.w/a+VH;
+    const nb=ev=>{
+      const dx=ev.clientX-sx,dy=ev.clientY-sy;
+      let w;
+      if(dir.includes('e'))w=o.w+dx;else if(dir.includes('w'))w=o.w-dx;
+      else w=((dir==='s'?oh+dy:oh-dy)-VH)*a;
+      w=Math.max(120,Math.min(vMaxW(),w));
+      const h=w/a+VH;
+      return {w,x:dir.includes('w')?o.x+o.w-w:o.x,y:dir.includes('n')?o.y+oh-h:o.y};
+    };
     const mv=ev=>setVBox(nb(ev));
-    const up=ev=>{removeEventListener('pointermove',mv);removeEventListener('pointerup',up);
-      const b=nb(ev);setVBox(null);setPlayerP({vx:b.x,vy:b.y,vw:Math.round(b.w)});};
+    const up=ev=>{removeEventListener('pointermove',mv);removeEventListener('pointerup',up);const b=nb(ev);setVBox(null);saveV(b);};
     addEventListener('pointermove',mv);addEventListener('pointerup',up);
+  };}
+  // כפתורי גודל מהירים
+  function sizeVid(w){
+    w=Math.max(120,Math.min(vMaxW(),Math.round(w)));const h=w/vAspect()+VH;
+    saveV({w,x:Math.max(0,Math.min(innerWidth-w,vbox.x)),y:Math.max(0,Math.min(innerHeight-h,vbox.y))});
   }
+  const fillVid=()=>sizeVid((innerHeight*0.85-VH)*vAspect());
   // גודל החלק העליון (נגן וכפתורים): גוררים את הפס שמתחתיו והכל מוקטן או מוגדל יחד, כמקשה אחת.
   // לחיצה כפולה מחזירה לגודל רגיל
   const [topDrag,setTopDrag]=useState(null);
@@ -1135,12 +1154,30 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
         setVideo={patch=>setSettings({player:{...(settings.player||{}),...patch,...(patch.videoSize?{vw:0}:{})}})} seekTo={seekTo} err={err} onRange={setRange}
         tracksUi={<TracksBar tr={tr} mainName={file&&file.name} mainDur={dur}/>}>
         {isVid?<div className={'vfloat'+((noPic||P.hideVideo)?' off':'')} style={{left:vbox.x,top:vbox.y,width:vbox.w}}>
-          <div className="vfloat-h" onPointerDown={dragVid} title="גוררים מכאן כדי להזיז את הסרטון. את הפינה התחתונה מושכים להגדלה והקטנה">🎬 סרטון</div>
+          <div className="vfloat-h" onPointerDown={dragVid} title="גוררים מכאן כדי להזיז את הסרטון">
+            <span>🎬 סרטון</span>
+            <span className="vfloat-b">
+              <button type="button" onClick={()=>sizeVid(vbox.w*0.8)} title="הקטנה">−</button>
+              <button type="button" onClick={()=>sizeVid(vbox.w*1.25)} title="הגדלה">+</button>
+              <button type="button" onClick={()=>sizeVid(160)} title="קטנטן">XS</button>
+              <button type="button" onClick={()=>sizeVid(280)} title="קטן">S</button>
+              <button type="button" onClick={()=>sizeVid(440)} title="בינוני">M</button>
+              <button type="button" onClick={()=>sizeVid(680)} title="גדול">L</button>
+              <button type="button" onClick={fillVid} title="הכי גדול שנכנס במסך">⛶</button>
+            </span>
+          </div>
           <Media ref={au} src={tr.activeUrl||src||undefined} preload="auto" {...vprops} onTimeUpdate={onTime} onPlay={()=>setPlaying(true)} onPause={()=>{setPlaying(false);setTimeout(()=>savePos(true),50);}}
           onLoadedMetadata={e=>{if(e.target.videoWidth===0&&isVid)setNoPic(true);if(isFinite(e.target.duration)){setDur(e.target.duration);audioMeta(e.target.duration);}e.target.preservesPitch=true;e.target.playbackRate=effectiveRate(Pref.current);timesCache.current=null;
             if(!audioRestored.current){audioRestored.current=true;const lp=lastPosOf();if(lp&&lp.t&&lp.t<(e.target.duration||1e9))e.target.currentTime=lp.t;{const r=rangeNow();if(r&&(e.target.currentTime<r.start||(r.end!=null&&e.target.currentTime>r.end)))e.target.currentTime=r.start;}}}}
           onError={onPlayFail}/>
-          <div className="vfloat-rs" onPointerDown={resizeVid} title="משיכה: הגדלה והקטנה"/>
+          <div className="vrs vrs-n" onPointerDown={resizeVid('n')}/>
+          <div className="vrs vrs-s" onPointerDown={resizeVid('s')}/>
+          <div className="vrs vrs-e" onPointerDown={resizeVid('e')}/>
+          <div className="vrs vrs-w" onPointerDown={resizeVid('w')}/>
+          <div className="vrs vrs-ne" onPointerDown={resizeVid('ne')}/>
+          <div className="vrs vrs-nw" onPointerDown={resizeVid('nw')}/>
+          <div className="vrs vrs-se" onPointerDown={resizeVid('se')}/>
+          <div className="vrs vrs-sw" onPointerDown={resizeVid('sw')}/>
         </div>:
         <Media ref={au} src={tr.activeUrl||src||undefined} preload="auto" {...vprops} onTimeUpdate={onTime} onPlay={()=>setPlaying(true)} onPause={()=>{setPlaying(false);setTimeout(()=>savePos(true),50);}}
           onLoadedMetadata={e=>{if(e.target.videoWidth===0&&isVid)setNoPic(true);if(isFinite(e.target.duration)){setDur(e.target.duration);audioMeta(e.target.duration);}e.target.preservesPitch=true;e.target.playbackRate=effectiveRate(Pref.current);timesCache.current=null;
