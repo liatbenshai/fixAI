@@ -16,15 +16,30 @@ import OverlapSplit from './OverlapSplit.js';
 const Arrow=({right})=><svg width="18" height="10" viewBox="0 0 18 10" aria-hidden="true" style={{transform:right?'none':'scaleX(-1)'}}><path d="M1 1l4 4-4 4M8 1l4 4-4 4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/></svg>;
 
 export default function PlayerBar({work,onRename,file,pedal,onConnectPedal,saved,src,handle,reopen,openAudio,onPickFile,
-  cur,dur,playing,jump,toggle,rate,setRate,seekTo,err,children,onRange,isVideo,videoSize,hideVideo,setVideo,focus,onFocus,tools,volume,mode,tracksUi,spkName,spkGain=1,onSpkGain,solo,onSolo,onSoloMode,onTurn,aud={},onSlowRate,auRef,setErr}){
+  cur,dur,playing,jump,toggle,rate,setRate,seekTo,err,children,onRange,isVideo,videoSize,hideVideo,setVideo,focus,onFocus,zoom=100,onZoom,focusShow={},onFocusShow,showSections,onRec,recOpen,tools,volume,mode,tracksUi,spkName,spkGain=1,onSpkGain,solo,onSolo,onSoloMode,onTurn,aud={},onSlowRate,auRef,setErr}){
   const rgs=rangesOf(work.meta),rg=rgs.length?rgs:null;
   const [rgOpen,setRgOpen]=useState(false);
   const rgIdx=rg?rangeIndexAt(rgs,cur,dur):-1;
+  const [fsOpen,setFsOpen]=useState(false);
   const pct=dur?Math.min(100,cur/dur*100):0;
   return (
       <div className={'player'+(focus?' mini':'')}>
         <button type="button" className="pl-focus" onClick={onFocus} title={focus?'חזרה לתצוגה הרגילה (Esc)':'מסך מלא: רק התמליל והנגן, בלי דוברים וסעיפים'}>
           {focus?'✕ יציאה ממסך מלא (Esc)':'⛶ מסך מלא'}</button>
+        <div className="pl-zoom" title="הגדלת התצוגה של התמליל. גם: Ctrl ו-+ / - / 0, או Ctrl וגלגלת העכבר">
+          <button type="button" onClick={()=>onZoom(zoom-10)} aria-label="הקטנה">−</button>
+          <button type="button" className="zv" onClick={()=>onZoom(100)} title="חזרה ל-100%">{zoom}%</button>
+          <button type="button" onClick={()=>onZoom(zoom+10)} aria-label="הגדלה">+</button>
+          <button type="button" onClick={()=>setFsOpen(o=>!o)} title="מה להציג במסך המלא" aria-expanded={fsOpen}>☰ מסך מלא: מה להציג</button>
+        </div>
+        {fsOpen&&<div className="pl-fshow" dir="rtl">
+          <b>במסך מלא להציג גם:</b>
+          <label><input type="checkbox" checked={!!focusShow.speakers} onChange={e=>onFocusShow({speakers:e.target.checked})}/> דוברים</label>
+          {showSections&&<label><input type="checkbox" checked={!!focusShow.sections} onChange={e=>onFocusShow({sections:e.target.checked})}/> סעיפים</label>}
+          <label><input type="checkbox" checked={!!focusShow.rec} onChange={e=>onFocusShow({rec:e.target.checked})}/> דפי מקליט (חלון צף)</label>
+          <button type="button" className="lnk" onClick={onRec}>{recOpen?'סגירת דפי המקליט עכשיו':'פתיחת דפי המקליט עכשיו'}</button>
+          <small>נקודת הזמן בהקלטה מוצגת תמיד.</small>
+        </div>}
         <div className="pl-title"><input className="title-in" key={work.name} defaultValue={work.name} title="לחיצה לשינוי שם העבודה"
           onBlur={e=>{const v=e.target.value.trim();if(v&&v!==work.name)onRename(v);else e.target.value=work.name;}}
           onKeyDown={e=>{if(e.key==='Enter')e.target.blur();if(e.key==='Escape'){e.target.value=work.name;e.target.blur();}}}/></div>

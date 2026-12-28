@@ -1116,6 +1116,27 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
       else if(!on&&document.fullscreenElement)document.exitFullscreen().catch(()=>{});}catch(e){}
   };
   const setFocusR=useRef(setFocus);setFocusR.current=setFocus;
+  /* מה מוצג במסך המלא (דוברים, סעיפים, דפי מקליט): הבחירה נשמרת בהגדרות */
+  const FS=P.focusShow||{};
+  const setFocusShow=patch=>setPlayerP({focusShow:{...FS,...patch}});
+  useEffect(()=>{if(focusOn&&FS.rec)setRecOpen(true);},[focusOn]);
+  /* זום של אזור הכתיבה, 50%-250%: כפתורים בנגן, Ctrl ו-+/-/0 וגלגלת עם Ctrl */
+  const zoom=Math.max(50,Math.min(250,+P.zoom||100));
+  const zoomRef=useRef(zoom);zoomRef.current=zoom;
+  const setZoom=z=>setPlayerP({zoom:Math.max(50,Math.min(250,Math.round(z/10)*10))});
+  const setZoomR=useRef(setZoom);setZoomR.current=setZoom;
+  const settingsR=useRef(settings);settingsR.current=settings;
+  useEffect(()=>{
+    const onKey=e=>{
+      const s=settingsR.current;
+      if(matches(s,'zoomIn',e)){e.preventDefault();setZoomR.current(zoomRef.current+10);}
+      else if(matches(s,'zoomOut',e)){e.preventDefault();setZoomR.current(zoomRef.current-10);}
+      else if(matches(s,'zoomReset',e)){e.preventDefault();setZoomR.current(100);}
+    };
+    const onWheel=e=>{if(!e.ctrlKey||!e.target.closest||!e.target.closest('.ws-page'))return;e.preventDefault();setZoomR.current(zoomRef.current+(e.deltaY<0?10:-10));};
+    window.addEventListener('keydown',onKey);window.addEventListener('wheel',onWheel,{passive:false});
+    return ()=>{window.removeEventListener('keydown',onKey);window.removeEventListener('wheel',onWheel);};
+  },[]);
   useEffect(()=>{
     document.body.classList.toggle('ws-focus',focusOn);
     return ()=>document.body.classList.remove('ws-focus');
@@ -1183,8 +1204,8 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
   const vsize=P.videoSize||'m';
   const vprops=isVid?{className:'pl-video vs-'+vsize+((noPic||P.hideVideo)?' off':''),playsInline:true,onClick:toggle,title:'לחיצה: הפעלה ועצירה'}:{};
   return (
-    <div className={'ws'+(focusOn?' focus':'')+(topS?' has-toph':'')} style={topS?{'--tops':topS}:undefined}>
-      <PlayerBar auRef={au} setErr={setErr} tools={tools} aud={{bass:clampEq(P.bass),treble:clampEq(P.treble),lvl:clampLvl(P.lvl==null?1:P.lvl),slowOn:!!P.slowOn,slowRate:clampSlow(P.slowRate)}} onSlowRate={v=>setPlayerP({slowRate:clampSlow(v)})} spkName={nowSpk} solo={solo} onSolo={toggleSolo} onSoloMode={m=>setSolo(v=>v?{...v,mode:m}:v)} onTurn={jumpTurn} spkGain={gainOf(P.spGain,nowSpk)} onSpkGain={v=>setPlayerP({spGain:withGain(P.spGain,nowSpk,v)})} volume={P.volume==null?1:+P.volume} mode={P.audioMode||(P.boost?'speech':'off')} focus={focusOn} onFocus={()=>setFocus(!focusOn)} work={work} onRename={v=>onSave({name:v}).catch(()=>{})} file={file} pedal={pedal} onConnectPedal={()=>connectPedal().catch(e=>setErr(e.message))}
+    <div className={'ws'+(focusOn?' focus':'')+(focusOn&&(FS.speakers||FS.sections)?' fshow':'')+(topS?' has-toph':'')} style={{'--ez':zoom/100,...(topS?{'--tops':topS}:{})}}>
+      <PlayerBar auRef={au} setErr={setErr} tools={tools} aud={{bass:clampEq(P.bass),treble:clampEq(P.treble),lvl:clampLvl(P.lvl==null?1:P.lvl),slowOn:!!P.slowOn,slowRate:clampSlow(P.slowRate)}} onSlowRate={v=>setPlayerP({slowRate:clampSlow(v)})} spkName={nowSpk} solo={solo} onSolo={toggleSolo} onSoloMode={m=>setSolo(v=>v?{...v,mode:m}:v)} onTurn={jumpTurn} spkGain={gainOf(P.spGain,nowSpk)} onSpkGain={v=>setPlayerP({spGain:withGain(P.spGain,nowSpk,v)})} volume={P.volume==null?1:+P.volume} mode={P.audioMode||(P.boost?'speech':'off')} focus={focusOn} onFocus={()=>setFocus(!focusOn)} zoom={zoom} onZoom={setZoom} focusShow={FS} onFocusShow={setFocusShow} showSections={kind==='meeting'} onRec={()=>setRecOpen(o=>!o)} recOpen={recOpen} work={work} onRename={v=>onSave({name:v}).catch(()=>{})} file={file} pedal={pedal} onConnectPedal={()=>connectPedal().catch(e=>setErr(e.message))}
         saved={saved} src={src} handle={handle} reopen={reopen} openAudio={openAudio} onPickFile={loadFile}
         cur={cur} dur={dur} playing={playing} jump={jump} toggle={toggle} rate={P.rate||1}
         setRate={v=>setSettings({player:{...(settings.player||{}),rate:v}})} isVideo={isVid&&!noPic} videoSize={vsize} hideVideo={!!P.hideVideo}
@@ -1246,9 +1267,10 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
         </div>
 
         <aside className="ws-side">
-          {kind==='meeting'&&<SectionsPanel heads={heads} active={activeHead} hasAudio={!!src} act={{add:addSection,go:goSection}}/>}
-          <SpeakersCard numOf={numOf} speakers={speakers} kind={kind} setKind={setKind} counts={counts} verCounts={verCounts} unsureCounts={unsureCounts} roster={roster} canUndoSp={canUndoSp}
-            act={{setNum,openRec:()=>setRecOpen(true),swapSpeaker,setCode,renameSpeaker,setGender,spAction:spAction2,openFix,samples:{play:playSample,playing:vs.playing},setFull,undoSp,checkGender,openSmart:()=>{flush();setSmartOpen(true);},openDetails:()=>setDetailsOpen(true),openVoiceId,quickRedo,quickBusy,clearSpChecks,askName,addSpeaker:askNew}}/>
+          {kind==='meeting'&&(!focusOn||FS.sections)&&<SectionsPanel heads={heads} active={activeHead} hasAudio={!!src} act={{add:addSection,go:goSection}}/>}
+          {(!focusOn||FS.speakers)&&<SpeakersCard numOf={numOf} speakers={speakers} kind={kind} setKind={setKind} counts={counts} verCounts={verCounts} unsureCounts={unsureCounts} roster={roster} canUndoSp={canUndoSp}
+            act={{setNum,openRec:()=>setRecOpen(true),swapSpeaker,setCode,renameSpeaker,setGender,spAction:spAction2,openFix,samples:{play:playSample,playing:vs.playing},setFull,undoSp,checkGender,openSmart:()=>{flush();setSmartOpen(true);},openDetails:()=>setDetailsOpen(true),openVoiceId,quickRedo,quickBusy,clearSpChecks,askName,addSpeaker:askNew}}/>}
+          {!focusOn&&<>
           <TimeMarksCard tms={tms} goMark={goMark} delMark={delMark}/>
           <ReviewCard nav={nav} np={np} markNav={markNav} nextUnpunct={nextUnpunct} resolveMark={resolveMark} ruleOff={ruleOff} kwOff={kwOff} rulesAct={{cross:openCross,open:openRules,verbs:()=>openVerbs(false),undo:undoRules,canUndo:canUndoRules,spell:openSpell,spellBusy,teach:teach.start,punct:openPunct}}/>
           <TagsCard allTags={allTags} blockCount={tags.block.length} tagClick={tagClick} onNote={note.start}/>
@@ -1257,6 +1279,7 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
             onExport={()=>{flush();setPre(null);goExport&&goExport();}} onClose={()=>setPre(null)}/>}
           <FinishCard busy={busy} msg={msg} lastLearn={m0.lastLearn} preview={learnPrev} onPreview={previewLearn} onExport={exportClick} onPreCheck={()=>runPreCheck(false)} onFinalCheck={fcheck.start} onPunctSuggest={()=>runPreCheck(false,'academy')}
             onFinish={()=>finish(false)} onReview={()=>{flush();goReview();}}/>
+          </>}
         </aside>
       </div>
         {recOpen&&<RecorderPages workId={work.id} pos={m0.recPos} done={m0.recDone} speakers={speakers} numOf={numOf} onMark={markRec} onClose={()=>setRecOpen(false)}/>}
