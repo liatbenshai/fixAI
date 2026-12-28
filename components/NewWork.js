@@ -48,7 +48,7 @@ export function NewWork({rules,settings,setSettings,folderId,onCreated,onCancel}
   // סוג השיחה ורמזים, דף מקליט, וסיכום הזיהוי החכם
   const [ctx,setCtx]=useState(()=>{const f=folders.find(x=>x.id===folderId);return {type:(f&&f.ctxType)||'',notes:''};});
   const [sheet,setSheet]=useState(null);
-  const [rng,setRng]=useState(['','']);   // תמלול חלקי: התחלה וסיום כפי שהוקלדו
+  const [rng,setRng]=useState([]);   // תמלול חלקי: שורות [התחלה,סיום] כפי שהוקלדו
   const [smartSum,setSmartSum]=useState(null);
   function newFolder(){
     const n=prompt('שם התיקייה (למשל שם הלקוח):');if(!n||!n.trim())return;
@@ -98,7 +98,7 @@ export function NewWork({rules,settings,setSettings,folderId,onCreated,onCancel}
     if(!queue.length){onCreated(w,file);return;}
     const [nx,...rest]=queue;
     setQueue(rest);setDone(d=>d+1);
-    setRaw('');setName('');setRecDate('');setRecTime('');setManual({});setAbsent([]);setSmartSum(null);setRng(['','']);setSheet(null);setWVars({});setErr('');
+    setRaw('');setName('');setRecDate('');setRecTime('');setManual({});setAbsent([]);setSmartSum(null);setRng([]);setSheet(null);setWVars({});setErr('');
     setAudio(null);onAudio(nx.file,nx.handle);
     window.scrollTo({top:0});
   }
@@ -325,10 +325,10 @@ export function NewWork({rules,settings,setSettings,folderId,onCreated,onCancel}
             <textarea rows={6} style={{width:'100%'}} value={paste} onChange={e=>setPaste(e.target.value)} autoFocus
               placeholder={'שורה לכל משתתף, למשל:\nמר אלי דוקורסקי- ראש העיר\nעו"ד מימון פאר- חבר מועצה'}/>
             <div className="row"><button className="btn btn-primary btn-sm" onClick={addPasted}>הוספה לרשימה</button></div></div>}
-          <details style={{marginTop:10}} open={!!(ctx.type||ctx.notes||sheet||rng[0]||rng[1])}>
+          <details style={{marginTop:10}} open={!!(ctx.type||ctx.notes||sheet||rng.length)}>
             <summary style={{cursor:'pointer',fontWeight:600}}>אפשרויות מתקדמות: סוג שיחה, רמזים, תמלול חלקי ודף מקליט</summary>
           <ConvContext ctx={ctx} setCtx={setCtx} onAddRoles={t=>setClient(cs=>[...cs.filter(c=>c.name.trim()||(c.role||'').trim()||(c.desc||'').trim()),...t.roles.filter(r=>!cs.some(c=>(c.role||'').trim()===r.role)).map(r=>({name:'',gender:genderOfRole(r.role),role:r.role,desc:r.desc}))])}/>
-          <div className="row" style={{marginTop:8}}><RangeInputs range={null} onChange={(a,b)=>setRng([a,b])}/></div>
+          <div className="row" style={{marginTop:8}}><RangeInputs ranges={[]} onChange={setRng}/></div>
           <RecorderSheetInput sheet={sheet} setSheet={setSheet} client={client}
             onPeople={list=>{const cur=client.filter(c=>c.name.trim()||(c.full||'').trim());const add=list.filter(n=>!cur.some(c=>c.name.trim()===n||(c.full||'').includes(n))).map(n=>meeting?{...(personOf(n)||{name:n}),full:n,autoName:true}:{name:n,gender:''});setClient([...cur,...add]);}}/>
           </details>

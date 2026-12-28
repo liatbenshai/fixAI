@@ -5,7 +5,7 @@ import {readParas,learnEdits,previewLearning,fmtTime,withCodes,headingOf,isNoteT
 import {markTexts} from '../lib/prefix.js';
 import {parseLines,tsSeconds} from '../lib/engine.js';
 import {CODES,colorOf,codeFor} from '../lib/speakers.js';
-import {rangeOf,metaWithRange} from '../lib/range.js';
+import {rangeOf,rangesOf,snapToRanges,metaWithRanges} from '../lib/range.js';
 import {canPick,pickAudio,reopenHandle,loadHandle,saveHandle} from '../lib/audio.js';
 import {autoCorrectAtCaret,isTrigger,useAutocorrect} from '../lib/autocorrect.js';
 import {typingBeforeKey,typingAfterWord,numbersOnLeave,typingOf,tagsOf,insertTag,endsWithMark,applyNumStyles,undoNumStyles} from '../lib/typing.js';
@@ -250,14 +250,16 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
   const a=()=>au.current;
   const play=()=>{const x=a();if(x&&x.src)x.play().catch(()=>{});};
   const pause=()=>{const x=a();if(!x||x.paused)return;x.pause();x.currentTime=Math.max(0,x.currentTime-(+Pref.current.backOnPause||0));};
-  const toggle=()=>{const x=a();if(!x||!x.src)return;if(x.paused){const r=rangeNow();if(r&&(x.currentTime<r.start||(r.end!=null&&x.currentTime>=r.end-0.05)))x.currentTime=r.start;}x.paused?play():pause();};
+  const toggle=()=>{const x=a();if(!x||!x.src)return;if(x.paused){const rs=rangesNow();if(rs.length){const t=x.currentTime,at=snapToRanges(rs,t,1,x.duration||0),last=rs[rs.length-1];if(at!==t)x.currentTime=at;else if(last.end!=null&&t>=last.end-0.05)x.currentTime=rs[0].start;}}x.paused?play():pause();};
   // תמלול חלקי: ההשמעה נשארת בין תחילת הטווח לסופו
   const rangeNow=()=>rangeOf(workR.current.meta);
-  const clampT=t=>{const r=rangeNow();if(!r)return Math.max(0,t);const x=a(),lim=r.end!=null?r.end:(x&&x.duration)||1e9;return Math.max(r.start,Math.min(lim,t));};
-  const jump=s=>{const x=a();if(x&&x.src)x.currentTime=clampT(Math.min(x.duration||1e9,x.currentTime+s));};
+  // כמה קטעים: מה שמחוץ לקטעים מדולג (קדימה לתחילת הקטע הבא, אחורה לסוף הקודם)
+  const rangesNow=()=>rangesOf(workR.current.meta);
+  const clampT=(t,dir=1)=>{const x=a();return snapToRanges(rangesNow(),Math.max(0,t),dir,(x&&x.duration)||0);};
+  const jump=s=>{const x=a();if(x&&x.src)x.currentTime=clampT(Math.min(x.duration||1e9,x.currentTime+s),s<0?-1:1);};
   const seekTo=t=>{const x=a();if(x&&x.src&&t!=null)x.currentTime=clampT(t);};
-  const setRange=(sv,ev)=>{const nm=metaWithRange(workR.current.meta,sv,ev);if(!nm)return;onSave({meta:nm}).catch(()=>{});
-    const r=rangeOf(nm),x=a();if(r&&x&&x.src&&(x.currentTime<r.start||(r.end!=null&&x.currentTime>=r.end)))x.currentTime=r.start;};
+  const setRange=rows=>{const nm=metaWithRanges(workR.current.meta,rows);if(!nm)return;onSave({meta:nm}).catch(()=>{});
+    const rs=rangesOf(nm),x=a();if(rs.length&&x&&x.src){const t=snapToRanges(rs,x.currentTime,1,x.duration||0);if(t!==x.currentTime)x.currentTime=t;}};
 
   // פדל: לחיצה על רגל קדימה/אחורה קופצת, ורגל לחוצה ממשיכה לקפוץ
   useEffect(()=>{
@@ -327,7 +329,10 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
   }
   function onTime(){
     const x=a();if(!x)return;setCur(x.currentTime);
-    {const r=rangeNow();if(r&&!x.paused&&r.end!=null&&x.currentTime>=r.end){x.pause();x.currentTime=r.end;setMsg('ההשמעה נעצרה בסוף הטווח שהוגדר לתמלול');}}
+    {const rs=rangesNow();if(rs.length&&!x.paused){
+      const t=x.currentTime,last=rs[rs.length-1];
+      if(last.end!=null&&t>=last.end){x.pause();x.currentTime=last.end;setMsg('ההשמעה נעצרה בסוף הטווח האחרון שהוגדר לתמלול');}
+      else{const at=snapToRanges(rs,t,1,x.duration||0);if(at>t+0.02)x.currentTime=at;}}}
     if(audioRestored.current&&here.current)here.current.t=+x.currentTime.toFixed(1);
     const {ps,ts}=times();
     let i=-1;for(let k=0;k<ts.length;k++){if(ts[k]<=x.currentTime+0.05)i=k;else break;}
@@ -1200,7 +1205,7 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
           </div>
           <Media ref={au} src={tr.activeUrl||pt.partUrl||src||undefined} onEnded={pt.onEnded} preload="auto" {...vprops} onTimeUpdate={onTime} onPlay={()=>setPlaying(true)} onPause={()=>{setPlaying(false);setTimeout(()=>savePos(true),50);}}
           onLoadedMetadata={e=>{if(e.target.videoWidth===0&&isVid)setNoPic(true);if(isFinite(e.target.duration)){setDur(e.target.duration);audioMeta(e.target.duration);}e.target.preservesPitch=true;e.target.playbackRate=effectiveRate(Pref.current);timesCache.current=null;
-            if(!audioRestored.current){audioRestored.current=true;const lp=lastPosOf();if(lp&&lp.t&&lp.t<(e.target.duration||1e9))e.target.currentTime=lp.t;{const r=rangeNow();if(r&&(e.target.currentTime<r.start||(r.end!=null&&e.target.currentTime>r.end)))e.target.currentTime=r.start;}}}}
+            if(!audioRestored.current){audioRestored.current=true;const lp=lastPosOf();if(lp&&lp.t&&lp.t<(e.target.duration||1e9))e.target.currentTime=lp.t;{const rs=rangesNow();if(rs.length)e.target.currentTime=snapToRanges(rs,e.target.currentTime,1,e.target.duration||0);}}}}
           onError={onPlayFail}/>
           <div className="vrs vrs-n" onPointerDown={resizeVid('n')}/>
           <div className="vrs vrs-s" onPointerDown={resizeVid('s')}/>
@@ -1213,7 +1218,7 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
         </div>:
         <Media ref={au} src={tr.activeUrl||pt.partUrl||src||undefined} onEnded={pt.onEnded} preload="auto" {...vprops} onTimeUpdate={onTime} onPlay={()=>setPlaying(true)} onPause={()=>{setPlaying(false);setTimeout(()=>savePos(true),50);}}
           onLoadedMetadata={e=>{if(e.target.videoWidth===0&&isVid)setNoPic(true);if(isFinite(e.target.duration)){setDur(e.target.duration);audioMeta(e.target.duration);}e.target.preservesPitch=true;e.target.playbackRate=effectiveRate(Pref.current);timesCache.current=null;
-            if(!audioRestored.current){audioRestored.current=true;const lp=lastPosOf();if(lp&&lp.t&&lp.t<(e.target.duration||1e9))e.target.currentTime=lp.t;{const r=rangeNow();if(r&&(e.target.currentTime<r.start||(r.end!=null&&e.target.currentTime>r.end)))e.target.currentTime=r.start;}}}}
+            if(!audioRestored.current){audioRestored.current=true;const lp=lastPosOf();if(lp&&lp.t&&lp.t<(e.target.duration||1e9))e.target.currentTime=lp.t;{const rs=rangesNow();if(rs.length)e.target.currentTime=snapToRanges(rs,e.target.currentTime,1,e.target.duration||0);}}}}
           onError={onPlayFail}/>}
       </PlayerBar>
       <div className="top-resize" onPointerDown={dragTop} onDoubleClick={()=>setPlayerP({topScale:0})} title="גררי כדי להקטין או להגדיל את כל החלק העליון יחד. לחיצה כפולה: חזרה לגודל רגיל"/>
