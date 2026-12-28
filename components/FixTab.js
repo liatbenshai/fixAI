@@ -259,7 +259,7 @@ export default function FixTab({rules,settings,setSettings,refreshRules,work=nul
   }
   async function downloadDocx(){
     const warn=await exportWord({settings,paras:previewParas(),templateId:tplId,
-      info:{recTime:work?((work.meta||{}).recTime||timeFromName((work.meta||{}).audioName||(work.meta||{}).fName||'')||''):'',fName:meta.fName.trim(),fDate:meta.fDate.trim(),fLen:meta.fLen.trim(),order:orderOf(settings,work,(meta.fOrder||'').trim()).trim(),workName:work?work.name:'',rangeNote:work?rangeNote(work.meta):'',vars:work?varsFor(settings,workR.current):looseVars,fullNames:work?fullNamesFor(settings,workR.current,workR.current.speakers):null}});
+      info:{recTime:work?((work.meta||{}).recTime||timeFromName((work.meta||{}).audioName||(work.meta||{}).fName||'')||''):'',fName:meta.fName.trim(),fDate:meta.fDate.trim(),fLen:meta.fLen.trim(),order:orderOf(settings,work,(meta.fOrder||'').trim()).trim(),workName:work?work.name:'',folderId:work&&work.meta&&work.meta.folder||'',rangeNote:work?rangeNote(work.meta):'',vars:work?varsFor(settings,workR.current):looseVars,fullNames:work?fullNamesFor(settings,workR.current,workR.current.speakers):null}});
     if(warn)setMsg(warn);
     learnNow(true);
   }
