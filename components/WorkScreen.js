@@ -1,4 +1,5 @@
 'use client';
+import { hiSupported, setHilite, wordRangeAt } from '../lib/wordHilite';
 import {useEffect,useRef,useState,useCallback,useMemo} from 'react';
 import {readParas,learnEdits,previewLearning,fmtTime,withCodes,headingOf,isNoteText} from '../lib/doc.js';
 import {markTexts} from '../lib/prefix.js';
@@ -335,6 +336,7 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
       if(act.type==='jump'){const t=times().ts[act.index];if(t!=null&&t>x.currentTime){x.currentTime=clampT(t);return;}}
       else if(act.type==='end'){x.pause();setMsg('אין עוד קטעים של '+soloR.current.name+'.');return;}
     }
+    updateHilite(x,p,false);
     if(p!==nowP.current){
       const old=nowP.current;
       // השמעה עברה בטבעיות מפסקה צהובה (לבדיקת דובר) לפסקה הבאה בלי שנגעת בה: הדובר והטקסט אושרו, הסימון יורד
@@ -363,6 +365,30 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
     if(rawSegs.current)return rawSegs.current;
     const raw=work.raw||'';const times=raw.split('\n').map(tsSeconds);
     return (rawSegs.current=parseLines(raw,times).filter(l=>l.t!=null).map(l=>({t:l.t,len:weight(l.content||'')+1})));
+  }
+  // ההפך מ-timeAt: איזה חלק מהפסקה (0..1) הושמע בזמן t, לפי אותן נקודות עיגון
+  function fracAt(p,t){
+    const {ps,ts,end}=times();const i=ps.indexOf(p);if(i<0)return null;
+    const t0=ts[i],t1=i+1<ts.length?ts[i+1]:(end||t0+10);
+    if(!(t1>t0))return 0;
+    const inP=segs().filter(x=>x.t>=t0&&x.t<t1);
+    const pts=[];
+    if(inP.length>1){
+      const tot=inP.reduce((a,x)=>a+x.len,0);let acc=0;
+      inP.forEach(x=>{pts.push([acc/tot,x.t]);acc+=x.len;});pts.push([1,t1]);
+      if(pts[0][0]>0||pts[0][1]!==t0)pts.unshift([0,t0]);
+      for(let k=0;k<pts.length-1;k++){const [r0,a0]=pts[k],[r1,a1]=pts[k+1];
+        if(t>=a0&&t<=a1)return r0+(r1-r0)*(a1>a0?(t-a0)/(a1-a0):0);}
+    }
+    return Math.min(1,Math.max(0,(t-t0)/(t1-t0)));
+  }
+  const hiAt=useRef(0);
+  function updateHilite(x,p,force){
+    if(!hiSupported())return;
+    if(!p||Pref.current.wordHi===false){setHilite(null);return;}
+    const now=Date.now();if(!force&&now-hiAt.current<150)return;hiAt.current=now;
+    const f=fracAt(p,x.currentTime);
+    setHilite(f==null?null:wordRangeAt(p,f,3));
   }
   function timeAt(p,container,offset){
     const {ps,ts,end}=times();const i=ps.indexOf(p);if(i<0)return null;
@@ -1097,6 +1123,8 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
     window.addEventListener('keydown',onKey);document.addEventListener('fullscreenchange',onFs);
     return ()=>{window.removeEventListener('keydown',onKey);document.removeEventListener('fullscreenchange',onFs);};
   },[focusOn]);
+  useEffect(()=>{if(P.wordHi===false)setHilite(null);},[P.wordHi]);
+  useEffect(()=>()=>setHilite(null),[]);
   const setPlayerP=patch=>setSettings({player:{...(settings.player||{}),...patch}});
   const fcheck=useFinalCheck({ed,au,src,settings,setSettings,paraTimes:times,seekTo,dirty,recount,setMsg,rangeStart:()=>{const r=rangeNow();return r?r.start:0;}});
   const tools=useAudioTools({au,src,volume:P.volume==null?1:+P.volume,mode:P.audioMode||(P.boost?'speech':'off'),spk:gainOf(P.spGain,nowSpk)*soloFactor(solo,nowSpk),bass:clampEq(P.bass),treble:clampEq(P.treble),lvl:clampLvl(P.lvl==null?1:P.lvl),slowOn:!!P.slowOn,setPlayer:setPlayerP});
@@ -1126,6 +1154,7 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
       else if(matches(st,'loopB',e)){e.preventDefault();t.setB();}
       else if(matches(st,'loopToggle',e)){e.preventDefault();t.toggleLoop();}
       else if(matches(st,'audioSpeech',e)){e.preventDefault();t.setMode(m==='speech'?'off':'speech');}
+      else if(matches(st,'wordHi',e)){e.preventDefault();const on=Pref.current.wordHi===false;setPlayerP({wordHi:on});setMsg(on?'הדגשת המילה המושמעת פועלת.':'הדגשת המילה המושמעת כבויה.');}
       else if(matches(st,'slowToggle',e)){e.preventDefault();t.toggleSlow();}
       else if(matches(st,'soloToggle',e)){e.preventDefault();toggleSolo();}
       else if(matches(st,'spkNext',e)){e.preventDefault();jumpTurn(1);}
