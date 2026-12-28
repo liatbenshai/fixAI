@@ -30,3 +30,7 @@ test('קיצורי הנגן: ברירות מחדל ללא כפילויות, וז
   assert.equal(takenBy({},'audioClean','Alt+KeyV'),'הגברת דיבור (הפעלה וכיבוי)');
   assert.equal(matches({},'loopToggle',{code:'KeyC',key:'ב',altKey:true}),true);
 });
+
+test('Alt+A also marks verified speaker', ()=>{
+  assert.ok(matches({},'markVerified',{code:'KeyA',key:'ש',altKey:true}));
+});

@@ -13,7 +13,7 @@ export default function ParaMenu({x,y,count,state,onPick,onClose}){
       <div className="pm" style={{top:y,left:x}} role="menu">
         {count>1&&<div className="pm-h">{count} פסקאות</div>}
         {item('unsure','? דובר לא בטוח (F6)',state==='unsure')}
-        {item('ver','✔ דובר מאומת (Shift+F6)',state==='ver')}
+        {item('ver','✔ דובר מאומת (Alt+A)',state==='ver')}
         {item('clear','בלי סימון (הדובר נשאר)',false)}
       </div>
     </div>
