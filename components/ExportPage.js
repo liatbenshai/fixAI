@@ -12,6 +12,7 @@ import LearnedList from './LearnedList.js';
 import {findIssues} from '../lib/precheck.js';
 import {rangeNote} from '../lib/range.js';
 import ExportParts from './ExportParts.js';
+import ExportDirPicker from './ExportDirPicker.js';
 
 // עמוד הייצוא: ייצוא העבודה הפתוחה, דפי הייצוא (תבניות) והעיצוב הפשוט
 export default function ExportPage({work,settings,setSettings,rules,refreshRules,onSaveWork,goWork}){
@@ -44,7 +45,7 @@ function ExportWorkCard({work,settings,setSettings,rules,refreshRules,onSaveWork
   // הפסקאות של התמליל, מתוך מה שנשמר במסך העבודה
   const paras=useMemo(()=>{const d=document.createElement('div');d.innerHTML=work.html||'';return readParas(d);},[work.html]);
   const info={recTime:m0.recTime||timeFromName(m0.audioName||m0.fName||'')||'',fName:(m0.fNameEdited&&m0.fName)||baseName(m0.audioName)||m0.fName||work.name,fLen:m0.fLen||(m0.duration?fmtTime(m0.duration,true):''),fDate:m0.fDate||(dateFromName(m0.audioName||m0.fName||'')?isoToHeb(dateFromName(m0.audioName||m0.fName||'')):''),
-    order:orderOf(settings,work,m0.fOrder||''),workName:work.name,vars:varsFor(settings,work),fullNames:fullNamesFor(settings,work,speakers),
+    order:orderOf(settings,work,m0.fOrder||''),workName:work.name,folderId:m0.folder||'',vars:varsFor(settings,work),fullNames:fullNamesFor(settings,work,speakers),
     kind:kindOf(settings,work),rangeNote:rangeNote(m0),docTitle:m0.docTitle||(wFolder&&wFolder.docTitle)||'',genders:Object.fromEntries(speakers.map(s=>[s.name,s.gender||'']))};
   function chooseTpl(v){setTplOwn(v);onSaveWork({meta:{...m0,template:v||undefined}}).catch(()=>{});}
   async function doExport(){
@@ -88,7 +89,8 @@ function ExportWorkCard({work,settings,setSettings,rules,refreshRules,onSaveWork
       <p className="hint" style={{margin:'8px 0'}}>שם הקובץ: <b>{info.fName||'—'}</b> · אורך: <b>{info.fLen||'—'}</b> · מספר הזמנה: <b>{info.order||'—'}</b></p>
       {tplFields.length>0&&<FieldsForm fields={tplFields} own={m0.vars} inherited={inheritedVars(wFolder,tplFields)} from={wFolder?'התיקייה':''} dateDefault={m0.fDate||''}
         onCommit={v=>{onSaveWork({meta:{...(work.meta||{}),vars:v}}).catch(()=>{});const r=rememberLists(settings,m0.folder,v,tplFields);if(r)setSettings(r);}}/>}
-      <button className="btn btn-primary" style={{width:'100%',marginTop:8}} disabled={busy||!paras.length} onClick={doExport}>{busy?'מכינה את הקובץ...':'הורדת קובץ Word'}</button>
+      {m0.folder&&wFolder&&<ExportDirPicker folderId={m0.folder}/>}
+      <button className="btn btn-primary" style={{width:'100%',marginTop:8}} disabled={busy||!paras.length} onClick={doExport}>{busy?'מכינה את הקובץ...':'הייצוא ל-Word'}</button>
       {issues.length>0&&<p className="hint" style={{marginTop:6}}>⚠ בבדיקה לפני ייצוא נמצאו {issues.length} מקומות שכדאי להעיף עליהם מבט (מספרים, תאריכים, דוברים, פיסוק). אפשר לעבור עליהם במסך העבודה, בכפתור "בדיקה לפני ייצוא".</p>}
       {msg&&<p className="hint" style={{color:'var(--primary-dark)',marginTop:6}}>{msg}</p>}
       <LearnedList items={learned||(m0.lastLearn&&m0.lastLearn.items)} open={!!learned}/>

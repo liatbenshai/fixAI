@@ -5,6 +5,7 @@ import {useEffect,useState} from 'react';
 import {foldersOf,newFolderId} from '../lib/folders.js';
 import {listTemplates} from '../lib/templates.js';
 import {typesOf} from '../lib/meetingTypes.js';
+import ExportDirPicker from './ExportDirPicker.js';
 import {FolderForm,folderSummary} from './NewWork.js';
 
 export default function ClientsPage({settings,setSettings}){
@@ -39,6 +40,7 @@ export default function ClientsPage({settings,setSettings}){
               </span>
             </div>
             <p className="hint" style={{margin:'4px 0'}}>{folderSummary(f,tpls,settings)} · {(f.roster||[]).length} משתתפים ברשימה{typesOf(f).length?' · סוגי ישיבות: '+typesOf(f).join(', '):''}</p>
+            <ExportDirPicker folderId={f.id}/>
             {edit===f.id&&<FolderForm settings={settings} init={f} onSave={v=>save(f.id,v)} onCancel={()=>setEdit(null)}/>}
           </div>))}
       </div>
