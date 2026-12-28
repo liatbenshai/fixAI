@@ -647,6 +647,27 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
     addEventListener('pointermove',mv);addEventListener('pointerup',up);
   }
 
+  // תמליל של קובץ המשך שנעשה בנפרד: החותמות בו מתחילות מ-0 של הקובץ שלו. מוסיפים להן את תחילת החלק בציר המשותף
+  function alignPartText(start,label){
+    const root=ed.current;if(!root)return;
+    const ps=[...root.querySelectorAll('p')];
+    const tOf=p=>p.dataset.t!=null&&p.dataset.t!==''?+p.dataset.t:null;
+    let from=-1,mx=-1;
+    for(let i=0;i<ps.length;i++){const t=tOf(ps[i]);if(t==null)continue;if(mx>=0&&t<mx-30){from=i;break;}mx=Math.max(mx,t);}
+    let how='זיהיתי שהחותמות בתמליל מתחילות מחדש';
+    if(from<0){
+      const sel=getSelection(),n=sel&&sel.rangeCount&&sel.anchorNode,el=n&&(n.nodeType===1?n:n.parentElement),cp=el&&el.closest&&el.closest('p');
+      if(cp&&root.contains(cp)){from=ps.indexOf(cp);how='לא זיהיתי הפסקה בחותמות, אז לוקחת את השורה שבה הסמן';}
+    }
+    if(from<0){setMsg('לא מצאתי איפה מתחיל התמליל של '+label+'. מציבים את הסמן בשורה הראשונה שלו וחוזרים ללחוץ.');return;}
+    if(!confirm(how+' בשורה '+(from+1)+' (חותמת '+fmtTime(tOf(ps[from])||0,true)+').\nלהוסיף '+fmtTime(start,true)+' (תחילת '+label+') לכל החותמות מהשורה הזו עד סוף התמליל?'))return;
+    for(let i=from;i<ps.length;i++){
+      const t=tOf(ps[i]);if(t!=null)ps[i].dataset.t=String(Math.round((t+start)*10)/10);
+      ps[i].querySelectorAll('span.tm').forEach(m=>{const v=(+m.dataset.s||0)+start;m.dataset.s=v.toFixed(1);m.dataset.l=fmtTime(v,true);m.title='נקודת זמן '+fmtTime(v,true)+'. לחיצה מקפיצה את ההקלטה לכאן';});
+    }
+    timesCache.current=null;listMarks();dirty();
+    setMsg('החותמות הותאמו מהשורה '+(from+1)+'. עכשיו לחיצה על מילה בחלק הזה מקפיצה למקום הנכון.');
+  }
   /* ---------- נקודות זמן: [[ בתמליל ---------- */
   // הסימן הוא תג ריק (השעה מוצגת ב-CSS), ולכן לא נכנס לייצוא ולא ללמידה
   const [tms,setTms]=useState([]);
@@ -1210,7 +1231,7 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
         cur={cur} dur={dur} playing={playing} jump={jump} toggle={toggle} rate={P.rate||1}
         setRate={v=>setSettings({player:{...(settings.player||{}),rate:v}})} isVideo={isVid&&!noPic} videoSize={vsize} hideVideo={!!P.hideVideo}
         setVideo={patch=>setSettings({player:{...(settings.player||{}),...patch,...(patch.videoSize?{vw:0}:{})}})} seekTo={seekTo} err={err} onRange={setRange}
-        tracksUi={<TracksBar tr={tr} pt={src?pt:null} mainName={file&&file.name} mainDur={dur}/>}>
+        tracksUi={<TracksBar tr={tr} pt={src?pt:null} onAlign={alignPartText} mainName={file&&file.name} mainDur={dur}/>}>
         {isVid?<div className={'vfloat'+((noPic||P.hideVideo)?' off':'')} style={{left:vbox.x,top:vbox.y,width:vbox.w}}>
           <div className="vfloat-h" onPointerDown={dragVid} title="גוררים מכאן כדי להזיז את הסרטון">
             <span>🎬 סרטון</span>
