@@ -3,7 +3,7 @@ import InstallButton from '../components/InstallButton.js';
 import UpdateBanner from '../components/UpdateBanner.js';
 import {useEffect,useState,useCallback,useRef} from 'react';
 import {sb,loadRules,loadSettings,saveSettings,getWork,updateWork,workStamp} from '../lib/db.js';
-import {DEFAULT_KW,OLD_DEFAULT_KW} from '../lib/engine.js';
+import {DEFAULT_KW,OLD_DEFAULT_KW,setRepeatKeep} from '../lib/engine.js';
 import {cleanLearnedAfter} from '../lib/numbers.js';
 import {DEFAULT_LEARN} from '../lib/learn.js';
 import FixTab from '../components/FixTab.js';
@@ -83,6 +83,9 @@ export default function Home(){
     }).catch(e=>setLoadErr(e.message));
   // eslint-disable-next-line
   },[session,refreshRules]);
+
+  // חריגים לכלל הפסיק בין מילים זהות: זמינים לכל המנוע מיד
+  useEffect(()=>{setRepeatKeep(settings&&settings.repeatKeep);},[settings&&settings.repeatKeep]);
 
   // כל שינוי בהגדרות נשמר במסד אחרי שנייה, כך שזה זמין בכל מחשב
   const setSettings=useCallback(patch=>{
