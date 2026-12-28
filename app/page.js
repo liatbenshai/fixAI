@@ -211,7 +211,7 @@ export default function Home(){
       {tab==='pair'&&<PairTab rules={rules} settings={settings} setSettings={setSettings} refreshRules={refreshRules}/>}
       {tab==='memory'&&<MemoryTab rules={rules} settings={settings} setSettings={setSettings} refreshRules={refreshRules}/>}
       {tab==='export'&&<ExportPage key={work?work.id+':'+rev:'none'} work={work} settings={settings} setSettings={setSettings} rules={rules} refreshRules={refreshRules} onSaveWork={saveWork} goWork={()=>setTab('work')}/>}
-      {tab==='chat'&&<ChatExport settings={settings}/>}
+      <div style={{display:tab==='chat'?'block':'none'}}><ChatExport settings={settings} active={tab==='chat'} onCreated={(w,file)=>{setWork(w);setAudioFile(file);localStorage.setItem('timlul-work',w.id);setTab('work');}}/></div>
       {tab==='clients'&&<ClientsPage settings={settings} setSettings={setSettings}/>}
       {tab==='ac'&&<div className="wrap one"><AutocorrectPage settings={settings} setSettings={setSettings}/></div>}
       {tab==='settings'&&<SettingsTab settings={settings} setSettings={setSettings}/>}

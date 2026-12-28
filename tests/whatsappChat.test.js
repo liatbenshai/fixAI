@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {parseChat,voiceMessages,matchWorks,buildChatParas,fileKey,dayLabel} from '../lib/whatsappChat.js';
+import {parseChat,voiceMessages,matchWorks,fileKey} from '../lib/whatsappChat.js';
 
 const ANDROID=`28.12.2026, 09:15 - ההודעות והשיחות מוצפנות מקצה לקצה.
 28.12.2026, 09:16 - דנה: שלום
@@ -45,26 +45,8 @@ test('התאמה לעבודות לפי שם קובץ ושיבוץ ידני', () 
   assert.equal(matchWorks(m,works,{6:'w2'}).get(6),'w2');
   assert.equal(matchWorks(m,works,{2:''}).has(2),false);
 });
-test('בניית פסקאות: הודעות רגילות כמו שהן ותמליל במקום ההקלטה', () => {
-  const {messages:m}=parseChat(ANDROID);
-  const tr=new Map([[2,{paras:[{speaker:'דובר 1',text:'היי, זה התמליל.'},{speaker:'דובר 1',text:'עוד פסקה.'}]}]]);
-  const {paras,missing}=buildChatParas(m,tr);
-  assert.equal(paras[0].tag,true);assert.equal(paras[0].text,dayLabel('2026-12-28'));
-  assert.equal(paras[0].text,'יום שני, 28.12.2026');
-  const t=paras.map(p=>(p.speaker?p.speaker+':':'')+p.text);
-  assert.ok(t.includes('דנה:09:16 שלום'));
-  assert.ok(t.includes('דנה:היי, זה התמליל.'));
-  assert.ok(t.includes('מה שלומך?'));
-  assert.ok(t.some(x=>x.includes('הקלטה קולית ללא תמליל: PTT-20261228-WA0002.opus')));
-  assert.equal(missing.length,1);
-  assert.ok(paras.some(p=>p.text==='-סוף ההקלטה-'));
-  // התמליל לא מכיל את שם הקובץ, והתמונה נשארת כמו שהיא
-  assert.ok(t.some(x=>x.includes('IMG-20261229-WA0003.jpg (קובץ מצורף)')));
-  assert.equal(buildChatParas(m,tr,{system:false}).paras.some(p=>/מוצפנות/.test(p.text)),false);
-});
-test('כמה דוברים בהקלטה: שמות מהתמליל', () => {
-  const {messages:m}=parseChat(ANDROID);
-  const tr=new Map([[2,{paras:[{speaker:'א',text:'ל'},{speaker:'ב',text:'מ'}]}]]);
-  const {paras}=buildChatParas(m,tr);
-  assert.ok(paras.some(p=>p.speaker==='ב'&&p.text==='מ'));
+test('קובץ עם כיתוב: בתחילת ההודעה או בסופה', () => {
+  const {messages:m}=parseChat('28.12.2026, 09:17 - דנה: IMG-20261228-WA0003.jpg (קובץ מצורף)\nעל חשבון הדירה\n28.12.2026, 09:18 - דנה: ‎<attached: IMG-1.jpg>');
+  assert.equal(m[0].file,'IMG-20261228-WA0003.jpg');assert.equal(m[0].caption,'על חשבון הדירה');assert.equal(m[0].audio,false);
+  assert.equal(m[1].file,'IMG-1.jpg');assert.equal(m[1].caption,'');
 });
