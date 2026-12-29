@@ -1,6 +1,6 @@
 'use client';
 import {useEffect,useMemo,useState} from 'react';
-import {createWork,updateWork} from '../lib/db.js';
+import {createWork,updateWork,deleteWork} from '../lib/db.js';
 import {addPages} from '../lib/recPages.js';
 import {readTextFile} from '../lib/files.js';
 import {readPeopleFile} from '../lib/peopleFile.js';
@@ -28,7 +28,7 @@ import RecSummary from './RecSummary.js';
 import {scratchWork,processedWork} from '../lib/newWorkBuild.js';
 
 /* ---------- עבודה חדשה: קליטה ועיבוד ראשוני ---------- */
-export function NewWork({rules,settings,setSettings,folderId,onCreated,onCancel}){
+export function NewWork({rules,settings,setSettings,folderId,pending,jobNos,onCreated,onCancel}){
   const folders=foldersOf(settings);
   const [folder,setFolder]=useState(folderId||'');
   const fo=folders.find(f=>f.id===folder)||null;
@@ -39,7 +39,10 @@ export function NewWork({rules,settings,setSettings,folderId,onCreated,onCancel}
   const nwFields=useTemplateFields(settings,tplId).filter(f=>!f.main);
   const [wVars,setWVars]=useState({});
   const [raw,setRaw]=useState('');
-  const [name,setName]=useState('');
+  // pending: עבודה ממתינה שמעלים לה עכשיו את התמלול. היא נמחקת ובמקומה נוצרת העבודה המלאה, עם אותו מספר עבודה ויעד
+  const pm=(pending&&pending.meta)||{};
+  const [name,setName]=useState(pending&&pending.name!=='עבודה '+(pm.jobNo||'')?pending.name:'');
+  const [jobNo,setJobNo]=useState(pm.jobNo||'');
   const [recDate,setRecDate]=useState('');
   const [recTime,setRecTime]=useState('');
   const [order,setOrder]=useState('');
@@ -203,11 +206,12 @@ export function NewWork({rules,settings,setSettings,folderId,onCreated,onCancel}
       if(sheet.files&&sheet.files.length)await addPages(w.id,sheet.files);
     }catch(e){}
   }
-  const buildArgs=()=>({names,rows,raw,settings,rules,useRole,meeting,recDate,recTime,fo,order,folder,audio,wVars,rng,ctxMeta:ctxMeta(),smartSum,name,meetingType:mType});
+  const buildArgs=()=>({names,rows,raw,settings,rules,useRole,meeting,recDate,recTime,fo,order,folder,audio,wVars,rng,ctxMeta:ctxMeta(),smartSum,name,meetingType:mType,jobNo:jobNo.trim(),due:pm.due});
   async function goScratch(year){
     const w=await createWork(scratchWork(buildArgs(),year));
     await keepSheet(w);
     if(audio.handle)await saveHandle(w.id,audio.handle);
+    if(pending)await deleteWork(pending.id);
     saveFolder();
     finish(w,audio.file);
   }
@@ -222,6 +226,7 @@ export function NewWork({rules,settings,setSettings,folderId,onCreated,onCancel}
       const w=await createWork(await processedWork(buildArgs(),year));
       await keepSheet(w);
       if(audio&&audio.handle)await saveHandle(w.id,audio.handle);
+      if(pending)await deleteWork(pending.id);
       // הדוברים של הלקוח נשמרים בתיקייה לקבצים הבאים
       saveFolder();
       finish(w,audio?audio.file:null);
@@ -255,6 +260,8 @@ export function NewWork({rules,settings,setSettings,folderId,onCreated,onCancel}
               <option value="">בלי תיקייה</option>{folders.map(f=><option key={f.id} value={f.id}>{f.name}{f.order?' · '+f.order:''}</option>)}
               <option value="__new">+ תיקייה חדשה...</option></select>
               {fo&&<small className="hint" style={{display:'block',margin:'4px 0 0'}}>{folderSummary(fo,nwTpls,settings)}</small>}</div>
+            <div><label>מספר עבודה</label><input type="text" list="jobNosList" value={jobNo} onChange={e=>setJobNo(e.target.value)} placeholder="למשל 4512"/>
+              <datalist id="jobNosList">{(jobNos||[]).map(j=><option key={j} value={j}/>)}</datalist></div>
             <div><label>שם העבודה</label><input type="text" value={name} onChange={e=>setName(e.target.value)}/></div>
             {fo?<div><label>מספר הזמנה (מהתיקייה)</label><input type="text" value={fo.order||''} disabled/></div>
               :<div><label>מספר הזמנה</label><input type="text" value={order} onChange={e=>setOrder(e.target.value)}/></div>}
