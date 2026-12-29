@@ -374,16 +374,29 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
     return (rawSegs.current=parseLines(raw,times).filter(l=>l.t!=null).map(l=>({t:l.t,len:weight(l.content||'')+1})));
   }
   // ההפך מ-timeAt: איזה חלק מהפסקה (0..1) הושמע בזמן t, לפי אותן נקודות עיגון
+  // נקודות עיגון בתוך פסקה: [חלק יחסי 0..1, זמן]. מהשורות המקוריות ומהסימונים הידניים (data-a) שליאת הוסיפה
+  function anchorPts(p,t0,t1){
+    const inP=segs().filter(x=>x.t>=t0&&x.t<t1);
+    let pts=[];
+    if(inP.length>1){
+      const tot=inP.reduce((a,x)=>a+x.len,0);let acc=0;
+      inP.forEach(x=>{pts.push([acc/tot,x.t]);acc+=x.len;});
+    }
+    (p.getAttribute('data-a')||'').split(';').forEach(s=>{const [r,t]=s.split(':').map(Number);if(r>0&&r<1&&t>=0)pts.push([r,t]);});
+    if(!pts.length)return null;
+    pts.sort((x,y)=>x[0]-y[0]);
+    pts.unshift([0,t0]);pts.push([1,t1]);
+    // רק נקודות שהזמן שלהן עולה, כדי שהסימון הידני לא ישבור את הסדר
+    const out=[pts[0]];
+    for(let k=1;k<pts.length;k++)if(pts[k][1]>=out[out.length-1][1]&&(pts[k][0]>out[out.length-1][0]||k===pts.length-1))out.push(pts[k]);
+    return out;
+  }
   function fracAt(p,t){
     const {ps,ts,end}=times();const i=ps.indexOf(p);if(i<0)return null;
     const t0=ts[i],t1=i+1<ts.length?ts[i+1]:(end||t0+10);
     if(!(t1>t0))return 0;
-    const inP=segs().filter(x=>x.t>=t0&&x.t<t1);
-    const pts=[];
-    if(inP.length>1){
-      const tot=inP.reduce((a,x)=>a+x.len,0);let acc=0;
-      inP.forEach(x=>{pts.push([acc/tot,x.t]);acc+=x.len;});pts.push([1,t1]);
-      if(pts[0][0]>0||pts[0][1]!==t0)pts.unshift([0,t0]);
+    const pts=anchorPts(p,t0,t1);
+    if(pts){
       for(let k=0;k<pts.length-1;k++){const [r0,a0]=pts[k],[r1,a1]=pts[k+1];
         if(t>=a0&&t<=a1)return r0+(r1-r0)*(a1>a0?(t-a0)/(a1-a0):0);}
     }
@@ -397,18 +410,30 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
     const f=fracAt(p,x.currentTime);
     setHilite(f==null?null:wordRangeAt(p,f,3));
   }
+  // סימון ידני: "המילה שבה הסמן נשמעת עכשיו בהקלטה". מתקן את ההערכה של ההדגשה והקפיצות בתוך הפסקה
+  function markPos(clear){
+    const x=a();const sel=getSelection();
+    if(!sel.rangeCount||!ed.current.contains(sel.anchorNode)){setMsg('שימי את הסמן במילה בתמליל, ואז לחצי שוב.');return;}
+    const r=sel.getRangeAt(0);const p=paraOf(r.startContainer,ed.current);if(!p)return;
+    if(clear){p.removeAttribute('data-a');timesCache.current=null;dirty();setMsg('הסימונים הידניים בפסקה הזו נמחקו.');updateHilite(x,p,true);return;}
+    if(!x||!x.src){setMsg('אין הקלטה פתוחה.');return;}
+    const body=bodyText(p),before=textBefore(p,r.startContainer,r.startOffset);
+    const all=weight(body)||1,f=Math.min(1,weight(snapToWordStart(before,body.slice(before.length)))/all);
+    if(!(f>0&&f<1)){setMsg('הסימון הידני הוא לנקודה בתוך הפסקה, לא בתחילתה או בסופה. שימי את הסמן באמצע הפסקה.');return;}
+    const keep=(p.getAttribute('data-a')||'').split(';').filter(Boolean).filter(s=>Math.abs(+s.split(':')[0]-f)>0.03);
+    keep.push(f.toFixed(3)+':'+x.currentTime.toFixed(1));
+    p.setAttribute('data-a',keep.join(';'));
+    dirty();updateHilite(x,p,true);
+    setMsg('סומן: המילה הזו נשמעת ב-'+fmtTime(x.currentTime,true)+'. ההדגשה והקפיצות בפסקה יתיישרו לפי זה.');
+  }
   function timeAt(p,container,offset){
     const {ps,ts,end}=times();const i=ps.indexOf(p);if(i<0)return null;
     const t0=ts[i],t1=i+1<ts.length?ts[i+1]:(end||t0+10);
     if(container==null)return t0;
     const body=bodyText(p),before=textBefore(p,container,offset);
     const all=weight(body)||1,f=Math.min(1,weight(snapToWordStart(before,body.slice(before.length)))/all);
-    // נקודות עיגון: השורות המקוריות שהתחילו בתוך הפסקה, לפי היחס של האורך שלהן
-    const inP=segs().filter(x=>x.t>=t0&&x.t<t1);
-    if(inP.length>1){
-      const tot=inP.reduce((a,x)=>a+x.len,0);let acc=0;
-      const pts=inP.map(x=>{const r=acc/tot;acc+=x.len;return [r,x.t];});pts.push([1,t1]);
-      if(pts[0][0]>0||pts[0][1]!==t0)pts.unshift([0,t0]);
+    const pts=anchorPts(p,t0,t1);
+    if(pts){
       for(let k=0;k<pts.length-1;k++){const [r0,a0]=pts[k],[r1,a1]=pts[k+1];
         if(f>=r0&&f<=r1)return a0+(a1-a0)*(r1>r0?(f-r0)/(r1-r0):0);}
     }
@@ -1205,6 +1230,8 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
       else if(matches(st,'loopB',e)){e.preventDefault();t.setB();}
       else if(matches(st,'loopToggle',e)){e.preventDefault();t.toggleLoop();}
       else if(matches(st,'audioSpeech',e)){e.preventDefault();t.setMode(m==='speech'?'off':'speech');}
+      else if(matches(st,'markPos',e)){e.preventDefault();markPos(false);}
+      else if(matches(st,'markPosClear',e)){e.preventDefault();markPos(true);}
       else if(matches(st,'wordHi',e)){e.preventDefault();const on=Pref.current.wordHi===false;setPlayerP({wordHi:on});setMsg(on?'הדגשת המילה המושמעת פועלת.':'הדגשת המילה המושמעת כבויה.');}
       else if(matches(st,'slowToggle',e)){e.preventDefault();t.toggleSlow();}
       else if(matches(st,'soloToggle',e)){e.preventDefault();toggleSolo();}
