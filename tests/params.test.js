@@ -41,3 +41,12 @@ Speaker 2: (1:21) : שנייה, שנייה.`,{opts:{},year:'2026'});
   const speakers=r.lines.filter(l=>l.speaker);
   assert.deepStrictEqual(speakers.map(l=>l.t),[0,3,81]);
 });
+
+test('מיליון ואחריו מאות אלפים: 2 מיליון 254 ← 2.254 מיליון',()=>{
+  const f=t=>NEW.stripAll(NEW.runPipeline(t,{opts:{},year:"2026",kwText:NEW.DEFAULT_KW}).lines.map(l=>l.content).join(''));
+  assert.strictEqual(f('הסכום 2 מיליון 254 שקל.'),'הסכום 2.254 מיליון שקל.');
+  assert.strictEqual(f('הסכום 2 מיליון 254 אלף שקל.'),'הסכום 2.254 מיליון שקל.');
+  assert.strictEqual(f('הסכום 2 מיליון 250.'),'הסכום 2.25 מיליון.');
+  assert.strictEqual(f('יש מיליון וחצי.'),'יש מיליון וחצי.');
+  assert.strictEqual(f('2 מיליון וחצי.'),'2.5 מיליון.');
+});
