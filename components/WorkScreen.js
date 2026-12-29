@@ -800,7 +800,7 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
   // מספר הדובר בדפי המקליט ליד השם בכל שורה בתמליל (תצוגה בלבד, לא נשמר ולא מיוצא)
   useEffect(()=>{
     if(!ed.current)return;
-    const by={};speakers.forEach(s=>{by[s.name]=numOf(s);});
+    const by={};speakers.forEach(s=>{const n=numOf(s);by[s.name]=n?(s.code?n+' · '+s.code:n):'';});
     ed.current.querySelectorAll('b.sp').forEach(b=>{const n=by[b.textContent.replace(/:\s*$/,'')];if(n){if(b.dataset.num!==n)b.dataset.num=n;}else if(b.dataset.num)delete b.dataset.num;});
   });
   const setNum=(i,v)=>{v=String(v||'').trim();setSpeakers(sp=>sp.map((x,k)=>k===i?{...x,num:v||undefined}:x));dirty();};
@@ -1306,7 +1306,7 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
           </>}
         </aside>
       </div>
-        {recOpen&&<RecorderPages workId={work.id} pos={m0.recPos} done={m0.recDone} speakers={speakers} numOf={numOf} onMark={markRec} onClose={()=>setRecOpen(false)}/>}
+        {recOpen&&<RecorderPages workId={work.id} pos={m0.recPos} done={m0.recDone} speakers={speakers} numOf={numOf} box={P.recBox} onBox={b=>setPlayerP({recBox:b})} onMark={markRec} onClose={()=>setRecOpen(false)}/>}
         {acPop.el}{teach.el}{note.el}{fcheck.el}
         {vid&&<VoiceIdRun vid={vid} onRun={runVoiceId} onApply={applyVoiceId} onClose={closeVoiceId}/>}
         {fix&&<FixSpeakerRun lines={fix.lines} speakers={speakers} onApply={applyFix} onClose={closeFix}/>}
