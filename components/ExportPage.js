@@ -44,9 +44,11 @@ function ExportWorkCard({work,settings,setSettings,rules,refreshRules,onSaveWork
   const speakers=work.speakers||[];
   // הפסקאות של התמליל, מתוך מה שנשמר במסך העבודה
   const paras=useMemo(()=>{const d=document.createElement('div');d.innerHTML=work.html||'';return readParas(d);},[work.html]);
+  const autoTitle=/\.(mp4|mov|m4v|mkv|avi|webm|wmv|mpg|mpeg)$/i.test(m0.audioName||m0.fName||'')?'תמליל סרטון וידאו':'';
   const info={recTime:m0.recTime||timeFromName(m0.audioName||m0.fName||'')||'',fName:(m0.fNameEdited&&m0.fName)||baseName(m0.audioName)||m0.fName||work.name,fLen:m0.fLen||(m0.duration?fmtTime(m0.duration,true):''),fDate:m0.fDate||(dateFromName(m0.audioName||m0.fName||'')?isoToHeb(dateFromName(m0.audioName||m0.fName||'')):''),
     order:orderOf(settings,work,m0.fOrder||''),workName:work.name,folderId:m0.folder||'',vars:varsFor(settings,work),fullNames:fullNamesFor(settings,work,speakers),
-    kind:kindOf(settings,work),rangeNote:rangeNote(m0),docTitle:m0.docTitle||(wFolder&&wFolder.docTitle)||'',genders:Object.fromEntries(speakers.map(s=>[s.name,s.gender||'']))};
+    kind:kindOf(settings,work),rangeNote:rangeNote(m0),docTitle:m0.docTitle||(wFolder&&wFolder.docTitle)||autoTitle,genders:Object.fromEntries(speakers.map(s=>[s.name,s.gender||'']))};
+  function saveTitle(v0){const v=(v0||'').trim();const nv=!v||v===(autoTitle||DEFAULT_TITLE)?'':v;if(nv!==(m0.docTitle||''))onSaveWork({meta:{...(work.meta||{}),docTitle:nv||undefined}}).catch(()=>{});}
   function chooseTpl(v){setTplOwn(v);onSaveWork({meta:{...m0,template:v||undefined}}).catch(()=>{});}
   async function doExport(){
     if(busy)return;setBusy(true);setMsg('');
@@ -81,11 +83,13 @@ function ExportWorkCard({work,settings,setSettings,rules,refreshRules,onSaveWork
         <option value="">{'דף: '+((tpls.find(t=>t.id===tplInherited)||{}).name||(!tplInherited||tplInherited==='plain'?'עיצוב פשוט':'ברירת המחדל'))}</option>
         {tpls.map(t=><option key={t.id} value={t.id}>{t.name}</option>)}<option value="plain">עיצוב פשוט, בלי דף</option></select>
       <label className="lbl">כותרת המסמך</label>
-      <input className="search" style={{width:'100%',minWidth:0}} list="doc-titles" key={work.id+'|'+(m0.docTitle||'')} defaultValue={info.docTitle||DEFAULT_TITLE}
-        onBlur={e=>{const v=e.target.value.trim();const nv=v===DEFAULT_TITLE?'':v;if(nv!==(m0.docTitle||''))onSaveWork({meta:{...(work.meta||{}),docTitle:nv||undefined}}).catch(()=>{});}}
+      <input className="search" style={{width:'100%',minWidth:0}} key={work.id+'|'+(m0.docTitle||'')} defaultValue={info.docTitle||DEFAULT_TITLE}
+        onBlur={e=>saveTitle(e.target.value)}
         onKeyDown={e=>{if(e.key==='Enter')e.target.blur();}}/>
-      <datalist id="doc-titles">{TITLE_PRESETS.map(t=><option key={t} value={t}/>)}</datalist>
-      <p className="tip" style={{marginTop:2}}>אפשר לבחור מהרשימה או לכתוב כותרת אחרת. שורת הדוברים תהיה "{spLine}:"{spCount===1&&!spGender?' (כדי שיהיה "דוברת", מסמנים נקבה בלוח הדוברים במסך העבודה)':''}.</p>
+      <div style={{display:'flex',flexWrap:'wrap',gap:6,margin:'6px 0'}}>
+        {TITLE_PRESETS.map(t=><button key={t} type="button" className="btn" style={{padding:'2px 10px',fontSize:'0.85em'}} onClick={()=>saveTitle(t)}>{t}</button>)}
+      </div>
+      <p className="tip" style={{marginTop:2}}>אפשר ללחוץ על אחת ההצעות או לכתוב כותרת אחרת, והיא תישמר עם העבודה (השורה הראשונה בדף). שורת הדוברים תהיה "{spLine}:"{spCount===1&&!spGender?' (כדי שיהיה "דוברת", מסמנים נקבה בלוח הדוברים במסך העבודה)':''}.</p>
       <p className="hint" style={{margin:'8px 0'}}>שם הקובץ: <b>{info.fName||'—'}</b> · אורך: <b>{info.fLen||'—'}</b> · מספר הזמנה: <b>{info.order||'—'}</b></p>
       {tplFields.length>0&&<FieldsForm fields={tplFields} own={m0.vars} inherited={inheritedVars(wFolder,tplFields)} from={wFolder?'התיקייה':''} dateDefault={m0.fDate||''}
         onCommit={v=>{onSaveWork({meta:{...(work.meta||{}),vars:v}}).catch(()=>{});const r=rememberLists(settings,m0.folder,v,tplFields);if(r)setSettings(r);}}/>}
