@@ -4,7 +4,7 @@ import {createWork} from '../lib/db.js';
 import {readTextFile} from '../lib/files.js';
 import {assignKnown} from '../lib/speakers.js';
 import {dateFromName,timeFromName,fmtTime} from '../lib/doc.js';
-import {foldersOf,baseName} from '../lib/folders.js';
+import {foldersOf,baseName,missingClientJob} from '../lib/folders.js';
 import {canPick,pickAudioMany,audioDuration,saveHandle,mb} from '../lib/audio.js';
 import {scratchWork,processedWork} from '../lib/newWorkBuild.js';
 
@@ -32,6 +32,7 @@ function autoPair(auds,txts){
 export default function BulkUpload({rules,settings,folderId,onDone,onCancel}){
   const folders=foldersOf(settings);
   const [folder,setFolder]=useState(folderId||'');
+  const [jobNo,setJobNo]=useState('');
   const [auds,setAuds]=useState([]);     // [{file,handle,duration}]
   const [txts,setTxts]=useState([]);     // [{name,text}]
   const [pair,setPair]=useState([]);
@@ -60,6 +61,7 @@ export default function BulkUpload({rules,settings,folderId,onDone,onCancel}){
 
   async function run(){
     if(!auds.length)return;
+    const miss=missingClientJob(folder,jobNo);if(miss){setErr(miss);return;}
     setBusy(true);setErr('');setState({});
     let ok=0;
     for(let i=0;i<auds.length;i++){
@@ -70,7 +72,7 @@ export default function BulkUpload({rules,settings,folderId,onDone,onCancel}){
         const year=recDate?recDate.slice(0,4):'';
         const p={names:[],rows:[],raw:t?t.text:'',settings,rules,useRole:!!(fo&&fo.roleLabels),meeting:!!(fo&&fo.kind==='meeting'),
           recDate,recTime,fo,order:'',folder,audio:{file:a.file,duration:a.duration},wVars:{},rng:['',''],
-          ctxMeta:fo&&fo.ctxType?{type:fo.ctxType,notes:''}:undefined,smartSum:null,name:baseName(a.file.name)};
+          ctxMeta:fo&&fo.ctxType?{type:fo.ctxType,notes:''}:undefined,smartSum:null,name:baseName(a.file.name),jobNo:jobNo.trim()};
         let w;
         if(t){p.rows=assignKnown(t.text,[]);w=await createWork(await processedWork(p,year));}
         else w=await createWork(scratchWork(p,year));
@@ -87,8 +89,9 @@ export default function BulkUpload({rules,settings,folderId,onDone,onCancel}){
     <div className="wrap one"><div className="card">
       <h2>כמה הקלטות בבת אחת</h2>
       <p className="hint">בוחרים כמה הקלטות (ואם יש, גם את התמלולים של Timeless: TXT או Word). לכל הקלטה נוצרת עבודה בתיקייה, והיא מחכה שם עד שפותחים אותה. תמליל מותאם להקלטה לפי שם הקובץ, אפשר לשנות בטבלה. התאריך והשעה נלקחים משם הקובץ. הדוברים, הנוכחים ופרטי הדף משלימים בכל עבודה כשפותחים אותה.</p>
-      <div className="fields"><div><label>תיקייה</label><select value={folder} disabled={busy} onChange={e=>setFolder(e.target.value)}>
-        <option value="">בלי תיקייה</option>{folders.map(f=><option key={f.id} value={f.id}>{f.name}{f.order?' · '+f.order:''}</option>)}</select></div></div>
+      <div className="fields"><div><label>לקוח (תיקייה) *</label><select value={folder} disabled={busy} onChange={e=>setFolder(e.target.value)}>
+        <option value="" disabled>בחרי לקוח...</option>{folders.map(f=><option key={f.id} value={f.id}>{f.name}{f.order?' · '+f.order:''}</option>)}</select></div>
+        <div><label>מספר עבודה *</label><input type="text" value={jobNo} disabled={busy} onChange={e=>setJobNo(e.target.value)} placeholder="למשל 4512"/></div></div>
       <div className="row">
         <button className="btn btn-primary" disabled={busy} onClick={pickAud}>בחירת הקלטות</button>
         <input id="bulkAudio" type="file" multiple accept="audio/*,video/*" hidden onChange={e=>{const fs=[...e.target.files];e.target.value='';addAudio(fs.map(file=>({file,handle:null})));}}/>
