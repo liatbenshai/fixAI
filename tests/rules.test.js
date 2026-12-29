@@ -438,3 +438,16 @@ test('הקלדה: "ב-19 ל-11" ← ב-19.11',()=>{
   for(const [i,o] of [['ב-19 ל-11','ב-19.11'],['ביום 5 ל-3','ביום 05.03'],['רבע ל-9','רבע ל-9'],['ב-3 ל-13','ב-3 ל-13'],['מ-9 ל-10','מ-9 ל-10']])
     assert.strictEqual(typed(i),o,i);
 });
+
+// הקלדה: מספר מומר מיד (בלי להמתין למילה הבאה), וההמשך מצטרף למספר שכבר הומר
+test('המרה מיידית בהקלדה: שבעים ← 70, ואז ההמשך מצטרף',()=>{
+  const o={threshold:11,typing:true,times:true,dates:true,styles:numStylesOf({}),exceptions:[]};
+  const sim=str=>{let t='';for(const ch of str){if(ch===' '){const r=convertBefore(t,true,o);if(r&&t.slice(r.start,r.end)!==r.text)t=t.slice(0,r.start)+r.text+t.slice(r.end);}t+=ch;}return t;};
+  assert.equal(sim('יש שבעים '),'יש 70 ');
+  assert.equal(sim('יש שתים עשרה '),'יש 12 ');
+  assert.equal(sim('היו שבעים וחמש '),'היו 75 ');
+  assert.equal(sim('יש אלף חמש מאות '),'יש 1,500 ');
+  assert.equal(sim('עשרים וחמש לתשע '),'08:35 ');
+  assert.equal(sim('עשרים עשרים ושלוש '),'2023 ');
+  assert.equal(sim('שתים עשרה וחצי '),'12:30 ');
+});
