@@ -2,7 +2,7 @@
 /* עמוד הבית: התיקיות של העבודות הפעילות, כמו תיקיות במחשב. לכל תיקייה: כמה קבצים, אורך, אחוז ביצוע ותאריך יעד.
    לחיצה על תיקייה פותחת את הקבצים שבה. עבודה שהסתיימה עוברת לארכיון. */
 import {useEffect,useState} from 'react';
-import {listWorks,deleteWork,updateWork} from '../../lib/db.js';
+import {listWorks,deleteWork,updateWork,createWork} from '../../lib/db.js';
 import {fmtTime} from '../../lib/doc.js';
 import {foldersOf,newFolderId} from '../../lib/folders.js';
 import {listTemplates} from '../../lib/templates.js';
@@ -10,6 +10,7 @@ import {isDone,workPct,remainSec,folderStats,dueInfo,workSecOf,fmtWork,workRatio
 import {finishWork,purgeOld} from '../../lib/finish.js';
 import {NewWork,FolderForm,folderSummary} from '../NewWork.js';
 import BulkUpload from '../BulkUpload.js';
+import {jobNoOf,isPending,pendingWork,groupByJob,matchJob,jobNosOf} from '../../lib/jobs.js';
 
 const NONE='none';
 
@@ -25,6 +26,9 @@ export default function HomePage({rules,settings,setSettings,refreshRules,curren
   const [editF,setEditF]=useState(null);     // 'new' או id של תיקייה
   const [open,setOpen]=useState(null);       // התיקייה הפתוחה (id או NONE)
   const [busy,setBusy]=useState('');
+  const [pj,setPj]=useState(null);          // טופס עבודה ממתינה: {jobNo,name,due}
+  const [q,setQ]=useState('');              // חיפוש מספר עבודה בתיקייה
+  const [showDone,setShowDone]=useState(false);
   const [tplList,setTplList]=useState([]);
   useEffect(()=>{listTemplates().then(setTplList).catch(()=>{});},[editF]);
   const folders=foldersOf(settings);
@@ -37,7 +41,8 @@ export default function HomePage({rules,settings,setSettings,refreshRules,curren
   useEffect(()=>{load();},[]);
 
   if(adding||(works&&!works.length&&!err&&!folders.length))return <NewWork rules={rules} settings={settings} setSettings={setSettings}
-    folderId={adding&&adding.folder}
+    folderId={adding&&adding.folder} pending={adding&&adding.pending}
+    jobNos={jobNosOf((works||[]).filter(w=>adding&&adding.folder&&w.meta&&w.meta.folder===adding.folder))}
     onCancel={works&&(works.length||folders.length)?()=>setAdding(null):null}
     onCreated={(w,file)=>{setAdding(null);onCreated(w,file);}}/>;
 
@@ -91,11 +96,22 @@ export default function HomePage({rules,settings,setSettings,refreshRules,curren
     try{await updateWork(w.id,{meta});if(onMoved)onMoved(w.id,meta);}catch(e){setErr(e.message);}
   }
   const move=(w,fid)=>setMeta(w,{folder:fid||null});
+  // עבודה ממתינה: נפתחת בלחיצה אחת בתוך התיקייה, ומופיעה בה עד שמעלים לה תמלול
+  async function addPending(f){
+    if(!pj||(!pj.jobNo.trim()&&!pj.name.trim())){setErr('כתבי מספר עבודה או שם.');return;}
+    setErr('');
+    try{const w=await createWork(pendingWork(f,pj));setWorks(ws=>[w,...ws]);setPj(null);setMsg(`"${w.name}" נוספה לתיקייה וממתינה לתמלול.`);}
+    catch(e){setErr(e.message);}
+  }
 
   /* ---------- תיקייה פתוחה: הקבצים שבה ---------- */
   if(open&&(open===NONE||folders.some(x=>x.id===open))){
     const f=open===NONE?null:folders.find(x=>x.id===open);
     const list=inFolder(f);const st=folderStats(list,f);
+    const doneList=(works||[]).filter(w=>isDone(w)&&(f?(w.meta&&w.meta.folder===f.id):!(w.meta&&w.meta.folder&&folders.some(x=>x.id===w.meta.folder))));
+    const shown=(showDone?[...list,...doneList]:list).filter(w=>matchJob(w,q));
+    const groups=groupByJob(shown);
+    const jobNos=jobNosOf([...list,...doneList]);
     return (
       <div className="wrap one">
         <div className="card">
@@ -108,17 +124,41 @@ export default function HomePage({rules,settings,setSettings,refreshRules,curren
           {f&&editF===f.id?<FolderForm settings={settings} init={f} onSave={v=>saveFolder(f.id,v)} onCancel={()=>setEditF(null)}/>:
             f&&<p className="hint" style={{marginTop:0}}>{folderSummary(f,tplList,settings)}</p>}
           <div className="row" style={{marginTop:0,marginBottom:10}}>
-            <button className="btn btn-primary btn-sm" onClick={()=>setAdding({folder:f?f.id:''})}>+ קובץ לתיקייה</button>
+            <button className="btn btn-primary btn-sm" onClick={()=>setAdding({folder:f?f.id:''})}>+ עבודה חדשה</button>
+            <button className="btn btn-ghost btn-sm" onClick={()=>setPj(pj?null:{jobNo:'',name:'',due:''})} title="עבודה שעוד אין לה תמלול AI: מופיעה בתיקייה עד שמעלים את התמלול">⏳ עבודה ממתינה (בלי תמלול)</button>
             <button className="btn btn-ghost btn-sm" onClick={()=>setBulk({folder:f?f.id:''})} title="בוחרים כמה הקלטות (ותמלולים) בבת אחת, ונוצרת עבודה לכל אחת">+ כמה הקלטות בבת אחת</button>
             {f&&editF!==f.id&&<button className="btn btn-ghost btn-sm" onClick={()=>setEditF(f.id)}>עריכת התיקייה</button>}
             {list.length>1&&<button className="btn btn-ok btn-sm" onClick={()=>finish(list,'כל העבודות בתיקייה')}>✓ כל התיקייה הסתיימה</button>}
             {f&&<button className="btn btn-danger btn-sm" onClick={()=>delFolder(f)}>מחיקת התיקייה</button>}
           </div>
+          {pj&&<div className="row folder-form" style={{marginTop:0}}>
+            <input className="search" style={{flex:1,minWidth:120}} placeholder="מספר עבודה" value={pj.jobNo} autoFocus onChange={e=>setPj({...pj,jobNo:e.target.value})}
+              onKeyDown={e=>{if(e.key==='Enter')addPending(f);}}/>
+            <input className="search" style={{flex:2,minWidth:160}} placeholder="שם (לא חובה)" value={pj.name} onChange={e=>setPj({...pj,name:e.target.value})}
+              onKeyDown={e=>{if(e.key==='Enter')addPending(f);}}/>
+            <label className="due-in">יעד <input type="date" value={pj.due} onChange={e=>setPj({...pj,due:e.target.value})}/></label>
+            <button className="btn btn-primary btn-sm" onClick={()=>addPending(f)}>הוספה</button>
+            <button className="btn btn-ghost btn-sm" onClick={()=>setPj(null)}>ביטול</button>
+          </div>}
           {msg&&<p className="hint" style={{color:'var(--primary-dark)'}}>{msg}</p>}
           {err&&<p className="err">{err}</p>}
-          {!list.length?<p className="empty">אין כרגע קבצים פתוחים בתיקייה.</p>:
+          {(list.length>0||doneList.length>0)&&<div className="row" style={{marginTop:0,marginBottom:8}}>
+            <input className="search" style={{maxWidth:220}} placeholder="חיפוש לפי מספר עבודה או שם" value={q} onChange={e=>setQ(e.target.value)}/>
+            {doneList.length>0&&<label className="due-in"><input type="checkbox" checked={showDone} onChange={e=>setShowDone(e.target.checked)}/> גם עבודות שהסתיימו ({doneList.length}, נשמרות 30 יום)</label>}
+          </div>}
+          {!shown.length?<p className="empty">{q?'לא נמצאה עבודה כזו בתיקייה.':'אין כרגע קבצים פתוחים בתיקייה.'}</p>:
           <table className="fv-table"><thead><tr><th>שם</th><th>אורך</th><th>ביצוע</th><th>נשאר לתקן</th><th>זמן עבודה</th><th>יעד</th><th>עודכן</th><th></th></tr></thead><tbody>
-            {list.map(w=>{const p=workPct(w);const m=w.meta||{};return (
+            {groups.map(g=>[
+              <tr key={'job'+g.jobNo} className="job-head"><td colSpan={8} style={{background:'#f1f6ee',fontWeight:700}}>{g.jobNo?'📁 עבודה '+g.jobNo:'📁 בלי מספר עבודה'} <small className="cnt">· {g.works.length===1?'קובץ אחד':g.works.length+' קבצים'}</small></td></tr>,
+              ...g.works.map(w=>{const p=workPct(w);const m=w.meta||{};const pend=isPending(w);return pend?(
+              <tr key={w.id}>
+                <td colSpan={7}><b style={{fontWeight:500}}>⏳ {w.name}</b> <small className="cnt">ממתינה לתמלול AI{m.due?' · יעד '+dueInfo(m.due).date:''}</small></td>
+                <td style={{whiteSpace:'nowrap'}}>
+                  <button className="btn btn-primary btn-sm" onClick={()=>setAdding({folder:f?f.id:'',pending:w})}>העלאת תמלול</button>{' '}
+                  <button className="btn btn-ghost btn-sm" onClick={()=>rename(w)}>שינוי שם</button>{' '}
+                  <button className="btn btn-danger btn-sm" onClick={()=>del(w)}>מחיקה</button>
+                </td>
+              </tr>):(
               <tr key={w.id} className={w.id===currentId?'cur':''}>
                 <td><b style={{fontWeight:500}}>{w.name}</b>{m.audioName&&<small className="cnt" style={{display:'block'}}>{m.audioName}</small>}</td>
                 <td className="cnt">{m.fLen||''}</td>
@@ -130,13 +170,13 @@ export default function HomePage({rules,settings,setSettings,refreshRules,curren
                 <td style={{whiteSpace:'nowrap'}}>
                   <button className="btn btn-primary btn-sm" onClick={()=>onOpen(w.id,'work')} title={m.lastPos&&m.lastPos.t?'חוזר למקום שבו עצרת':''}>{m.lastPos&&m.lastPos.t?'המשך משם ('+fmtTime(m.lastPos.t,true)+')':'מסך עבודה'}</button>{' '}
                   <button className="btn btn-ghost btn-sm" onClick={()=>onOpen(w.id,'export')}>ייצוא</button>{' '}
-                  <button className="btn btn-ok btn-sm" disabled={!!busy} onClick={()=>finish([w],'העבודה')}>{busy===w.id?'לומדת...':'✓ הסתיימה'}</button>{' '}
+                  {!isDone(w)&&<button className="btn btn-ok btn-sm" disabled={!!busy} onClick={()=>finish([w],'העבודה')}>{busy===w.id?'לומדת...':'✓ הסתיימה'}</button>}{' '}
                   {folders.length>0&&<select className="mv" value={m.folder||''} onChange={e=>move(w,e.target.value)} title="העברה לתיקייה">
                     <option value="">בלי תיקייה</option>{folders.map(x=><option key={x.id} value={x.id}>{x.name}</option>)}</select>}{' '}
                   <button className="btn btn-ghost btn-sm" onClick={()=>rename(w)}>שינוי שם</button>{' '}
                   <button className="btn btn-danger btn-sm" onClick={()=>del(w)}>מחיקה</button>
                 </td>
-              </tr>);})}
+              </tr>);})])}
           </tbody></table>}
         </div>
       </div>
@@ -191,6 +231,10 @@ export default function HomePage({rules,settings,setSettings,refreshRules,curren
             <div><b>{fmtTime(remainAll,true)}</b><span>נשאר לתקן בסך הכול</span></div>
             <div><b>{flagsAll}</b><span>סימונים פתוחים</span></div>
           </div>
+          {folders.length>0&&<div className="row" style={{marginTop:0,marginBottom:10}}>
+            <b style={{fontSize:'.9em'}}>הלקוחות הקבועים:</b>
+            {folders.map(f=>{const n=inFolder(f).filter(isPending).length;return <button key={f.id} className="btn btn-ghost btn-sm" onClick={()=>setOpen(f.id)} title="פתיחת התיקייה: העבודות לפי מספר עבודה">📂 {f.name}{n?` · ⏳ ${n} ממתינות`:''}</button>;})}
+          </div>}
           {busyT.length?<div className="hcards">{busyT.map(tile)}</div>:<p className="empty">אין כרגע עבודות פתוחות. אפשר לפתוח עבודה חדשה מהתבניות בצד.</p>}
         </>}
         <p className="hint">תיקייה = לקוח, והיא מופיעה כאן רק כשיש בה עבודה פעילה. מספר ההזמנה, דף הייצוא, הדוברים והנוכחים מוגדרים בה פעם אחת ונשמרים לעבודה הבאה. האחוז מחושב לפי המקום שאליו הגעת בהקלטה.</p>
