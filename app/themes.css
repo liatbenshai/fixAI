@@ -131,18 +131,18 @@
 /* ---------- צבע שמח לכל חלק באפליקציה (נקבע לפי העמוד הפתוח, html[data-page]) ---------- */
 html[data-page=works]:not([data-theme=night]){--primary:#be185d;--primary-dark:#831843;--accent:#be185d;--chip:#fce7f3;--bg:#fbcfe8}
 .tabs button[data-k=works]{--tc:#be185d}
-html[data-page=work]:not([data-theme=night]){--primary:#6d28d9;--primary-dark:#4c1d95;--accent:#6d28d9;--chip:#ede9fe;--bg:#ddd6fe}
-.tabs button[data-k=work]{--tc:#6d28d9}
+html[data-page=work]:not([data-theme=night]){--primary:#a21caf;--primary-dark:#701a75;--accent:#a21caf;--chip:#fae8ff;--bg:#f5d0fe}
+.tabs button[data-k=work]{--tc:#a21caf}
 html[data-page=fix]:not([data-theme=night]){--primary:#334155;--primary-dark:#1e293b;--accent:#334155;--chip:#e2e8f0;--bg:#e2e8f0}
 .tabs button[data-k=fix]{--tc:#334155}
 html[data-page=pair]:not([data-theme=night]){--primary:#334155;--primary-dark:#1e293b;--accent:#334155;--chip:#e2e8f0;--bg:#e2e8f0}
 .tabs button[data-k=pair]{--tc:#334155}
-html[data-page=export]:not([data-theme=night]){--primary:#0f766e;--primary-dark:#134e4a;--accent:#0f766e;--chip:#ccfbf1;--bg:#99f6e4}
-.tabs button[data-k=export]{--tc:#0f766e}
+html[data-page=export]:not([data-theme=night]){--primary:#7e22ce;--primary-dark:#581c87;--accent:#7e22ce;--chip:#f3e8ff;--bg:#e9d5ff}
+.tabs button[data-k=export]{--tc:#7e22ce}
 html[data-page=ac]:not([data-theme=night]){--primary:#334155;--primary-dark:#1e293b;--accent:#334155;--chip:#e2e8f0;--bg:#e2e8f0}
 .tabs button[data-k=ac]{--tc:#334155}
-html[data-page=archive]:not([data-theme=night]){--primary:#0369a1;--primary-dark:#0c4a6e;--accent:#0369a1;--chip:#e0f2fe;--bg:#bae6fd}
-.tabs button[data-k=archive]{--tc:#0369a1}
+html[data-page=archive]:not([data-theme=night]){--primary:#be123c;--primary-dark:#881337;--accent:#be123c;--chip:#ffe4e6;--bg:#fecdd3}
+.tabs button[data-k=archive]{--tc:#be123c}
 html[data-page=memory]:not([data-theme=night]){--primary:#334155;--primary-dark:#1e293b;--accent:#334155;--chip:#e2e8f0;--bg:#e2e8f0}
 .tabs button[data-k=memory]{--tc:#334155}
 html[data-page=settings]:not([data-theme=night]){--primary:#334155;--primary-dark:#1e293b;--accent:#334155;--chip:#e2e8f0;--bg:#e2e8f0}
