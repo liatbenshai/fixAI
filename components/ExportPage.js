@@ -1,6 +1,7 @@
 'use client';
 import {useEffect,useMemo,useState} from 'react';
 import {readParas,learnEdits,fmtTime,dateFromName,timeFromName,isoToHeb} from '../lib/doc.js';
+import {foldersOf,folderForNewTemplate} from '../lib/folders.js';
 import {listTemplates,addTemplate,renameTemplate,replaceTemplateFile,deleteTemplate,readDocxFile,MISSING,templateIdFor,templateB64} from '../lib/templates.js';
 import {PLACEHOLDERS} from '../lib/template.js';
 import {exportWord,DEFAULT_TITLE,TITLE_PRESETS,speakerLabel} from '../lib/export.js';
@@ -154,7 +155,8 @@ function TemplatesCard({settings,setSettings}){
     try{
       const b64=await readDocxFile(file);
       const t=await addTemplate(name.trim()||file.name.replace(/\.[^.]+$/,''),file.name,b64);
-      if(!settings.defaultTemplate||!list.length)setSettings({defaultTemplate:t.id});
+      const fp=folderForNewTemplate(foldersOf(settings),t);   // תבנית חדשה = תיקיית לקוח קבוע
+      setSettings({...(!settings.defaultTemplate||!list.length?{defaultTemplate:t.id}:{}),...(fp||{})});
       setName('');setFile(null);await load();
     }catch(e){setErr(e.message);}
     setBusy(false);

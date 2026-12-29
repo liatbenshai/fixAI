@@ -4,7 +4,7 @@
 import {useEffect,useState} from 'react';
 import {listWorks,deleteWork,updateWork,createWork} from '../../lib/db.js';
 import {fmtTime} from '../../lib/doc.js';
-import {foldersOf,newFolderId} from '../../lib/folders.js';
+import {foldersOf,newFolderId,isRegular} from '../../lib/folders.js';
 import {listTemplates} from '../../lib/templates.js';
 import {isDone,workPct,remainSec,folderStats,dueInfo,workSecOf,fmtWork,workRatio} from '../../lib/progress.js';
 import {finishWork,purgeOld} from '../../lib/finish.js';
@@ -125,7 +125,7 @@ export default function HomePage({rules,settings,setSettings,refreshRules,curren
             f&&<p className="hint" style={{marginTop:0}}>{folderSummary(f,tplList,settings)}</p>}
           <div className="row" style={{marginTop:0,marginBottom:10}}>
             <button className="btn btn-primary btn-sm" onClick={()=>setAdding({folder:f?f.id:''})}>+ עבודה חדשה</button>
-            <button className="btn btn-ghost btn-sm" onClick={()=>setPj(pj?null:{jobNo:'',name:'',due:''})} title="עבודה שעוד אין לה תמלול AI: מופיעה בתיקייה עד שמעלים את התמלול">⏳ עבודה ממתינה (בלי תמלול)</button>
+            <button className="btn btn-ghost btn-sm" onClick={()=>setPj(pj?null:{jobNo:'',name:'',due:''})} title="עבודה שעוד אין לה תמלול AI: מופיעה בתיקייה עד שמעלים את התמלול">⏳ תת תיקייה חדשה: מספר עבודה (בלי תמלול עדיין)</button>
             <button className="btn btn-ghost btn-sm" onClick={()=>setBulk({folder:f?f.id:''})} title="בוחרים כמה הקלטות (ותמלולים) בבת אחת, ונוצרת עבודה לכל אחת">+ כמה הקלטות בבת אחת</button>
             {f&&editF!==f.id&&<button className="btn btn-ghost btn-sm" onClick={()=>setEditF(f.id)}>עריכת התיקייה</button>}
             {list.length>1&&<button className="btn btn-ok btn-sm" onClick={()=>finish(list,'כל העבודות בתיקייה')}>✓ כל התיקייה הסתיימה</button>}
@@ -193,7 +193,7 @@ export default function HomePage({rules,settings,setSettings,refreshRules,curren
   const remainAll=stats.reduce((a,s)=>a+s.remain,0);
   const flagsAll=stats.reduce((a,s)=>a+s.flags,0);
   // תבנית -> התיקייה הראשונה שמשתמשת בה (כך העבודה החדשה מקבלת את ההגדרות של הלקוח)
-  const openFromTpl=t=>{const f=folders.find(x=>x.template===t.id);setAdding({folder:f?f.id:''});};
+  const regulars=folders.filter(isRegular);
   const tile=({f,list},i)=>{
     const st=stats[busyT.findIndex(t=>t.f===f)];const key=f?f.id:NONE;
     const d=dueInfo(st.due);const cls=d?d.cls:'';
@@ -231,19 +231,19 @@ export default function HomePage({rules,settings,setSettings,refreshRules,curren
             <div><b>{fmtTime(remainAll,true)}</b><span>נשאר לתקן בסך הכול</span></div>
             <div><b>{flagsAll}</b><span>סימונים פתוחים</span></div>
           </div>
-          {folders.length>0&&<div className="row" style={{marginTop:0,marginBottom:10}}>
-            <b style={{fontSize:'.9em'}}>הלקוחות הקבועים:</b>
-            {folders.map(f=>{const n=inFolder(f).filter(isPending).length;return <button key={f.id} className="btn btn-ghost btn-sm" onClick={()=>setOpen(f.id)} title="פתיחת התיקייה: העבודות לפי מספר עבודה">📂 {f.name}{n?` · ⏳ ${n} ממתינות`:''}</button>;})}
-          </div>}
-          {busyT.length?<div className="hcards">{busyT.map(tile)}</div>:<p className="empty">אין כרגע עבודות פתוחות. אפשר לפתוח עבודה חדשה מהתבניות בצד.</p>}
+          {busyT.length?<div className="hcards">{busyT.map(tile)}</div>:<p className="empty">אין כרגע עבודות פתוחות. אפשר לפתוח עבודה אצל אחד הלקוחות הקבועים בצד.</p>}
         </>}
         <p className="hint">תיקייה = לקוח, והיא מופיעה כאן רק כשיש בה עבודה פעילה. מספר ההזמנה, דף הייצוא, הדוברים והנוכחים מוגדרים בה פעם אחת ונשמרים לעבודה הבאה. האחוז מחושב לפי המקום שאליו הגעת בהקלטה.</p>
       </div>
       <aside className="card home-tpl">
-        <h3>פתיחת עבודה מתבנית</h3>
-        <small className="hint">לחיצה פותחת עבודה חדשה עם דף הייצוא של התבנית</small>
-        {tplList.length?tplList.map(t=><button key={t.id} className="tpl-item" onClick={()=>openFromTpl(t)}><span>📄 {t.name}</span><i>+ עבודה</i></button>)
-          :<p className="hint">אין עדיין תבניות. מעלים אותן בהגדרות.</p>}
+        <h3>הלקוחות הקבועים</h3>
+        <small className="hint">לקוחות עם דף ייצוא משלהם. לחיצה על השם פותחת את התיקייה (מספרי העבודות), ו"+ עבודה" פותחת עבודה חדשה אצלו</small>
+        {regulars.length?regulars.map(f=>{const n=inFolder(f).filter(isPending).length;return (
+          <div key={f.id} className="tpl-item" style={{display:'flex',alignItems:'center',gap:6}}>
+            <button className="btn btn-ghost btn-sm" style={{flex:1,textAlign:'start'}} onClick={()=>setOpen(f.id)} title="פתיחת התיקייה: העבודות לפי מספר עבודה">📂 {f.name}{n?` · ⏳ ${n}`:''}</button>
+            <button className="btn btn-primary btn-sm" onClick={()=>setAdding({folder:f.id})}>+ עבודה</button>
+          </div>);})
+          :<p className="hint">עוד אין לקוחות קבועים. כשמעלים דף ייצוא חדש בהגדרות, נוצרת אוטומטית תיקייה ללקוח.</p>}
       </aside>
     </div>
   );

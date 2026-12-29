@@ -9,7 +9,7 @@ import {assignKnown} from '../lib/speakers.js';
 import {fmtTime,dateFromName,timeFromName} from '../lib/doc.js';
 import {isListField} from '../lib/people.js';
 import {inheritedVars} from '../lib/fields.js';
-import {foldersOf,newFolderId,rememberLists} from '../lib/folders.js';
+import {foldersOf,newFolderId,rememberLists,missingClientJob} from '../lib/folders.js';
 import {listTemplates} from '../lib/templates.js';
 import FieldsForm,{useTemplateFields} from './FieldsForm.js';
 import {useRowListen,RowListenBtn} from './RowListen.js';
@@ -217,6 +217,7 @@ export function NewWork({rules,settings,setSettings,folderId,pending,jobNos,onCr
   }
 
   async function go(){
+    const miss=missingClientJob(folder,jobNo);if(miss){setErr(miss);return;}
     const scratch=!raw.trim();
     if(scratch&&!audio){setErr('צריך להדביק את הפלט של תוכנת התמלול, או לפתוח הקלטה (בשלב 2) כדי לתמלל מההתחלה.');return;}
     setBusy(true);setErr('');
@@ -256,11 +257,11 @@ export function NewWork({rules,settings,setSettings,folderId,pending,jobNos,onCr
           {(queue.length>0||done>0)&&<p className="hint" style={{background:'#eef6ff',padding:'6px 10px',borderRadius:8}}><b>הקלטה {done+1} מתוך {done+1+queue.length}.</b> {queue.length?`אחרי "עיבוד ופתיחת מסך העבודה" נשמרת העבודה בתיקייה ונטענת ההקלטה הבאה (${queue[0].file.name}), עם אותם דוברים. התמליל והתאריך מתחילים מחדש.`:'זו ההקלטה האחרונה. אחרי העיבוד היא נפתחת במסך העבודה, והקודמות מחכות בתיקייה.'}</p>}
           <p className="hint">אפשר לבחור כמה הקלטות בבת אחת בלחיצה על "פתיחת הקלטה". ההקלטה נשארת במחשב שלך ומתנגנת בדפדפן. שם הקובץ ואורך ההקלטה נלקחים ממנה, וגם התאריך, אם הוא כתוב בשם הקובץ.</p>
           <div className="fields">
-            <div><label>תיקייה</label><select value={folder} onChange={e=>{if(e.target.value==='__new')newFolder();else chooseFolder(e.target.value);}}>
-              <option value="">בלי תיקייה</option>{folders.map(f=><option key={f.id} value={f.id}>{f.name}{f.order?' · '+f.order:''}</option>)}
+            <div><label>לקוח (תיקייה) *</label><select value={folder} onChange={e=>{if(e.target.value==='__new')newFolder();else chooseFolder(e.target.value);}}>
+              <option value="" disabled>בחרי לקוח...</option>{folders.map(f=><option key={f.id} value={f.id}>{f.name}{f.order?' · '+f.order:''}</option>)}
               <option value="__new">+ תיקייה חדשה...</option></select>
               {fo&&<small className="hint" style={{display:'block',margin:'4px 0 0'}}>{folderSummary(fo,nwTpls,settings)}</small>}</div>
-            <div><label>מספר עבודה</label><input type="text" list="jobNosList" value={jobNo} onChange={e=>setJobNo(e.target.value)} placeholder="למשל 4512"/>
+            <div><label>מספר עבודה *</label><input type="text" list="jobNosList" value={jobNo} onChange={e=>setJobNo(e.target.value)} placeholder="למשל 4512"/>
               <datalist id="jobNosList">{(jobNos||[]).map(j=><option key={j} value={j}/>)}</datalist></div>
             <div><label>שם העבודה</label><input type="text" value={name} onChange={e=>setName(e.target.value)}/></div>
             {fo?<div><label>מספר הזמנה (מהתיקייה)</label><input type="text" value={fo.order||''} disabled/></div>
@@ -364,7 +365,7 @@ export function NewWork({rules,settings,setSettings,folderId,pending,jobNos,onCr
               </tr>))}
           </tbody></table>}
           <div className="row">
-            <button className="btn btn-run" onClick={()=>{if(!raw.trim()&&!audio){go();return;}setErr('');setShowSum(true);}} disabled={busy}>{busy?'מעבדת...':!raw.trim()&&audio?'פתיחת מסך העבודה לתמלול מההתחלה':'עיבוד ופתיחת מסך העבודה'}</button>
+            <button className="btn btn-run" onClick={()=>{const miss=missingClientJob(folder,jobNo);if(miss){setErr(miss);return;}if(!raw.trim()&&!audio){go();return;}setErr('');setShowSum(true);}} disabled={busy}>{busy?'מעבדת...':!raw.trim()&&audio?'פתיחת מסך העבודה לתמלול מההתחלה':'עיבוד ופתיחת מסך העבודה'}</button>
           </div>
           {onCancel&&<div className="row"><button className="btn btn-ghost btn-sm" onClick={onCancel}>חזרה לרשימת העבודות</button></div>}
           {err&&<p className="err">{err}</p>}
