@@ -605,7 +605,7 @@ body:has(.home2){background:#f6f4ef}
 #editor b.sp[data-num]::before{content:attr(data-num) " · ";font-weight:400;opacity:.75;font-size:.85em}
 
 /* סרטון צף וחלק עליון גמיש */
-.vfloat{position:fixed;z-index:55;background:#000;border:1px solid #ffffff55;border-radius:10px;box-shadow:0 8px 30px rgba(0,0,0,.4);overflow:hidden;min-width:120px}
+.vfloat{position:fixed;z-index:75;background:#000;border:1px solid #ffffff55;border-radius:10px;box-shadow:0 8px 30px rgba(0,0,0,.4);overflow:hidden;min-width:120px}
 .vfloat.off{display:none}
 .vfloat-h{display:flex;align-items:center;justify-content:space-between;gap:6px;height:26px;box-sizing:border-box;white-space:nowrap;overflow:hidden;background:#1d5a5a;color:#fff;font-size:.8rem;padding:3px 10px;cursor:move;touch-action:none;user-select:none}
 .vfloat .pl-video{display:block;width:100%;height:auto;max-height:none;margin:0;border-radius:0}
