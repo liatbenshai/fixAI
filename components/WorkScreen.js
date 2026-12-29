@@ -1,6 +1,7 @@
 'use client';
 import { hiSupported, setHilite, wordRangeAt } from '../lib/wordHilite';
 import {useEffect,useRef,useState,useCallback,useMemo} from 'react';
+import {createPortal} from 'react-dom';
 import {readParas,learnEdits,previewLearning,fmtTime,withCodes,headingOf,isNoteText} from '../lib/doc.js';
 import {markTexts} from '../lib/prefix.js';
 import {parseLines,tsSeconds,setRepeatKeep,repeatKeepList} from '../lib/engine.js';
@@ -597,6 +598,8 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
       const b=nb(ev);setVBox(null);setPlayerP({vx:b.x,vy:b.y,vw:b.w});};
     addEventListener('pointermove',mv);addEventListener('pointerup',up);
   }
+  // החלון הצף מצויר ישירות ב-body: אחרת הוא נתקע בתוך החלק העליון (זום/שכבות) ונחבא מתחת לסרגל העליון
+  const portalTo=el=>typeof document==='undefined'?null:createPortal(el,document.body);
   const VH=26;   // גובה כותרת החלון הצף
   const vAspect=()=>{const m=au.current;return m&&m.videoWidth&&m.videoHeight?m.videoWidth/m.videoHeight:16/9;};
   const vMaxW=()=>Math.max(120,Math.min(innerWidth-8,(innerHeight-8-VH)*vAspect()));
@@ -1232,7 +1235,7 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
         setRate={v=>setSettings({player:{...(settings.player||{}),rate:v}})} isVideo={isVid&&!noPic} videoSize={vsize} hideVideo={!!P.hideVideo}
         setVideo={patch=>setSettings({player:{...(settings.player||{}),...patch,...(patch.videoSize?{vw:0}:{})}})} seekTo={seekTo} err={err} onRange={setRange}
         tracksUi={<TracksBar tr={tr} pt={src?pt:null} onAlign={alignPartText} mainName={file&&file.name} mainDur={dur}/>}>
-        {isVid?<div className={'vfloat'+((noPic||P.hideVideo)?' off':'')} style={{left:vbox.x,top:vbox.y,width:vbox.w}}>
+        {isVid?portalTo(<div className={'vfloat'+((noPic||P.hideVideo||focusOn)?' off':'')} style={{left:vbox.x,top:vbox.y,width:vbox.w}}>
           <div className="vfloat-h" onPointerDown={dragVid} title="גוררים מכאן כדי להזיז את הסרטון">
             <span>🎬 סרטון</span>
             <span className="vfloat-b">
@@ -1257,7 +1260,7 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
           <div className="vrs vrs-nw" onPointerDown={resizeVid('nw')}/>
           <div className="vrs vrs-se" onPointerDown={resizeVid('se')}/>
           <div className="vrs vrs-sw" onPointerDown={resizeVid('sw')}/>
-        </div>:
+        </div>):
         <Media ref={au} src={tr.activeUrl||pt.partUrl||src||undefined} onEnded={pt.onEnded} preload="auto" {...vprops} onTimeUpdate={onTime} onPlay={()=>setPlaying(true)} onPause={()=>{setPlaying(false);setTimeout(()=>savePos(true),50);}}
           onLoadedMetadata={e=>{if(e.target.videoWidth===0&&isVid)setNoPic(true);if(isFinite(e.target.duration)){setDur(e.target.duration);audioMeta(e.target.duration);}e.target.preservesPitch=true;e.target.playbackRate=effectiveRate(Pref.current);timesCache.current=null;
             if(!audioRestored.current){audioRestored.current=true;const lp=lastPosOf();if(lp&&lp.t&&lp.t<(e.target.duration||1e9))e.target.currentTime=lp.t;{const rs=rangesNow();if(rs.length)e.target.currentTime=snapToRanges(rs,e.target.currentTime,1,e.target.duration||0);}}}}
