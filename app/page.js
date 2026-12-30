@@ -3,7 +3,8 @@ import InstallButton from '../components/InstallButton.js';
 import UpdateBanner from '../components/UpdateBanner.js';
 import LearnReviewHost from '../components/LearnReviewHost.js';
 import {useEffect,useState,useCallback,useRef} from 'react';
-import {sb,loadRules,loadSettings,saveSettings,getWork,updateWork,workStamp} from '../lib/db.js';
+import {sb,loadRules,loadSettings,saveSettings,getWork,updateWork,workStamp,deleteRules} from '../lib/db.js';
+import {staleInert} from '../lib/ruleCleanup.js';
 import {DEFAULT_KW,OLD_DEFAULT_KW,setRepeatKeep} from '../lib/engine.js';
 import {cleanLearnedAfter} from '../lib/numbers.js';
 import {DEFAULT_LEARN} from '../lib/learn.js';
@@ -84,6 +85,20 @@ export default function Home(){
     }).catch(e=>setLoadErr(e.message));
   // eslint-disable-next-line
   },[session,refreshRules]);
+
+  // ניקוי אוטומטי, פעם ביום: תיקונים חד-פעמיים שלא חזרו חודש נמחקים מהזיכרון (לא נוגע בכללים ידניים או פעילים)
+  useEffect(()=>{
+    if(!session||!rules.length||!settings)return;
+    try{
+      const day=new Date().toISOString().slice(0,10);
+      if(localStorage.getItem('fixai.purge')===day)return;
+      localStorage.setItem('fixai.purge',day);
+      const th={...DEFAULT_LEARN,...Object.fromEntries(['autoConf','autoMin','flagConf'].filter(k=>settings[k]!=null).map(k=>[k,+settings[k]]))};
+      const dead=staleInert(rules,th);
+      if(dead.length)deleteRules(dead.map(r=>r.id)).then(()=>refreshRules()).catch(()=>{});
+    }catch(e){}
+  // eslint-disable-next-line
+  },[session,rules.length>0,!!settings]);
 
   // חריגים לכלל הפסיק בין מילים זהות: זמינים לכל המנוע מיד
   useEffect(()=>{setRepeatKeep(settings);},[settings&&settings.repeatKeepAll,settings&&settings.repeatKeep]);
