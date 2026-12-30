@@ -44,6 +44,7 @@ import CrossFix from './work/CrossFix.js';
 import {fixesFromEdits,mergeFixes} from '../lib/crossFix.js';
 import NameSpeaker from './work/NameSpeaker.js';
 import FixSpeakerRun from './work/FixSpeakerRun.js';
+import SimilarFix from './work/SimilarFix.js';
 import VoiceIdRun from './work/VoiceIdRun.js';
 import {useVoiceId} from './work/speakers/useVoiceId.js';
 import SectionsPanel from './work/SectionsPanel.js';
@@ -803,7 +804,7 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
     else spAction(i,v);
   };
   const {vid,openVoiceId,runVoiceId,closeVoiceId,applyVoiceId,jumpVoiceId}=useVoiceId({ed,file,dur,getCur:()=>{const x=a();return x&&x.currentTime;},ensureSpeaker,snapSp,recount,dirty,setMsg});
-  const {fix,openFix,closeFix,applyFix}=useFixBack({ed,ensureSpeaker,snapSp,recount,dirty,setMsg,refreshSamples});
+  const {fix,openFix,closeFix,applyFix,similar,applySimilar,closeSimilar}=useFixBack({ed,ensureSpeaker,snapSp,recount,dirty,setMsg,refreshSamples});
   // כל מי שהוקלד כמשתתף (דוברי הלקוח, נוכחים, משתתפים...) מופיע ברשימת הדוברים, גם אם המערכת לא זיהתה שדיבר
   useEffect(()=>{
     const add=missingAttendees(settings,work,spRef.current);if(!add.length)return;
@@ -1338,6 +1339,7 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
         {recOpen&&<RecorderPages workId={work.id} pos={m0.recPos} done={m0.recDone} speakers={speakers} numOf={numOf} box={P.recBox} onBox={b=>setPlayerP({recBox:b})} onMark={markRec} onClose={()=>setRecOpen(false)}/>}
         {acPop.el}{teach.el}{note.el}{fcheck.el}
         {vid&&<VoiceIdRun vid={vid} file={file} onBeforePlay={()=>{const x=a();if(x&&x.pause)x.pause();}} onRun={runVoiceId} onApply={applyVoiceId} onJump={jumpVoiceId} onClose={closeVoiceId}/>}
+        {similar&&<SimilarFix name={similar.name} lines={similar.lines} onApply={applySimilar} onClose={closeSimilar}/>}
         {fix&&<FixSpeakerRun lines={fix.lines} speakers={speakers} onApply={applyFix} onClose={closeFix}/>}
         {nameAsk&&<NameSpeaker cur={nameAsk.cur} add={nameAsk.add} speakers={speakers} roster={roster} onAll={nameAll} onThis={nameThis} onAdd={nameAdd} onClose={closeName}/>}
         {verbPlan&&<ApplyRules plan={verbPlan} onApply={applyVerbs} onClose={()=>setVerbPlan(null)} title="התאמת גוף בפעלים"
