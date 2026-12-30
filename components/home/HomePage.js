@@ -99,7 +99,7 @@ export default function HomePage({rules,settings,setSettings,refreshRules,curren
   const move=(w,fid)=>setMeta(w,{folder:fid||null});
   // עבודה ממתינה: נפתחת בלחיצה אחת בתוך התיקייה, ומופיעה בה עד שמעלים לה תמלול
   async function addPending(f){
-    if(!pj||(!pj.jobNo.trim()&&!pj.name.trim())){setErr('כתבי מספר עבודה או שם.');return;}
+    if(!pj||!pj.jobNo.trim()){setErr('כתבי מספר עבודה. אין עבודה בלי מספר.');return;}
     setErr('');
     try{const w=await createWork(pendingWork(f,pj));setWorks(ws=>[w,...ws]);setPj(null);setMsg(`"${w.name}" נוספה לתיקייה וממתינה לתמלול.`);}
     catch(e){setErr(e.message);}
@@ -133,7 +133,7 @@ export default function HomePage({rules,settings,setSettings,refreshRules,curren
             {f&&<button className="btn btn-danger btn-sm" onClick={()=>delFolder(f)}>מחיקת התיקייה</button>}
           </div>
           {pj&&<div className="row folder-form" style={{marginTop:0}}>
-            <input className="search" style={{flex:1,minWidth:120}} placeholder="מספר עבודה" value={pj.jobNo} autoFocus onChange={e=>setPj({...pj,jobNo:e.target.value})}
+            <input className="search" style={{flex:1,minWidth:120}} placeholder="מספר עבודה *" value={pj.jobNo} autoFocus onChange={e=>setPj({...pj,jobNo:e.target.value})}
               onKeyDown={e=>{if(e.key==='Enter')addPending(f);}}/>
             <input className="search" style={{flex:2,minWidth:160}} placeholder="שם (לא חובה)" value={pj.name} onChange={e=>setPj({...pj,name:e.target.value})}
               onKeyDown={e=>{if(e.key==='Enter')addPending(f);}}/>
@@ -143,6 +143,7 @@ export default function HomePage({rules,settings,setSettings,refreshRules,curren
           </div>}
           {msg&&<p className="hint" style={{color:'var(--primary-dark)'}}>{msg}</p>}
           {err&&<p className="err">{err}</p>}
+          <datalist id="jobNosAll">{jobNos.map(j=><option key={j} value={j}/>)}</datalist>
           {(list.length>0||doneList.length>0)&&<div className="row" style={{marginTop:0,marginBottom:8}}>
             <input className="search" style={{maxWidth:220}} placeholder="חיפוש לפי מספר עבודה או שם" value={q} onChange={e=>setQ(e.target.value)}/>
             {doneList.length>0&&<label className="due-in"><input type="checkbox" checked={showDone} onChange={e=>setShowDone(e.target.checked)}/> גם עבודות שהסתיימו ({doneList.length}, נשמרות 30 יום)</label>}
@@ -161,7 +162,7 @@ export default function HomePage({rules,settings,setSettings,refreshRules,curren
                 </td>
               </tr>):(
               <tr key={w.id} className={w.id===currentId?'cur':''}>
-                <td><b style={{fontWeight:500}}>{w.name}</b>{m.audioName&&<small className="cnt" style={{display:'block'}}>{m.audioName}</small>}</td>
+                <td><b style={{fontWeight:500}}>{w.name}</b>{!jobNoOf(w)&&<input className="search" style={{display:'block',maxWidth:130,marginTop:3}} placeholder="הוסיפי מספר עבודה" list="jobNosAll" onKeyDown={e=>{if(e.key==='Enter')e.target.blur();}} onBlur={e=>{const v=e.target.value.trim();if(v)setMeta(w,{jobNo:v});}}/>}{m.audioName&&<small className="cnt" style={{display:'block'}}>{m.audioName}</small>}</td>
                 <td className="cnt">{m.fLen||''}</td>
                 <td className="pct-cell"><Bar pct={p}/><small>{p==null?'—':p+'%'}</small></td>
                 <td className="cnt">{remainSec(w)==null?'—':fmtTime(remainSec(w),true)}</td>
@@ -199,7 +200,7 @@ export default function HomePage({rules,settings,setSettings,refreshRules,curren
   const remainAll=stats.reduce((a,s)=>a+s.remain,0);
   const flagsAll=stats.reduce((a,s)=>a+s.flags,0);
   // תבנית -> התיקייה הראשונה שמשתמשת בה (כך העבודה החדשה מקבלת את ההגדרות של הלקוח)
-  const regulars=folders.filter(isRegular);
+  const regulars=folders.filter(f=>isRegular(f)&&!f.hideHome);
   const tile=({f,list},i)=>{
     const st=stats[busyT.findIndex(t=>t.f===f)];const key=f?f.id:NONE;
     const d=dueInfo(st.due);const cls=d?d.cls:'';
@@ -258,10 +259,16 @@ export default function HomePage({rules,settings,setSettings,refreshRules,curren
       <aside className="card home-tpl">
         <h3>הלקוחות הקבועים</h3>
         <small className="hint">לקוחות עם דף ייצוא משלהם. לחיצה על השם פותחת את התיקייה (מספרי העבודות), ו"+ עבודה" פותחת עבודה חדשה אצלו</small>
-        {regulars.length?regulars.map(f=>{const n=inFolder(f).filter(isPending).length;return (
-          <div key={f.id} className="tpl-item" style={{display:'flex',alignItems:'center',gap:6}}>
-            <button className="btn btn-ghost btn-sm" style={{flex:1,textAlign:'start'}} onClick={()=>setOpen(f.id)} title="פתיחת התיקייה: העבודות לפי מספר עבודה">📂 {f.name}{n?` · ⏳ ${n}`:''}</button>
-            <button className="btn btn-primary btn-sm" onClick={()=>setAdding({folder:f.id})}>+ עבודה</button>
+        {regulars.length?regulars.map(f=>{const act=inFolder(f);const n=act.filter(isPending).length;const jn=jobNosOf(act);return (
+          <div key={f.id} className="tpl-item">
+            <div style={{display:'flex',alignItems:'center',gap:6}}>
+              <button className="btn btn-ghost btn-sm" style={{flex:1,textAlign:'start'}} onClick={()=>{setQ('');setOpen(f.id);}} title="פתיחת התיקייה: העבודות לפי מספר עבודה">📂 {f.name}{n?` · ⏳ ${n}`:''}</button>
+              <button className="btn btn-primary btn-sm" onClick={()=>setAdding({folder:f.id})}>+ עבודה</button>
+            </div>
+            {jn.length>0&&<div style={{display:'flex',flexWrap:'wrap',gap:4,margin:'4px 6px 6px'}}>
+              {jn.slice(0,8).map(j=><button key={j} className="btn btn-ghost btn-sm" style={{padding:'1px 8px'}} onClick={()=>{setQ(j);setOpen(f.id);}} title="פתיחת מספר העבודה הזה">#{j}</button>)}
+              {jn.length>8&&<small className="cnt">+{jn.length-8}</small>}
+            </div>}
           </div>);})
           :<p className="hint">עוד אין לקוחות קבועים. כשמעלים דף ייצוא חדש בהגדרות, נוצרת אוטומטית תיקייה ללקוח.</p>}
       </aside>
