@@ -96,6 +96,7 @@ function TypingCard({settings,setSettings}){
         <input type="text" dir="rtl" style={{width:'100%'}} defaultValue={visualOf(settings).format}
           onBlur={e=>{const v=e.target.value.trim();setSettings({visual:{...visualOf(settings),format:v.includes('{טקסט}')?v:DEFAULT_VISUAL.format}});if(!v.includes('{טקסט}'))e.target.value=DEFAULT_VISUAL.format;}}/></label>
       <label className="opt"><input type="checkbox" checked={visualOf(settings).pause} onChange={e=>setSettings({visual:{...visualOf(settings),pause:e.target.checked}})}/><span>לעצור את ההשמעה בזמן הקלדת ההערה ולהמשיך אחריה</span></label>
+      <label className="opt"><input type="checkbox" checked={settings.autoHeb!==false} onChange={e=>setSettings({autoHeb:e.target.checked})}/><span>בדיקת עברית אוטומטית של Claude (כתיב, התאמת מין לפי הדובר, לפי סוג השיחה) כשפותחים תמליל AI חדש. עולה פחות מחצי דולר לשעת הקלטה</span></label>
     </div>
   );
 }
