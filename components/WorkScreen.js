@@ -1335,7 +1335,7 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
       </div>
         {recOpen&&<RecorderPages workId={work.id} pos={m0.recPos} done={m0.recDone} speakers={speakers} numOf={numOf} box={P.recBox} onBox={b=>setPlayerP({recBox:b})} onMark={markRec} onClose={()=>setRecOpen(false)}/>}
         {acPop.el}{teach.el}{note.el}{fcheck.el}
-        {vid&&<VoiceIdRun vid={vid} onRun={runVoiceId} onApply={applyVoiceId} onClose={closeVoiceId}/>}
+        {vid&&<VoiceIdRun vid={vid} file={file} onBeforePlay={()=>{const x=a();if(x&&x.pause)x.pause();}} onRun={runVoiceId} onApply={applyVoiceId} onClose={closeVoiceId}/>}
         {fix&&<FixSpeakerRun lines={fix.lines} speakers={speakers} onApply={applyFix} onClose={closeFix}/>}
         {nameAsk&&<NameSpeaker cur={nameAsk.cur} add={nameAsk.add} speakers={speakers} roster={roster} onAll={nameAll} onThis={nameThis} onAdd={nameAdd} onClose={closeName}/>}
         {verbPlan&&<ApplyRules plan={verbPlan} onApply={applyVerbs} onClose={()=>setVerbPlan(null)} title="התאמת גוף בפעלים"
