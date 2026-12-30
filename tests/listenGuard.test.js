@@ -29,3 +29,10 @@ test('הממשק עדיין מציג את כפתורי השמיעה והאישו
   assert.match(rs,/שמיעת 10 שניות/);
   assert.match(rs,/זה \{i\.name\}, לאשר/);
 });
+
+test('גם פסקאות שהזיהוי החכם לא בטוח בהן ניתנות לשמיעה בסיכום', () => {
+  const nw=fs.readFileSync(new URL('../components/NewWork.js',import.meta.url),'utf8');
+  const rs=fs.readFileSync(new URL('../components/RecSummary.js',import.meta.url),'utf8');
+  assert.match(nw,/smartCheck=\{smartSum&&smartSum\.check\}/);
+  assert.match(rs,/smartCheck\.slice\(0,15\)/);
+});

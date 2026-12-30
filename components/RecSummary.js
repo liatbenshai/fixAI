@@ -6,7 +6,7 @@ import {fmtTime} from '../lib/doc.js';
 /* סיכום ההקלטה לפני שמתחילים: אורך, דוברים, מי מהרשימה נשמע ומי חסר.
    כל בעיה באה עם פתרון בלחיצה (שמיעת 10 שניות ובחירת מי זה, הוספה לרשימה, סימון כנעדר, העברה לתיקייה).
    מה שאי אפשר לפתור בלחיצה מופיע בנפרד, "דורש החלטה שלך". */
-export default function RecSummary({raw,rows,names,prevNames,duration,folders,folderId,absent,audioFile,busy,onGo,onBack,onPick,onAddName,onAbsent,onFolder}){
+export default function RecSummary({raw,rows,names,prevNames,duration,folders,folderId,absent,audioFile,smartCheck,busy,onGo,onBack,onPick,onAddName,onAbsent,onFolder}){
   const s=recSummary({raw,rows,names,prevNames,duration,folders,folderId,absent});
   const [done,setDone]=useState({});      // issue id -> מה נעשה, כדי שהשורה תישאר ותראה "טופל"
   const [typed,setTyped]=useState({});
@@ -70,6 +70,10 @@ export default function RecSummary({raw,rows,names,prevNames,duration,folders,fo
             {hasRaw&&<tr><th>נזכרו בטקסט בלבד</th><td>{L(s.mentioned)}</td></tr>}
             {hasRaw&&<tr><th>חסרים</th><td style={s.missing.length?{color:'#b3261e'}:null}>{L(s.missing)}{s.absentMarked.length>0&&<small className="cnt"> · סומנו כנעדרים: {L(s.absentMarked)}</small>}</td></tr>}</>}
         </tbody></table>
+        {smartCheck&&smartCheck.length>0&&<div style={{marginTop:10}}><b>פסקאות שזוהו בלא ודאות ({smartCheck.length})</b>
+          <ul className="rs-list">{smartCheck.slice(0,15).map((c,k)=>(<li key={k} className="rs-issue"><div>{c.who}{c.mixed?' (נראה ששניים מדברים)':''}{c.t!=null&&<small className="cnt"> · ב-{fmtTime(c.t,true)}</small>}{c.why&&<small className="cnt"> · {c.why}</small>}</div>
+            {c.t!=null&&<div className="rs-actions">{url?<button className="btn btn-sm" onClick={()=>play('sc'+k,{t:c.t,e:c.t+10})}>{now==='sc'+k?'עצירה':'שמיעת 10 שניות'}</button>:<small className="cnt" style={{color:'#b3261e'}}>כדי לשמוע: חזרה ופתיחת הקלטה בשלב 2.</small>}</div>}</li>))}</ul>
+          {smartCheck.length>15&&<small className="cnt">עוד {smartCheck.length-15} במסך העבודה.</small>}</div>}
         {s.fixable.length>0&&<div style={{marginTop:10}}><b>אפשר לפתור כאן</b>
           <ul className="rs-list">{s.fixable.map(i=>row(i,actions(i)))}</ul></div>}
         {s.decisions.length>0&&<div style={{marginTop:10}}><b>דורש החלטה שלך</b>

@@ -372,7 +372,7 @@ export function NewWork({rules,settings,setSettings,folderId,pending,jobNos,onCr
         </div>
       </div>
       {showSum&&<RecSummary raw={raw} rows={rows} names={names} prevNames={prevPeople.map(c=>c.name)} duration={audio?audio.duration:null} busy={busy}
-        folders={folders} folderId={folder} absent={absent} audioFile={audio?audio.file:null}
+        folders={folders} folderId={folder} absent={absent} audioFile={audio?audio.file:null} smartCheck={smartSum&&smartSum.check}
         onPick={pickName} onAddName={addNameFor} onAbsent={markAbsent} onFolder={moveToFolder}
         onGo={async()=>{await go();setShowSum(false);}} onBack={()=>setShowSum(false)}/>}
     </div>
