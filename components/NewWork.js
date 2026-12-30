@@ -83,6 +83,12 @@ export function NewWork({rules,settings,setSettings,folderId,pending,jobNos,onCr
     const d=await audioDuration(file);
     setAudio({file,handle,duration:d});
   }
+  // טעינת הקלטה רק להאזנה, מתוך חלון הסיכום או שלב 4 (בלי לגעת בשם, בתאריך ובשאר השדות)
+  async function attachAudio(file){
+    setAudio({file,handle:null,duration:null});
+    const d=await audioDuration(file);
+    setAudio({file,handle:null,duration:d});
+  }
   async function openAudio(){
     try{
       if(canPick()){
@@ -351,7 +357,7 @@ export function NewWork({rules,settings,setSettings,folderId,pending,jobNos,onCr
             {rows.map(r=>(
               <tr key={r.orig}>
                 <td style={{whiteSpace:'nowrap'}}>{r.orig}<small className="cnt" style={{display:'block'}}>{r.count} שורות</small></td>
-                <td className="ex" style={{maxWidth:200}}>{samples[r.orig]||''}<RowListenBtn id={r.orig} win={wins[r.orig]} L={listenL}/></td>
+                <td className="ex" style={{maxWidth:200}}>{samples[r.orig]||''}<RowListenBtn id={r.orig} win={wins[r.orig]} L={listenL} onPickAudio={attachAudio}/></td>
                 <td>
                   {names.length?
                     <select value={r.name} onChange={e=>pickName(r.orig,e.target.value)} className={r.name&&!manual[r.orig]?'suggested':''} style={{width:'100%'}}>
@@ -373,7 +379,7 @@ export function NewWork({rules,settings,setSettings,folderId,pending,jobNos,onCr
         </div>
       </div>
       {showSum&&<RecSummary raw={raw} rows={rows} names={names} prevNames={prevPeople.map(c=>c.name)} duration={audio?audio.duration:null} busy={busy}
-        folders={folders} folderId={folder} absent={absent} audioFile={audio?audio.file:null} smartCheck={smartSum&&smartSum.check}
+        folders={folders} folderId={folder} absent={absent} audioFile={audio?audio.file:null} onPickAudio={attachAudio} smartCheck={smartSum&&smartSum.check}
         onPick={pickName} onAddName={addNameFor} onAbsent={markAbsent} onFolder={moveToFolder}
         onGo={async()=>{await go();setShowSum(false);}} onBack={()=>setShowSum(false)}/>}
     </div>

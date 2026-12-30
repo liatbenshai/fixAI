@@ -26,7 +26,7 @@ test('הממשק עדיין מציג את כפתורי השמיעה והאישו
   assert.match(nw,/setShowSum\(true\)/);
   assert.match(nw,/<RowListenBtn/);
   assert.match(nw,/לאשר/);
-  assert.match(rs,/שמיעת 10 שניות/);
+  assert.match(rs,/ListenTargets/);
   assert.match(rs,/זה \{i\.name\}, לאשר/);
 });
 
@@ -35,4 +35,22 @@ test('גם פסקאות שהזיהוי החכם לא בטוח בהן ניתנו�
   const rs=fs.readFileSync(new URL('../components/RecSummary.js',import.meta.url),'utf8');
   assert.match(nw,/smartCheck=\{smartSum&&smartSum\.check\}/);
   assert.match(rs,/smartCheck\.slice\(0,15\)/);
+});
+
+test('כל שורה לא פתורה בסיכום מקבלת יעדי שמיעה, גם דובר חסר מהרשימה', () => {
+  const s=recSummary({raw,rows,names:[{name:'דני'},{name:'רות'}],duration:100});
+  const bad=s.fixable.filter(i=>['unnamed','weak','oneLine','absent'].includes(i.kind)&&!(i.listen&&i.listen.length));
+  assert.deepEqual(bad.map(i=>i.id),[]);
+  const ab=s.fixable.find(i=>i.kind==='absent');
+  assert.ok(ab&&ab.listen.length>0);
+  // כל יעד נושא קטע (או null, ואז הממשק מסביר, לא מעלים)
+  s.fixable.forEach(i=>(i.listen||[]).forEach(t=>assert.ok('win' in t&&t.id)));
+});
+
+test('שורת הבעיה מציגה את יעדי השמיעה תמיד, בלי תלות בסוג הבעיה ובלי הקלטה', () => {
+  const rs=fs.readFileSync(new URL('../components/RecSummary.js',import.meta.url),'utf8');
+  const rl=fs.readFileSync(new URL('../components/RowListen.js',import.meta.url),'utf8');
+  assert.match(rs,/<ListenTargets targets=\{i\.listen\}/);   // ב-row() עצמה, לא בכל סוג בנפרד
+  assert.match(rs,/onPickAudio=\{onPickAudio\}/);
+  assert.match(rl,/if\(!L\.can\)return[\s\S]*PickAudioBtn/);  // בלי הקלטה: כפתור טעינה, לא העלמה
 });
