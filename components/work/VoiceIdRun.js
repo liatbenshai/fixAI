@@ -1,10 +1,24 @@
 'use client';
 // חלון "זיהוי לפי קול": הסבר, התקדמות, ורשימת הצעות שמאשרים אחת אחת. שום דבר לא משתנה בלי אישור.
-import {useState} from 'react';
+import {useState,useRef,useEffect} from 'react';
 import {clock} from '../../lib/range.js';
-const MAX_WIN=2400;   // עד 40 דקות בבדיקה אחת
+const MAX_WIN=2400;
+const LISTEN=10;      // שניות האזנה לכל שורה   // עד 40 דקות בבדיקה אחת
 
-export default function VoiceIdRun({vid,onRun,onApply,onClose}){
+export default function VoiceIdRun({vid,file,onRun,onApply,onClose,onBeforePlay}){
+  // האזנה לשורה: נגן נפרד מהקובץ הפתוח, 10 שניות מזמן הפסקה. לחיצה נוספת עוצרת.
+  const au=useRef(null),url=useRef(null),stopT=useRef(null);
+  const [playing,setPlaying]=useState(-1);
+  const stop=()=>{clearTimeout(stopT.current);if(au.current)au.current.pause();setPlaying(-1);};
+  useEffect(()=>()=>{clearTimeout(stopT.current);if(au.current)au.current.pause();if(url.current)URL.revokeObjectURL(url.current);},[]);
+  function listen(k,t){
+    if(playing===k){stop();return;}
+    if(!file)return;
+    stop();onBeforePlay&&onBeforePlay();
+    if(!au.current){url.current=URL.createObjectURL(file);au.current=new Audio(url.current);au.current.onended=()=>setPlaying(-1);}
+    const a=au.current,go=()=>{a.currentTime=Math.max(0,t);a.play().then(()=>{setPlaying(k);stopT.current=setTimeout(stop,LISTEN*1000);}).catch(()=>setPlaying(-1));};
+    a.readyState>=1?go():a.addEventListener('loadedmetadata',go,{once:true});
+  }
   const [sel,setSel]=useState(new Set());
   const toggle=k=>setSel(x=>{const y=new Set(x);y.has(k)?y.delete(k):y.add(k);return y;});
   const [fm,setFm]=useState(Math.floor((vid.from||0)/60)),[tm,setTm]=useState(vid.to>=1e9?'':Math.ceil((vid.to||0)/60));
@@ -36,6 +50,7 @@ export default function VoiceIdRun({vid,onRun,onApply,onClose}){
             <div className="fsr-list">{vid.diff.map((d,k)=>(
               <label key={k} className={'fsr-row'+(sel.has(k)?' on':'')}>
                 <input type="checkbox" checked={sel.has(k)} onChange={()=>toggle(k)}/>
+                {file&&<button type="button" className="btn btn-ghost btn-sm" title={`האזנה ל-${LISTEN} שניות מהפסקה`} onClick={e=>{e.preventDefault();listen(k,d.t);}}>{playing===k?'⏹':'▶'}</button>}
                 <b>{clock(d.t)}</b><span><s>{d.speaker}</s> ← <b>{d.best}</b> · {d.text}</span></label>))}</div>
             {vid.diff.length>0&&<div className="row" style={{marginTop:6}}>
               <button className="btn btn-ghost btn-sm" onClick={()=>setSel(new Set(vid.diff.map((_,k)=>k)))}>סימון הכול</button>
