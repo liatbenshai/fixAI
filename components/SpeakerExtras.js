@@ -6,6 +6,7 @@ import {TEMPLATES,templateOf} from '../lib/convTemplates.js';
 import {readRecorderXlsx} from '../lib/recorderSheet.js';
 import {runSmart,applyToRaw,rowsForPeople,peopleOf} from '../lib/smartSpeakers.js';
 import {habitsForPrompt} from '../lib/speakerLearn.js';
+import {fixesForPrompt} from '../lib/speakerFixes.js';
 
 /* ---------- סוג השיחה ורמזים חופשיים ---------- */
 export function ConvContext({ctx,setCtx,onAddRoles}){
@@ -91,7 +92,7 @@ export function RecorderSheetInput({sheet,setSheet,client,onPeople}){
 }
 
 /* ---------- זיהוי חכם עם Claude, ובדיקה של מה שהשתנה ---------- */
-export function SmartPanel({raw,client,ctx,sheet,folder,onApply,onUndo}){
+export function SmartPanel({raw,client,ctx,sheet,folder,spFixes,onApply,onUndo}){
   const [busy,setBusy]=useState('');const [err,setErr]=useState('');
   const [res,setRes]=useState(null);   // {assign, people, ...}
   const [orig,setOrig]=useState(null); // הפלט לפני הזיהוי
@@ -101,7 +102,7 @@ export function SmartPanel({raw,client,ctx,sheet,folder,onApply,onUndo}){
     setErr('');
     try{
       const src=orig??raw;
-      const r=await runSmart({raw:src,client,ctx,sheet,habits,folder:folder?folder.name:'',
+      const r=await runSmart({raw:src,client,ctx,sheet,habits,fixes:fixesForPrompt(spFixes,(client||[]).map(p=>(p.name||'').trim()).filter(Boolean)),folder:folder?folder.name:'',
         onStep:(d,t)=>setBusy(t>1?`מזהה... חלק ${Math.min(d+1,t)} מתוך ${t}`:'מזהה...')});
       setOrig(src);setRes(r);apply(src,r);
     }catch(x){setErr(x.message);}

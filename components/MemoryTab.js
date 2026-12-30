@@ -4,6 +4,7 @@ import {confidence,generalAction as ruleAction,ctxAction,ctxLabel,tokens} from '
 import {updateRule,deleteRule,addRules,loadRules,countJobs} from '../lib/db.js';
 import {triggerDL} from '../lib/files.js';
 import {listPunct} from '../lib/punct.js';
+import PatternsCard from './PatternsCard.js';
 
 const ACT={ctx:['b-off','רק לפי הקשר'],auto:['b-auto','מתקן אוטומטית'],flag:['b-flag','מסמן לבדיקה'],off:['b-off','עוד לומד'],manual:['b-manual','מילון קבוע']};
 const SRC={edit:'עריכה',pair:'זוג קבצים',manual:'ידני',foreign:'שיבוש שפה',context:'ידני לפי הקשר'};
@@ -113,6 +114,7 @@ export default function MemoryTab({rules,settings,setSettings,refreshRules}){
         </div>
         {err&&<p className="err">{err}</p>}
       </div>
+      <PatternsCard rules={rules} refreshRules={refreshRules}/>
 
       <div className="card">
         <h2>הוספת תיקון ידני</h2>

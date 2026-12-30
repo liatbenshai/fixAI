@@ -87,6 +87,7 @@ agenda: if the sheets list the meeting agenda (סדר יום), copy each item as
     if(body.folder)parts.push(`Client / folder: ${body.folder}`);
     parts.push('People (number. name - role):\n'+peopleText(people));
     if(body.habits&&body.habits.length)parts.push('Speaking habits learned from earlier recordings of this client (a weak hint only: never enough on its own to assign a person):\n'+body.habits.map(h=>`${h.name}: ${h.phrases.join(' | ')}`).join('\n'));
+    if(body.fixes&&body.fixes.length)parts.push('Mistakes of earlier identification passes that the transcriber corrected (learn the pattern, such as which phrasing or topic belonged to whom; never copy a name without evidence in the paragraph itself):\n'+body.fixes.slice(0,25).join('\n'));
     if(body.labelStats)parts.push('So far in this recording, software labels went to: '+body.labelStats);
     if(body.before&&body.before.length)parts.push('Paragraphs just before this part (already decided, for context only):\n'+body.before.map(l=>`[${l.who}] ${l.text}`).join('\n'));
     if(body.anchors&&body.anchors.length)parts.push('Recorder sheet anchors:\n'+body.anchors.map(a=>`paragraph ${a.i}: ${a.name}${a.mid?' (starts mid paragraph)':''}${a.ver?' [VERIFIED BY THE TRANSCRIBER, FINAL]':''} - wrote "${a.words}"`).join('\n'));
