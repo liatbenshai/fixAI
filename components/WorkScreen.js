@@ -813,7 +813,15 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
     spRef.current=next;setSpeakers(next);dirty();
   // eslint-disable-next-line
   },[settings.folders,work.meta&&work.meta.client,work.meta&&work.meta.vars,kind]);
+  const autoHebRef=useRef(false);
   const {rulesPlan, setRulesPlan, rulesUndo, canUndoRules, setCanUndoRules, openRules, verbPlan, setVerbPlan, openVerbs, applyVerbs, applyRules, spellPlan, setSpellPlan, spellBusy, openSpell, punctPlan, setPunctPlan, openPunct, applyPunct, applySpell, undoRules}=useApplyPlans({ed,flush,rules,settings,work,kind,spRef,recount,dirty,setMsg});
+  // תמליל AI חדש: בדיקת עברית אוטומטית עם הקשר (כתיב, התאמת מין לפי הדובר). רצה פעם אחת לעבודה, ומציגה רשימה לאישור
+  useEffect(()=>{
+    if(autoHebRef.current||settings.autoHeb===false||work.status==='done'||!(work.raw||'').trim()||(work.meta||{}).autoHeb)return;
+    const t=setTimeout(()=>{if(!ed.current||autoHebRef.current)return;autoHebRef.current=true;onSave({meta:{...(workR.current.meta||{}),autoHeb:true}}).catch(()=>{});openSpell();},2000);
+    return ()=>clearTimeout(t);
+  // eslint-disable-next-line
+  },[work.id]);
   /* ---------- זיהוי דוברים מחדש (Claude) ---------- */
   const [smartOpen,setSmartOpen]=useState(false);
   // דפי מקליט: חלון צף עם הדפים המקוריים, סימון מקום, ומספר כל דובר בדפים

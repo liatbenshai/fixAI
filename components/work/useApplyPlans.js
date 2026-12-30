@@ -3,6 +3,7 @@ import {loadDict} from '../../lib/hebDict.js';
 import {planRules,applyPlan} from '../../lib/applyRules.js';
 import {checkSpelling} from '../../lib/spell.js';
 import {ctxExample} from '../../lib/learn.js';
+import {folderOf} from '../../lib/folders.js';
 import {planPunct} from '../../lib/punct.js';
 import {punctRulesOf,spellAsRules} from '../../lib/textRules.js';
 
@@ -38,7 +39,9 @@ export function useApplyPlans({ed,flush,rules,settings,work,kind,spRef,recount,d
     flush();setSpellBusy('בודק...');
     try{
       const names=spRef.current.map(s=>s.full||s.name).filter(Boolean);
-      const ctx=[work.meta&&work.meta.ctx&&work.meta.ctx.type,work.meta&&work.meta.ctx&&work.meta.ctx.notes].filter(Boolean).join('. ');
+      const fo=folderOf(settings,work);const mc=(work.meta&&work.meta.ctx)||{};
+      const ctx=[mc.type||(fo&&fo.ctxType),fo&&fo.name?'client: '+fo.name:'',work.meta&&work.meta.meetingType?'type: '+work.meta.meetingType:'',kind==='meeting'?'a meeting':'',mc.notes,fo&&fo.note].filter(Boolean).join('. ');
+      const genders=Object.fromEntries(spRef.current.filter(s=>s.gender).map(s=>[s.name,s.gender]));
       // תיקונים לפי הקשר ומילים תקינות בהקשר: Claude מקבל אותם כדוגמאות, וכך מבין מה תלוי בהקשר
       const ctxTaught=[];
       rules.forEach(r=>Object.entries(r.contexts||{}).forEach(([k,c])=>{
@@ -47,7 +50,7 @@ export function useApplyPlans({ed,flush,rules,settings,work,kind,spRef,recount,d
       (settings.okCtx||[]).forEach(x=>ctxTaught.push('this is CORRECT as written, do not change: '+ctxExample(x.k,x.w)));
       const taught0=rules.filter(r=>r.right&&r.mode!=='off'&&(r.source==='manual'||r.mode==='always'||(r.fixed||0)>=2)).sort((a,b)=>(b.source==='manual')-(a.source==='manual')||(b.fixed||0)-(a.fixed||0)).slice(0,120).map(r=>r.wrong+' -> '+r.right);
       const taught=[...ctxTaught.slice(0,80),...taught0];
-      const {plan}=await checkSpelling(ed.current,{ctx,names,ok:settings.okWords||[],taught,onProgress:(a,b)=>setSpellBusy(`בודק ${a} מתוך ${b} פסקאות...`)});
+      const {plan}=await checkSpelling(ed.current,{ctx,names,genders,ok:settings.okWords||[],taught,onProgress:(a,b)=>setSpellBusy(`בודק ${a} מתוך ${b} פסקאות...`)});
       setSpellPlan(plan);
     }catch(e){setMsg('בדיקת הכתיב נכשלה: '+e.message);}
     setSpellBusy('');
