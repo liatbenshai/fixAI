@@ -1,6 +1,7 @@
 'use client';
 import InstallButton from '../components/InstallButton.js';
 import UpdateBanner from '../components/UpdateBanner.js';
+import LearnReviewHost from '../components/LearnReviewHost.js';
 import {useEffect,useState,useCallback,useRef} from 'react';
 import {sb,loadRules,loadSettings,saveSettings,getWork,updateWork,workStamp} from '../lib/db.js';
 import {DEFAULT_KW,OLD_DEFAULT_KW,setRepeatKeep} from '../lib/engine.js';
@@ -184,6 +185,7 @@ export default function Home(){
         <p>מנקה את הפלט של תוכנת התמלול, ולומד מכל תיקון שלך לזהות את הטעויות שלה מראש</p>
       </header>}
       <UpdateBanner/>
+      <LearnReviewHost/>
       <nav className="tabs">
         {T.filter(([k])=>MAIN_TABS.includes(k)).map(([k,l])=><button key={k} data-k={k} className={tab===k?'on':''} onClick={()=>setTab(k)}>{l}</button>)}
         {(()=>{const rest=T.filter(([k])=>!MAIN_TABS.includes(k));const cur=rest.find(([k])=>k===tab);
