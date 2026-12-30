@@ -10,7 +10,7 @@ import {buildDocxFromTemplate} from '../lib/template.js';
 import {readTextFile,triggerDL,OPTIONS} from '../lib/files.js';
 import {linesToHtml,withCodes} from '../lib/doc.js';
 import {autoCorrectAtCaret,isTrigger,useAutocorrect} from '../lib/autocorrect.js';
-import {folderOf,orderOf,baseName,rememberLists} from '../lib/folders.js';
+import {folderOf,orderOf,baseName,rememberLists,foldersOf,missingClientJob} from '../lib/folders.js';
 import {listTemplates,templateIdFor} from '../lib/templates.js';
 import {exportWord} from '../lib/export.js';
 import FieldsForm,{useTemplateFields} from './FieldsForm.js';
@@ -73,6 +73,8 @@ export default function FixTab({rules,settings,setSettings,refreshRules,work=nul
     const html=pv.current.innerHTML.replace(/ cur"/g,'"').replace(/ class="cur"/g,'');
     onSaveWork({html,meta:{...((workR.current&&workR.current.meta)||work.meta||{}),fName:m.fName,fNameEdited:fnEdited.current||(work.meta||{}).fNameEdited,fDate:m.fDate,fLen:m.fLen||(work.meta||{}).fLen,fYear:m.fYear,fOrder:m.fOrder}}).catch(e=>setMsg('השמירה נכשלה: '+e.message));
   };
+  // לקוח ומספר עבודה לעבודה קיימת (גם כשנפתחה מדף הלוגו או בלי תיקייה)
+  const saveClientJob=patch=>{if(!work||!onSaveWork)return;onSaveWork({meta:{...((workR.current&&workR.current.meta)||work.meta||{}),...patch}}).catch(e=>setMsg('השמירה נכשלה: '+e.message));};
   useEffect(()=>{const h=()=>{if(work){flushWork();setMsg('נשמר.');}};window.addEventListener('timlul-save',h);return()=>window.removeEventListener('timlul-save',h);});
   const schedWork=()=>{if(!work)return;clearTimeout(saveT.current);saveT.current=setTimeout(flushWork,1500);};
   useEffect(()=>{
@@ -320,6 +322,11 @@ export default function FixTab({rules,settings,setSettings,refreshRules,work=nul
               <option value="">{(()=>{const d=templateIdFor(settings,work?{...work,meta:{...(work.meta||{}),template:undefined}}:null);const t=tpls.find(x=>x.id===d);
                 return 'רגיל: '+(t?t.name:(d==='plain'||!d)&&!settings.template?'עיצוב פשוט':'דף לוגו');})()}</option>
               {tpls.map(t=><option key={t.id} value={t.id}>{t.name}</option>)}<option value="plain">עיצוב פשוט, בלי דף</option></select></div>
+            {work&&<div><label>לקוח (תיקייה) *</label><select value={(work.meta||{}).folder||''} onChange={e=>saveClientJob({folder:e.target.value||undefined})}>
+              <option value="">בחרי לקוח...</option>{foldersOf(settings).map(f=><option key={f.id} value={f.id}>{f.name}</option>)}</select></div>}
+            {work&&<div><label>מספר עבודה *</label><input type="text" key={work.id+':job'} defaultValue={(work.meta||{}).jobNo||''} placeholder="למשל 4512"
+              onBlur={e=>{const v=e.target.value.trim();if(v!==((work.meta||{}).jobNo||''))saveClientJob({jobNo:v||undefined});}}/>
+              {missingClientJob((work.meta||{}).folder,(work.meta||{}).jobNo)&&<small className="hint" style={{display:'block',color:'#b45309'}}>{missingClientJob((work.meta||{}).folder,(work.meta||{}).jobNo)}</small>}</div>}
             {[['fName','שם הקובץ'],['fOrder','מספר הזמנה'],['fDate','תאריך ההקלטה'],['fLen','אורך ההקלטה'],['fYear','שנת ההקלטה (לתאריכים)']].map(([k,l])=>{
               const fo=k==='fOrder'&&folderOf(settings,work);
               if(fo&&fo.order)return <div key={k}><label>{l} (מהתיקייה "{fo.name}")</label><input type="text" value={fo.order} disabled/></div>;
