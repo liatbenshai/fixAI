@@ -628,3 +628,7 @@ body:has(.home2){background:#f6f4ef}
 .vrs-ne,.vrs-sw{width:14px;height:14px;cursor:nesw-resize}.vrs-nw,.vrs-se{width:14px;height:14px;cursor:nwse-resize}
 .vrs-ne{top:0;right:0}.vrs-nw{top:0;left:0}.vrs-se{bottom:0;right:0}.vrs-sw{bottom:0;left:0}
 .vrs-se{background:linear-gradient(135deg,transparent 50%,#fff 50%,#fff 60%,transparent 60%,transparent 72%,#fff 72%,#fff 82%,transparent 82%)}
+.player .pl-zoom button.on{background:rgba(127,127,127,.25)}
+.sections-card .sec-agenda{margin:0 0 8px;padding:6px 8px;border:1px dashed currentColor;border-radius:8px}
+.sections-card .sec-agenda ul{margin:4px 0;padding:0;list-style:none}
+.sections-card .sec-agenda li{margin:2px 0}

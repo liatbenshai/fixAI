@@ -30,6 +30,7 @@ export default function PlayerBar({work,onRename,file,pedal,onConnectPedal,saved
           <button type="button" onClick={()=>onZoom(zoom-10)} aria-label="הקטנה">−</button>
           <button type="button" className="zv" onClick={()=>onZoom(100)} title="חזרה ל-100%">{zoom}%</button>
           <button type="button" onClick={()=>onZoom(zoom+10)} aria-label="הגדלה">+</button>
+          {onRec&&<button type="button" className={recOpen?'on':''} onClick={onRec} title="פתיחה וסגירה של דפי המקליט המקוריים, בחלון צף">📄 דפי מקליט</button>}
           <button type="button" onClick={()=>setFsOpen(o=>!o)} title="מה להציג במסך המלא" aria-expanded={fsOpen}>☰ מסך מלא: מה להציג</button>
         </div>
         {fsOpen&&<div className="pl-fshow" dir="rtl">

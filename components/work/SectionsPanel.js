@@ -5,11 +5,15 @@ import {useState} from 'react';
 
 const KINDS=[[1,'סעיף'],[3,'תת סעיף'],[2,'החלטה']];
 
-export default function SectionsPanel({heads,active,act,hasAudio}){
+export default function SectionsPanel({heads,active,act,hasAudio,agenda}){
   const [title,setTitle]=useState('');
   const [lvl,setLvl]=useState(1);
   const [where,setWhere]=useState('caret');
   const go=()=>{const t=title.trim();if(!t)return;act.add(t,lvl,hasAudio?where:'caret');setTitle('');};
+  // סדר היום מדף המקליט: פריטים שעוד אין להם סעיף בתמליל (השוואה לפי הטקסט בלי מספור)
+  const bare=t=>String(t||'').replace(/^\d+(?:\.\d+)*\.?\s+/,'').trim();
+  const have=new Set(heads.map(h=>bare(h.text)));
+  const todo=(agenda||[]).filter(x=>x&&!have.has(bare(x)));
   return (
     <div className="side-card sections-card">
       <h3>סעיפים בישיבה {heads.length>0&&<span className="sec-n">({heads.length})</span>}</h3>
@@ -19,6 +23,11 @@ export default function SectionsPanel({heads,active,act,hasAudio}){
           {heads.map((h,i)=><li key={i} className={'lv'+h.lvl+(h.el===active?' on':'')}>
             <button type="button" onClick={()=>act.go(h.el)} title={h.text}>{h.text}</button></li>)}
         </ol>}
+      {todo.length>0&&<div className="sec-agenda">
+        <b>סדר יום מדף המקליט</b>
+        <ul>{todo.map((x,i)=><li key={i}><button type="button" className="lnk" title="הוספה כסעיף במקום הסמן" onClick={()=>act.add(x,1,'caret')}>+ {x}</button></li>)}</ul>
+        <small className="tip">הסעיף נכנס במקום הסמן; אחרי ההוספה הוא יורד מהרשימה.</small>
+      </div>}
       <div className="sec-add">
         <div className="sec-kinds" role="group" aria-label="סוג הכותרת">
           {KINDS.map(([v,l])=><button type="button" key={v} className={'chip'+(lvl===v?' on':'')} onClick={()=>setLvl(v)}>{l}</button>)}
