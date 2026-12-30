@@ -482,7 +482,11 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
   const atTextStart=(p,container,offset)=>!!spOf(p)&&!textBefore(p,container,offset).replace(/[\s\u00a0]/g,'')&&!!textAfter(p,container,offset).trim();
   function splitCont(p,container,offset){
     if(atTextStart(p,container,offset))return;
-    const np=splitAt(p,container,offset);caretToStart(np);recount();dirty();
+    const np=splitAt(p,container,offset);
+    // Tab פעמיים: ממשיכים את אותו דובר, ולכן הפסקה החדשה יורשת אותו ולא נשארת בלי דובר
+    const b=spOf(p),sp=b&&spRef.current.find(o=>o.name===b.textContent.replace(/:\s*$/,''));
+    if(sp){setSpeakerOn(np,sp);if(!np.querySelector('br')&&!np.textContent.replace(sp.name+':','').trim())np.appendChild(document.createElement('br'));}
+    caretToStart(np);recount();dirty();
   }
   function onKeyDown(e){
     lastType.current=Date.now();
