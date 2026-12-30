@@ -109,8 +109,15 @@ export default function Home(){
   useEffect(()=>{
     if(!session)return;
     const id=localStorage.getItem('timlul-work');
-    if(id)getWork(id).then(setWork).catch(()=>localStorage.removeItem('timlul-work'));
+    // חוזרים למסך שהיה פתוח לפני הרענון (לא תמיד לבית)
+    const saved=localStorage.getItem('timlul-tab');
+    const ok=['works','work','fix','pair','memory','export','archive','clients','ac','settings'];
+    const needsWork=['work','fix','export'];
+    const back=saved&&ok.includes(saved)?saved:null;
+    if(id)getWork(id).then(w=>{setWork(w);if(back&&needsWork.includes(back))setTab(back);}).catch(()=>localStorage.removeItem('timlul-work'));
+    if(back&&!needsWork.includes(back))setTab(back);
   },[session]);
+  useEffect(()=>{if(session)localStorage.setItem('timlul-tab',tab);},[tab,session]);
   // ערכת העיצוב שנבחרה בהגדרות
   useEffect(()=>{document.documentElement.dataset.page=tab;},[tab]);
   useEffect(()=>{const t=settings.theme||'brand';const h=document.documentElement;if(t&&t!=='classic')h.dataset.theme=t;else delete h.dataset.theme;},[settings.theme]);
