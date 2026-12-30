@@ -386,6 +386,14 @@ details.learned .ex{color:var(--muted,#777);font-size:12px}
 /* זיהוי דוברים חכם: פסקה שכדאי לבדוק את הדובר שלה */
 #editor p[data-spchk]{background:rgba(242,194,0,.16);box-shadow:0 0 0 2px rgba(242,194,0,.16)}
 
+/* זיהוי לפי קול: פסקאות שהדובר שלהן הוחלף עכשיו */
+#editor p[data-vchg]{background:rgba(46,160,67,.16);box-shadow:0 0 0 2px rgba(46,160,67,.16)}
+#editor p.vchg-flash{animation:vchgf 1.8s ease-out}
+@keyframes vchgf{0%{background:rgba(46,160,67,.55)}100%{background:rgba(46,160,67,.16)}}
+
+.ws-modal-bg.vid-done{background:none;pointer-events:none;align-items:flex-end;justify-content:flex-start}
+.vid-done .ws-modal{pointer-events:auto;max-width:460px;max-height:45vh;overflow:auto;box-shadow:0 6px 30px rgba(0,0,0,.25)}
+
 /* וידאו בנגן */
 .pl-video{display:block;margin:6px auto;border-radius:8px;background:#000;cursor:pointer;max-width:100%}
 .pl-video.vs-s{height:140px}.pl-video.vs-m{height:240px}.pl-video.vs-l{height:420px}

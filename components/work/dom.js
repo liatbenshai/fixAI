@@ -9,7 +9,7 @@ export function renumber(root){
     if(el.getAttribute('data-n')!==v)el.setAttribute('data-n',v);
   }
 }
-export const cleanHtml=h=>h.replace(/ data-n="\d*"/g,'').replace(/ data-num="[^"]*"/g,'').replace(/ class="now"/g,'').replace(/ cur"/g,'"').replace(/ class="cur"/g,'');
+export const cleanHtml=h=>h.replace(/ data-n="\d*"/g,'').replace(/ data-num="[^"]*"/g,'').replace(/ class="now"/g,'').replace(/ cur"/g,'"').replace(/ class="cur"/g,'').replace(/ data-vchg="[^"]*"/g,'');
 
 /* ---------- עזרים לעריכה ---------- */
 export function paraOf(node,root){
