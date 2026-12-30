@@ -29,6 +29,7 @@ export default function HomePage({rules,settings,setSettings,refreshRules,curren
   const [pj,setPj]=useState(null);          // טופס עבודה ממתינה: {jobNo,name,due}
   const [q,setQ]=useState('');              // חיפוש מספר עבודה בתיקייה
   const [showDone,setShowDone]=useState(false);
+  const [pick,setPick]=useState(false);   // חלונית בחירת הלקוחות שמוצגים בבית
   const [tplList,setTplList]=useState([]);
   useEffect(()=>{listTemplates().then(setTplList).catch(()=>{});},[editF]);
   const folders=foldersOf(settings);
@@ -184,7 +185,12 @@ export default function HomePage({rules,settings,setSettings,refreshRules,curren
   }
 
   /* ---------- כל התיקיות: רק תיקיות עם עבודה פעילה. בצד: התבניות, לפתיחת עבודה חדשה ---------- */
-  const tiles=[...folders.map(f=>({f,list:inFolder(f)})),{f:null,list:inFolder(null)}].filter(t=>t.list.length);
+  // בחירת ליאת: אילו לקוחות מופיעים בבית (folder.hideHome / settings.hideHomeNone). ברירת מחדל: כולם
+  const hiddenOf=f=>f?!!f.hideHome:!!settings.hideHomeNone;
+  const allTiles=[...folders.map(f=>({f,list:inFolder(f)})),{f:null,list:inFolder(null)}].filter(t=>t.list.length);
+  const hiddenN=allTiles.filter(t=>hiddenOf(t.f)).length;
+  const tiles=allTiles.filter(t=>!hiddenOf(t.f));
+  const toggleHome=f=>{if(f)setSettings({folders:folders.map(x=>x.id===f.id?{...x,hideHome:!x.hideHome}:x)});else setSettings({hideHomeNone:!settings.hideHomeNone});};
   const busyT=tiles.sort((a,b)=>{
     const da=folderStats(a.list,a.f).due||'9',db=folderStats(b.list,b.f).due||'9';return da<db?-1:da>db?1:0;});
   const stats=busyT.map(t=>folderStats(t.list,t.f));
@@ -220,9 +226,23 @@ export default function HomePage({rules,settings,setSettings,refreshRules,curren
           <button className="btn btn-primary" onClick={()=>setAdding({folder:''})}>+ עבודה חדשה</button>
           <button className="btn btn-ghost" onClick={()=>setBulk({folder:''})} title="בוחרים כמה הקלטות (ותמלולים) בבת אחת, ונוצרת עבודה לכל אחת">+ כמה הקלטות בבת אחת</button>
           <button className="btn btn-ghost" onClick={()=>setEditF('new')}>+ תיקייה חדשה</button>
+          <button className="btn btn-ghost" onClick={()=>setPick(v=>!v)} title="לבחור אילו לקוחות מופיעים בעמוד הבית">⚙ בחירת לקוחות בבית{hiddenN?` (${hiddenN} מוסתרים)`:''}</button>
           {archived>0&&<span className="cnt">בארכיון: {archived} עבודות שהסתיימו</span>}
         </div>
         {editF==='new'&&<FolderForm settings={settings} onSave={v=>saveFolder('new',v)} onCancel={()=>setEditF(null)}/>}
+        {pick&&<div className="card" style={{background:'#f7faf4',marginBottom:12}}>
+          <b>אילו לקוחות יופיעו בעמוד הבית?</b>
+          <small className="hint" style={{display:'block'}}>לקוח שלא מסומן לא יוצג כאן, גם כשיש לו עבודה פעילה. העבודות שלו לא נמחקות, והוא תמיד זמין בדף "לקוחות" ובארכיון. לקוחות בלי עבודה פעילה לא מוצגים בכל מקרה.</small>
+          <div style={{display:'flex',flexWrap:'wrap',gap:'6px 18px',marginTop:8}}>
+            {[...folders,null].map(f=><label key={f?f.id:NONE} style={{display:'flex',gap:6,alignItems:'center'}}>
+              <input type="checkbox" checked={!hiddenOf(f)} onChange={()=>toggleHome(f)}/>
+              {f?f.name:'עבודות בלי תיקייה'}{f&&isRegular(f)?' (קבוע)':''}</label>)}
+          </div>
+          <div className="row" style={{marginTop:8}}>
+            <button className="btn btn-ghost btn-sm" onClick={()=>setSettings({folders:folders.map(f=>({...f,hideHome:!isRegular(f)})),hideHomeNone:true})}>רק הלקוחות הקבועים</button>
+            <button className="btn btn-ghost btn-sm" onClick={()=>setSettings({folders:folders.map(f=>({...f,hideHome:false})),hideHomeNone:false})}>הצגת כולם</button>
+          </div>
+        </div>}
         {err&&<p className="err">{/works/.test(err)?'טבלת העבודות עוד לא קיימת במסד. צריך להריץ את פקודת ה-SQL החדשה ב-Supabase.':err}</p>}
         {works===null?<p className="empty">טוענת...</p>:<>
           <div className="hsum">
