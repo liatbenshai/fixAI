@@ -96,17 +96,14 @@ export function handleEnter(ctx,e,sel,r,p){
     const r2=sel.getRangeAt(0);
     if((e.shiftKey||tr.dialog===false)&&atTextStart(p,r2.startContainer,r2.startOffset))return;
     const np=splitAt(p,r2.startContainer,r2.startOffset);
-    // דיאלוג: Enter עובר לדובר שדיבר לפני הנוכחי (ליאת, לודה, ליאת...). Tab פעמיים או Shift+Enter ממשיכים את אותו דובר.
-    // אם אין דובר קודם אחר, או שהשם שלו לא ברשימה, הפסקה החדשה ממשיכה את הדובר הנוכחי ולא נשארת בלי דובר
-    const nameOf=x=>{const b=spOf(x);return b?b.textContent.replace(/:\s*$/,''):null;};
-    let q=p,cur=null;while(q&&!(cur=nameOf(q)))q=q.previousElementSibling;
-    let sp=null;
+    // דיאלוג: Enter עובר לדובר שדיבר לפני הנוכחי (ליאת, לודה, ליאת...). Tab פעמיים או Shift+Enter ממשיכים את אותו דובר
     if(!e.shiftKey&&tr.dialog!==false){
+      const nameOf=x=>{const b=spOf(x);return b?b.textContent.replace(/:\s*$/,''):null;};
+      let q=p,cur=null;while(q&&!(cur=nameOf(q)))q=q.previousElementSibling;
       let other=null;if(q)for(let x=q.previousElementSibling;x;x=x.previousElementSibling){const n=nameOf(x);if(n&&n!==cur){other=n;break;}}
-      sp=other&&spRef.current.find(x=>x.name===other);
+      const sp=other&&spRef.current.find(x=>x.name===other);
+      if(sp){setSpeakerOn(np,sp);if(!np.textContent.replace(sp.name+':','').trim()&&!np.querySelector('br'))np.appendChild(document.createElement('br'));recount();}
     }
-    if(!sp&&cur)sp=spRef.current.find(x=>x.name===cur);
-    if(sp){setSpeakerOn(np,sp);if(!np.textContent.replace(sp.name+':','').trim()&&!np.querySelector('br'))np.appendChild(document.createElement('br'));recount();}
     caretToStart(np);dirty();setMsg(m=>m.startsWith('אי אפשר לרדת')?'':m);
     return;
 }
