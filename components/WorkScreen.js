@@ -1318,7 +1318,7 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
         </div>
 
         <aside className="ws-side">
-          {kind==='meeting'&&(!focusOn||FS.sections)&&<SectionsPanel heads={heads} active={activeHead} hasAudio={!!src} act={{add:addSection,go:goSection}}/>}
+          {kind==='meeting'&&(!focusOn||FS.sections)&&<SectionsPanel agenda={m0.recAgenda} heads={heads} active={activeHead} hasAudio={!!src} act={{add:addSection,go:goSection}}/>}
           {(!focusOn||FS.speakers)&&<SpeakersCard numOf={numOf} speakers={speakers} kind={kind} setKind={setKind} counts={counts} verCounts={verCounts} unsureCounts={unsureCounts} roster={roster} canUndoSp={canUndoSp}
             act={{setNum,openRec:()=>setRecOpen(true),swapSpeaker,setCode,renameSpeaker,setGender,spAction:spAction2,openFix,samples:{play:playSample,playing:vs.playing},setFull,undoSp,checkGender,openSmart:()=>{flush();setSmartOpen(true);},openDetails:()=>setDetailsOpen(true),openVoiceId,quickRedo,quickBusy,clearSpChecks,askName,addSpeaker:askNew}}/>}
           {!focusOn&&<>

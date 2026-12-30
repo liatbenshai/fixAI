@@ -20,8 +20,9 @@ const IDENTIFY_SCHEMA={
     }}}}
 };
 const SHEET_SCHEMA={
-  type:'object',additionalProperties:false,required:['start','timeKind','seats','rows'],
+  type:'object',additionalProperties:false,required:['start','timeKind','seats','rows','agenda'],
   properties:{
+    agenda:{type:'array',description:'the meeting agenda (סדר יום) items if written on the sheets, in order, without numbering; empty if none',items:{type:'string'}},
     start:{type:'string',description:'recording start clock time HH:MM if written, else empty'},
     timeKind:{type:'string',enum:['recording','clock','none'],description:'recording = time codes are positions inside the recording (mm:ss or h:mm:ss); clock = wall clock times'},
     seats:{type:'array',description:'seating map or numbered participant list, if the sheet has one',items:{type:'object',additionalProperties:false,required:['num','name','absent','sure'],
@@ -69,7 +70,8 @@ Then read the turns into rows in the order they happened. The form is in Hebrew:
 time: a time code written under or next to a block belongs to the last row of that block; leave time empty in other rows. timeKind: "recording" if the time codes are positions in the recording (טיים קוד), "clock" if they are wall clock times.
 When a name clearly matches one of these known participants, use the participant's name exactly as listed:
 ${peopleText(body.people||[])}
-start: the recording start clock time if it is written.`}];
+start: the recording start clock time if it is written.
+agenda: if the sheets list the meeting agenda (סדר יום), copy each item as a short line in order, without its number; otherwise an empty list.`}];
       const r=await client.messages.stream({model:MODEL,max_tokens:32000,output_config:{effort:'high',format:{type:'json_schema',schema:SHEET_SCHEMA}},
         messages:[{role:'user',content}]}).finalMessage();
       return Response.json(parseOut(r));
