@@ -1,25 +1,39 @@
 'use client';
 // "בדיקת דפוסים בעבודות ישנות": תיקונים שחזרו בכמה עבודות, מקובצים ע"י Claude, ואישור לפני שכלל נכנס
 import {useState} from 'react';
-import {listJobsForMining,addRules} from '../lib/db.js';
-import {aggregatePairs} from '../lib/jobPatterns.js';
+import {listJobsForMining,listWorksForMining,addRules} from '../lib/db.js';
+import {newAgg,addJobs,finishAgg} from '../lib/jobPatterns.js';
+import {readParas,finalContentOf} from '../lib/doc.js';
 import {postJson} from '../lib/postJson.js';
 import {ruleKey} from '../lib/learn.js';
 
 const KIND={recognition:'זיהוי שגוי של התוכנה',spelling:'כתיב',terms:'מונחים',names:'שמות',style:'סגנון',other:'אחר'};
 
-export default function PatternsCard({rules,refreshRules}){
+export default function PatternsCard({rules,settings,refreshRules}){
   const [busy,setBusy]=useState('');const [err,setErr]=useState('');const [msg,setMsg]=useState('');
   const [res,setRes]=useState(null);   // {patterns, pairs}
   const [sel,setSel]=useState(new Set());
   async function run(){
     setErr('');setMsg('');setRes(null);setBusy('קורא עבודות...');
     try{
-      const jobs=await listJobsForMining(20);
-      setBusy(`משווה ${jobs.length} עבודות...`);
-      await new Promise(r=>setTimeout(r,30));
-      const pairs=aggregatePairs(jobs,rules);
-      if(!pairs.length){setMsg(`בדקתי ${jobs.length} עבודות ולא מצאתי תיקון שחזר ביותר מעבודה אחת.`);setBusy('');return;}
+      // כל העבודות, בחלקים של 20: קודם מה שנלמד (טבלת jobs), ואחר כך עבודות שעוד לא למדו מהן
+      const agg=newAgg();let total=0;
+      for(let from=0;from<1000;from+=20){
+        const part=await listJobsForMining(20,from);
+        total+=addJobs(agg,part);
+        setBusy(`משווה עבודות... ${total}`);await new Promise(r=>setTimeout(r,0));
+        if(part.length<20)break;
+      }
+      for(let from=0;from<400;from+=20){
+        const part=await listWorksForMining(20,from);
+        const conv=part.map(w=>{const d=document.createElement('div');d.innerHTML=w.html||'';return {baseline:w.baseline,final:finalContentOf(readParas(d),settings||{})};});
+        total+=addJobs(agg,conv);
+        setBusy(`משווה עבודות... ${total}`);await new Promise(r=>setTimeout(r,0));
+        if(part.length<20)break;
+      }
+      const jobs={length:total};
+      const pairs=finishAgg(agg,rules,total);
+      if(!pairs.length){setMsg(`בדקתי ${jobs.length} עבודות ולא מצאתי תיקון שחזר בכמה עבודות.`);setBusy('');return;}
       setBusy('Claude מקבץ לדפוסים...');
       const j=await postJson('/api/patterns',{pairs});
       const have=new Set(rules.map(r=>ruleKey(r.wrong,r.right)));
@@ -42,7 +56,7 @@ export default function PatternsCard({rules,refreshRules}){
   return (
     <div className="card">
       <h2>בדיקת דפוסים בעבודות ישנות</h2>
-      <p className="hint">המערכת משווה את 20 העבודות האחרונות שנלמדו, מוצאת תיקונים שחזרו בכמה עבודות שונות, ו-Claude מקבץ אותם לדפוסים. שום דבר לא נכנס לזיכרון בלי שתסמני ותאשרי.</p>
+      <p className="hint">המערכת עוברת על כל העבודות שלך, שנלמדו ושעוד לא, מוצאת תיקונים שחזרו בכמה עבודות שונות (ככל שיש יותר עבודות הסף עולה, כדי שתיקון חד-פעמי לא ייחשב דפוס), ו-Claude מקבץ אותם לדפוסים. שום דבר לא נכנס לזיכרון בלי שתסמני ותאשרי.</p>
       <div className="row"><button className="btn btn-run" disabled={!!busy} onClick={run}>{busy||'בדיקת דפוסים'}</button></div>
       {err&&<p className="err">{err}</p>}{msg&&<p className="hint">{msg}</p>}
       {res&&(!res.patterns.length?<p className="hint">לא נמצאו דפוסים חדשים להציע.</p>:<>

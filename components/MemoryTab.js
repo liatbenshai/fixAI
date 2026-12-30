@@ -1,7 +1,7 @@
 'use client';
 import {useState,useEffect,useMemo} from 'react';
 import {confidence,generalAction as ruleAction,ctxAction,ctxLabel,tokens} from '../lib/learn.js';
-import {updateRule,deleteRule,addRules,loadRules,countJobs} from '../lib/db.js';
+import {updateRule,deleteRule,deleteRules,addRules,loadRules,countJobs} from '../lib/db.js';
 import {triggerDL} from '../lib/files.js';
 import {listPunct} from '../lib/punct.js';
 import PatternsCard from './PatternsCard.js';
@@ -32,7 +32,7 @@ function PunctCard({settings,setSettings}){
 
 export default function MemoryTab({rules,settings,setSettings,refreshRules}){
   const [q,setQ]=useState('');
-  const [filter,setFilter]=useState('all');
+  const [filter,setFilter]=useState('useful');
   const [jobs,setJobs]=useState(0);
   const [err,setErr]=useState('');
   const [nw,setNw]=useState({wrong:'',right:'',word:false,after:'',before:''});
@@ -40,7 +40,7 @@ export default function MemoryTab({rules,settings,setSettings,refreshRules}){
   const th={autoConf:settings.autoConf,autoMin:settings.autoMin,flagConf:settings.flagConf};
 
   const list=useMemo(()=>rules.map(r=>({...r,act:ruleAction(r,th),conf:confidence(r)}))
-    .filter(r=>filter==='all'||r.act===filter)
+    .filter(r=>filter==='all'||(filter==='useful'?r.act!=='off':r.act===filter))
     .filter(r=>!q||r.wrong.includes(q)||r.right.includes(q))
     .sort((a,b)=>(b.fixed-a.fixed)||(b.conf-a.conf)),[rules,q,filter,settings]);// eslint-disable-line
   const count=k=>rules.filter(r=>ruleAction(r,th)===k).length;
@@ -48,6 +48,9 @@ export default function MemoryTab({rules,settings,setSettings,refreshRules}){
   const act=fn=>async(...a)=>{setErr('');try{await fn(...a);await refreshRules();}catch(e){setErr(e.message);}};
   const setMode=act((id,mode)=>updateRule(id,{mode}));
   const setRight=act((id,right)=>updateRule(id,{right}));
+  // תיקון חד-פעמי: נלמד, לא חזר, ועדיין לא פועל. אין סיבה להשאיר אותו בזיכרון
+  const weak=useMemo(()=>rules.filter(r=>r.source!=='manual'&&ruleAction(r,th)==='off'&&(r.fixed||0)<=1),[rules,settings]);// eslint-disable-line
+  const cleanWeak=act(async()=>{if(!weak.length||!confirm(`למחוק ${weak.length} תיקונים חד-פעמיים שלא חזרו ולא פועלים? כללים שפועלים או שכתבת בעצמך לא נוגעים.`))return;await deleteRules(weak.map(r=>r.id));});
   const del=act(async id=>{if(confirm('למחוק את הכלל הזה מהזיכרון?'))await deleteRule(id);});
   const addManual=act(async()=>{
     if(!nw.wrong.trim())return;
@@ -106,15 +109,16 @@ export default function MemoryTab({rules,settings,setSettings,refreshRules}){
         <div className="row">
           <input className="search" placeholder="חיפוש מילה" value={q} onChange={e=>setQ(e.target.value)}/>
           <select value={filter} onChange={e=>setFilter(e.target.value)} className="search" style={{minWidth:150}}>
-            <option value="all">הכול</option><option value="auto">מתקן אוטומטית</option><option value="flag">מסמן לבדיקה</option>
+            <option value="useful">רק מה שפועל</option><option value="all">הכול</option><option value="auto">מתקן אוטומטית</option><option value="flag">מסמן לבדיקה</option>
             <option value="ctx">רק לפי הקשר</option><option value="off">עוד לומד / כבוי</option><option value="manual">מילון קבוע</option>
           </select>
+          {weak.length>0&&<button className="btn btn-ghost btn-sm" onClick={cleanWeak}>ניקוי תיקונים חד-פעמיים ({weak.length})</button>}
           <button className="btn btn-ghost btn-sm" onClick={exportAll}>גיבוי הזיכרון לקובץ</button>
           <label className="btn btn-ghost btn-sm">ייבוא מילון או גיבוי<input type="file" accept=".json" hidden onChange={importFile}/></label>
         </div>
         {err&&<p className="err">{err}</p>}
       </div>
-      <PatternsCard rules={rules} refreshRules={refreshRules}/>
+      <PatternsCard rules={rules} settings={settings} refreshRules={refreshRules}/>
 
       <div className="card">
         <h2>הוספת תיקון ידני</h2>
