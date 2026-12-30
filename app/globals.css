@@ -427,6 +427,8 @@ body.ws-focus .tabs,body.ws-focus .update-banner{display:none}
 .pl-zoom button{background:transparent;border:1px solid currentColor;border-radius:12px;color:inherit;font:inherit;min-width:26px;padding:1px 6px;cursor:pointer;opacity:.8}
 .pl-zoom button:hover{opacity:1}
 .pl-zoom .zv{min-width:44px}
+.pl-zoom button.vid-top,.player .pl-zoom button.vid-top{background:linear-gradient(135deg,#7b3fe4,#e0409a);color:#fff;border:0;font-weight:700;font-size:.85rem;padding:3px 12px;opacity:1;box-shadow:0 1px 4px rgba(123,63,228,.45);margin-inline-start:6px}
+.pl-zoom button.vid-top:hover{filter:brightness(1.1)}
 .pl-fshow{position:absolute;top:36px;left:16px;z-index:5;background:#fff;color:#223;border:1px solid var(--line,#ccd);border-radius:8px;padding:8px 12px;box-shadow:0 4px 14px rgba(0,0,0,.2);font-size:.85rem;display:flex;flex-direction:column;gap:4px}
 .pl-fshow label{display:flex;gap:6px;align-items:center;cursor:pointer}
 .ws.focus .player.mini .pl-clock b{font-size:1.5rem}

@@ -16,7 +16,7 @@ import OverlapSplit from './OverlapSplit.js';
 const Arrow=({right})=><svg width="18" height="10" viewBox="0 0 18 10" aria-hidden="true" style={{transform:right?'none':'scaleX(-1)'}}><path d="M1 1l4 4-4 4M8 1l4 4-4 4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/></svg>;
 
 export default function PlayerBar({work,onRename,file,pedal,onConnectPedal,saved,src,handle,reopen,openAudio,onPickFile,
-  cur,dur,playing,jump,toggle,rate,setRate,seekTo,err,children,onRange,isVideo,videoSize,hideVideo,setVideo,focus,onFocus,zoom=100,onZoom,focusShow={},onFocusShow,showSections,onRec,recOpen,tools,volume,mode,tracksUi,spkName,spkGain=1,onSpkGain,solo,onSolo,onSoloMode,onTurn,aud={},onSlowRate,auRef,setErr}){
+  cur,dur,playing,jump,toggle,rate,setRate,seekTo,err,children,onRange,isVideo,videoSize,hideVideo,setVideo,focus,onFocus,zoom=100,onZoom,focusShow={},onFocusShow,showSections,onRec,recOpen,tools,onVoiceId,volume,mode,tracksUi,spkName,spkGain=1,onSpkGain,solo,onSolo,onSoloMode,onTurn,aud={},onSlowRate,auRef,setErr}){
   const rgs=rangesOf(work.meta),rg=rgs.length?rgs:null;
   const [rgOpen,setRgOpen]=useState(false);
   const rgIdx=rg?rangeIndexAt(rgs,cur,dur):-1;
@@ -30,6 +30,7 @@ export default function PlayerBar({work,onRename,file,pedal,onConnectPedal,saved
           <button type="button" onClick={()=>onZoom(zoom-10)} aria-label="הקטנה">−</button>
           <button type="button" className="zv" onClick={()=>onZoom(100)} title="חזרה ל-100%">{zoom}%</button>
           <button type="button" onClick={()=>onZoom(zoom+10)} aria-label="הגדלה">+</button>
+          {onVoiceId&&<button type="button" className="vid-top" onClick={onVoiceId} title="משווה את הקול בכל פסקה לפסקאות המאומתות ✔ של כל דובר ומציע תיקונים. שום דבר לא משתנה בלי אישור">🎙 זיהוי דוברים לפי קול</button>}
           {onRec&&<button type="button" className={recOpen?'on':''} onClick={onRec} title="פתיחה וסגירה של דפי המקליט המקוריים, בחלון צף">📄 דפי מקליט</button>}
           <button type="button" onClick={()=>setFsOpen(o=>!o)} title="מה להציג במסך המלא" aria-expanded={fsOpen}>☰ מסך מלא: מה להציג</button>
         </div>
