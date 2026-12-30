@@ -16,3 +16,12 @@ test('ייצוא: שם דובר ריק ואחריו פסקת המשך עדיין
   const r=tidyParas([{speaker:'ליאת',text:''},{speaker:'ליאת',cont:true,text:'שלום.'}]);
   assert.equal(r.length,1);assert.equal(r[0].text,'שלום.');
 });
+test('למידת דוברים: פסקאות המשך רבות לא שוברות את ההתאמה לשורות הגולמיות',async()=>{
+  const {speakerCorrections}=await import('../lib/speakerFixes.js');
+  const raw=[{speaker:'Ruth',content:'אחת שתיים שלוש ארבע חמש'},{speaker:'Dan',content:'שש שבע שמונה תשע עשר'}];
+  const paras=[{speaker:'ליאת',text:'אחת שתיים שלוש ארבע חמש'}];
+  for(let i=0;i<9;i++)paras.push({speaker:'ליאת',cont:true,text:'המשך מספר '+i+' של אותו דובר'});
+  paras.push({speaker:'לודה',text:'שש שבע שמונה תשע עשר'});
+  const r=speakerCorrections(raw,paras);
+  assert.deepEqual(r.map(x=>x.was+'>'+x.now),['Ruth>ליאת','Dan>לודה']);
+});
