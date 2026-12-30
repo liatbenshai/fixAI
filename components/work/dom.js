@@ -17,6 +17,17 @@ export function paraOf(node,root){
   return null;
 }
 export function spOf(p){return p.querySelector('b.sp');}
+// לכל פסקה, הפסקה שנושאת את שם הדובר שלה: היא עצמה, או הפסקה שהיא ממשיכה (פסקת טקסט בלי שם דובר שבאה אחרי דובר).
+// כותרת והערה לא ממשיכות אף אחד ולא מפסיקות את הדובר. מעבר אחד על העורך. מחזיר Map(פסקה -> פסקה עם השם)
+export function speakerHeads(root){
+  const m=new Map();let cur=null;
+  if(!root)return m;
+  root.querySelectorAll('p').forEach(p=>{
+    if(spOf(p)){cur=p;m.set(p,p);return;}
+    if(cur&&!/\b(h1|h2|h3|tagline|note)\b/.test(p.className)&&(p.textContent||'').trim())m.set(p,cur);
+  });
+  return m;
+}
 export function textBefore(p,container,offset){
   const r=document.createRange();r.selectNodeContents(p);r.setEnd(container,offset);
   const s=r.toString(),b=spOf(p);
