@@ -8,6 +8,7 @@ import {spOf,setSpeakerOn,isVerified} from '../dom.js';
 import {defaultPeople,peopleForApply,manualPins,tnameOf} from '../SmartRedo.js';
 import {runSmartLines} from '../../../lib/smartSpeakers.js';
 import {habitsForPrompt} from '../../../lib/speakerLearn.js';
+import {fixesForPrompt} from '../../../lib/speakerFixes.js';
 import {spParas as spParasOf,smartLines as smartLinesOf} from './lines.js';
 
 export function useSmart({ed,spRef,setSpeakers,snapSp,recount,dirty,setMsg,flush,settings,setSettings,work,kind,onSave}){
@@ -52,7 +53,7 @@ export function useSmart({ed,spRef,setSpeakers,snapSp,recount,dirty,setMsg,flush
     try{
       const ctx={type:(work.meta&&work.meta.ctx&&work.meta.ctx.type)||(fo&&fo.ctxType)||'',notes:(work.meta&&work.meta.ctx&&work.meta.ctx.notes)||''};
       const habits=fo&&fo.habits?habitsForPrompt(fo.habits,named.map(p=>p.name.trim())):[];
-      const r=await runSmartLines({pins,lines,client:named.map(p=>({...p,label:tnameOf(p,useRole,meeting)!==p.name?tnameOf(p,useRole,meeting):''})),ctx,sheet:null,habits,folder:fo?fo.name:'',
+      const r=await runSmartLines({pins,lines,client:named.map(p=>({...p,label:tnameOf(p,useRole,meeting)!==p.name?tnameOf(p,useRole,meeting):''})),ctx,sheet:null,habits,fixes:fixesForPrompt(settings.spFixes,named.map(p=>p.name.trim())),folder:fo?fo.name:'',
         onStep:(d,t)=>setQuickBusy(t>1?`מזהה... חלק ${Math.min(d+1,t)} מתוך ${t}`:'מזהה...')});
       applySmart(r.assign,peopleForApply(r,named,useRole,meeting));
       if(unmatched.length)setMsg(m=>m+' שים לב: תיקונים ל-'+unmatched.join(', ')+' לא נחשבו, כי השם לא ברשימת המשתתפים.');

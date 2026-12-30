@@ -350,7 +350,7 @@ export function NewWork({rules,settings,setSettings,folderId,pending,jobNos,onCr
         </div>
         <div className="card">
           <h2><span className="step">4</span> שיוך הדוברים</h2>
-          {raw.trim()&&<SmartPanel raw={raw} client={client} ctx={ctx} sheet={sheet} folder={fo}
+          {raw.trim()&&<SmartPanel raw={raw} client={client} ctx={ctx} sheet={sheet} folder={fo} spFixes={settings.spFixes}
             onApply={(r,m,sum)=>{setRaw(r);setManual(m);setSmartSum(sum);}} onUndo={o=>{setRaw(o);setManual({});setSmartSum(null);}}/>}
           {!rows.length?<p className="empty">אחרי שתדביקי את הפלט, יופיעו כאן הדוברים שזוהו בו.</p>:
           <table><thead><tr><th>בפלט</th><th>מה נאמר</th><th>שם בתמליל</th><th>מין</th></tr></thead><tbody>

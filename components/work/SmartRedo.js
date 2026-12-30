@@ -5,6 +5,7 @@ import {useMemo,useState} from 'react';
 import {ConvContext,RecorderSheetInput} from '../SpeakerExtras.js';
 import {runSmartLines} from '../../lib/smartSpeakers.js';
 import {habitsForPrompt} from '../../lib/speakerLearn.js';
+import {fixesForPrompt} from '../../lib/speakerFixes.js';
 import {ROLE_SUGGEST,genderOfRole,ordWord} from '../../lib/speakerHints.js';
 import {genderOfDesc} from '../../lib/convTemplates.js';
 import {parseFull,shortOf} from '../../lib/names.js';
@@ -65,7 +66,7 @@ export default function SmartRedo({work,settings,folder,speakers,kind,getLines,o
       lines.forEach((l,k)=>{if(l.ver&&!(k in pins))unmatched.add(l.speaker);});
       const nPins=Object.keys(pins).length;
       if(unmatched.size)setErr('תיקנת ידנית פסקאות ל: '+[...unmatched].join(', ')+'. השם לא ברשימת המשתתפים כאן, אז התיקון לא נחשב כעוגן. מוסיפים אותו לרשימה ומריצים שוב.');
-      const r=await runSmartLines({pins,lines,client:named.map(p=>({...p,label:tnameOf(p,useRole,meeting)!==p.name?tnameOf(p,useRole,meeting):''})),ctx,sheet,habits,folder:folder?folder.name:'',
+      const r=await runSmartLines({pins,lines,client:named.map(p=>({...p,label:tnameOf(p,useRole,meeting)!==p.name?tnameOf(p,useRole,meeting):''})),ctx,sheet,habits,fixes:fixesForPrompt(settings.spFixes,named.map(p=>p.name.trim())),folder:folder?folder.name:'',
         onStep:(d,t)=>setBusy(t>1?`מזהה... חלק ${Math.min(d+1,t)} מתוך ${t}`:'מזהה...')});
       r.pinned=nPins;setRes(r);
     }catch(x){setErr(x.message);}
