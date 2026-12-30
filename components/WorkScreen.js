@@ -23,7 +23,7 @@ import {genderHits} from '../lib/gender.js';
 import {kindOf,missingAttendees} from '../lib/names.js';
 import {folderOf} from '../lib/folders.js';
 import {weight,snapToWordStart} from '../lib/wordTime.js';
-import {renumber,cleanHtml,paraOf,spOf,textBefore,textAfter,bodyText,tidyLead,caretToStart,tidyInner,caretAtOffset,setSpeakerOn,setVerified,isVerified,isUnsure} from './work/dom.js';
+import {renumber,cleanHtml,paraOf,spOf,textBefore,textAfter,bodyText,tidyLead,caretToStart,tidyInner,caretAtOffset,setSpeakerOn,setVerified,isVerified,isUnsure,speakerHeads} from './work/dom.js';
 import {handleTab,handleEnter,handleBackspace} from './work/editorKeys.js';
 import PreCheckCard from './work/PreCheck.js';
 import {useLastPosition} from './work/useLastPosition.js';
@@ -44,6 +44,7 @@ import CrossFix from './work/CrossFix.js';
 import {fixesFromEdits,mergeFixes} from '../lib/crossFix.js';
 import NameSpeaker from './work/NameSpeaker.js';
 import FixSpeakerRun from './work/FixSpeakerRun.js';
+import SimilarFix from './work/SimilarFix.js';
 import VoiceIdRun from './work/VoiceIdRun.js';
 import {useVoiceId} from './work/speakers/useVoiceId.js';
 import SectionsPanel from './work/SectionsPanel.js';
@@ -125,11 +126,13 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
     clearTimeout(headT.current);headT.current=setTimeout(()=>refreshHeads(),700);
   },[flush]);
   const recount=useCallback(()=>{
-    const c={};ed.current&&ed.current.querySelectorAll('b.sp').forEach(b=>{const n=b.textContent.replace(/:\s*$/,'');c[n]=(c[n]||0)+1;});
-    setCounts(c);
     ed.current&&ed.current.querySelectorAll('p').forEach(p=>{const on=!p.querySelector('b.sp')&&!/\b(h1|h2|h3|tagline)\b/.test(p.className)&&isNoteText(p.textContent);if(p.classList.contains('note')!==on)p.classList.toggle('note',on);});
-    const vc={};ed.current&&ed.current.querySelectorAll('p[data-spver]').forEach(p=>{const b=p.querySelector('b.sp');if(!b)return;const n=b.textContent.replace(/:\s*$/,'');vc[n]=(vc[n]||0)+1;});setVerCounts(vc);
-    const uc={};ed.current&&ed.current.querySelectorAll('p[data-spun]').forEach(p=>{const b=p.querySelector('b.sp');if(!b)return;const n=b.textContent.replace(/:\s*$/,'');uc[n]=(uc[n]||0)+1;});setUnsureCounts(uc);refreshHeads();
+    // פסקאות המשך נספרות לדובר שלפניהן, וגם אימות וסימון "לא בטוח" של הפסקה הראשונה חלים עליהן
+    const c={},vc={},uc={};
+    speakerHeads(ed.current).forEach((h,p)=>{const n=spOf(h).textContent.replace(/:\s*$/,'');c[n]=(c[n]||0)+1;if(h.dataset.spver)vc[n]=(vc[n]||0)+1;if(h.dataset.spun)uc[n]=(uc[n]||0)+1;});
+    setCounts(c);
+    setVerCounts(vc);
+    setUnsureCounts(uc);refreshHeads();
   },[]);
   // סעיפי הישיבה לפאנל: נקראים מהעורך אחרי כל שינוי מבני, ובדיחוי אחרי הקלדה (כותרת שנערכה)
   const [heads,setHeads]=useState([]);const [activeHead,setActiveHead]=useState(null);
@@ -801,7 +804,7 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
     else spAction(i,v);
   };
   const {vid,openVoiceId,runVoiceId,closeVoiceId,applyVoiceId,jumpVoiceId}=useVoiceId({ed,file,dur,getCur:()=>{const x=a();return x&&x.currentTime;},ensureSpeaker,snapSp,recount,dirty,setMsg});
-  const {fix,openFix,closeFix,applyFix}=useFixBack({ed,ensureSpeaker,snapSp,recount,dirty,setMsg,refreshSamples});
+  const {fix,openFix,closeFix,applyFix,similar,applySimilar,closeSimilar}=useFixBack({ed,ensureSpeaker,snapSp,recount,dirty,setMsg,refreshSamples});
   // כל מי שהוקלד כמשתתף (דוברי הלקוח, נוכחים, משתתפים...) מופיע ברשימת הדוברים, גם אם המערכת לא זיהתה שדיבר
   useEffect(()=>{
     const add=missingAttendees(settings,work,spRef.current);if(!add.length)return;
@@ -1336,6 +1339,7 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
         {recOpen&&<RecorderPages workId={work.id} pos={m0.recPos} done={m0.recDone} speakers={speakers} numOf={numOf} box={P.recBox} onBox={b=>setPlayerP({recBox:b})} onMark={markRec} onClose={()=>setRecOpen(false)}/>}
         {acPop.el}{teach.el}{note.el}{fcheck.el}
         {vid&&<VoiceIdRun vid={vid} file={file} onBeforePlay={()=>{const x=a();if(x&&x.pause)x.pause();}} onRun={runVoiceId} onApply={applyVoiceId} onJump={jumpVoiceId} onClose={closeVoiceId}/>}
+        {similar&&<SimilarFix name={similar.name} lines={similar.lines} onApply={applySimilar} onClose={closeSimilar}/>}
         {fix&&<FixSpeakerRun lines={fix.lines} speakers={speakers} onApply={applyFix} onClose={closeFix}/>}
         {nameAsk&&<NameSpeaker cur={nameAsk.cur} add={nameAsk.add} speakers={speakers} roster={roster} onAll={nameAll} onThis={nameThis} onAdd={nameAdd} onClose={closeName}/>}
         {verbPlan&&<ApplyRules plan={verbPlan} onApply={applyVerbs} onClose={()=>setVerbPlan(null)} title="התאמת גוף בפעלים"
