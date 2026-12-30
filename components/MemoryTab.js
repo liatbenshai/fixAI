@@ -6,6 +6,7 @@ import {triggerDL} from '../lib/files.js';
 import {listPunct} from '../lib/punct.js';
 import PatternsCard from './PatternsCard.js';
 import AccuracyCard from './AccuracyCard.js';
+import WeeklyReportCard from './WeeklyReportCard.js';
 
 const ACT={ctx:['b-off','רק לפי הקשר'],auto:['b-auto','מתקן אוטומטית'],flag:['b-flag','מסמן לבדיקה'],off:['b-off','עוד לומד'],manual:['b-manual','מילון קבוע']};
 const SRC={edit:'עריכה',pair:'זוג קבצים',manual:'ידני',foreign:'שיבוש שפה',context:'ידני לפי הקשר'};
@@ -120,6 +121,7 @@ export default function MemoryTab({rules,settings,setSettings,refreshRules}){
         {err&&<p className="err">{err}</p>}
       </div>
       <PatternsCard rules={rules} settings={settings} refreshRules={refreshRules}/>
+      <WeeklyReportCard/>
       <AccuracyCard/>
 
       <div className="card">

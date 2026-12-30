@@ -39,7 +39,7 @@ export default function ClientsPage({settings,setSettings}){
                 <button className="btn btn-danger btn-sm" style={{marginInlineStart:6}} onClick={()=>del(f)}>מחיקה</button>
               </span>
             </div>
-            <p className="hint" style={{margin:'4px 0'}}>{folderSummary(f,tpls,settings)} · {(f.roster||[]).length} משתתפים ברשימה{typesOf(f).length?' · סוגי ישיבות: '+typesOf(f).join(', '):''}</p>
+            <p className="hint" style={{margin:'4px 0'}}>{folderSummary(f,tpls,settings)} · {(f.roster||[]).length} משתתפים ברשימה{typesOf(f).length?' · סוגי ישיבות: '+typesOf(f).join(', '):''}{f.note?' · הקשר: '+f.note:''}</p>
             <ExportDirPicker folderId={f.id}/>
             {edit===f.id&&<FolderForm settings={settings} init={f} onSave={v=>save(f.id,v)} onCancel={()=>setEdit(null)}/>}
           </div>))}

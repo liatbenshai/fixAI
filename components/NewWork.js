@@ -408,7 +408,8 @@ export function FolderForm({init,onSave,onCancel,settings}){
   const [roleLabels,setRoleLabels]=useState(!!(init&&init.roleLabels));
   const [roster,setRoster]=useState((init&&init.roster)||[]);
   const [types,setTypes]=useState(((init&&init.meetingTypes)||[]).join('\n'));
-  const save=()=>onSave({roster:roster.length?roster:undefined,meetingTypes:parseTypes(types).length?parseTypes(types):undefined,name:name.trim(),order:order.trim(),template:tpl||undefined,vars,kind:kind||undefined,due:due||undefined,roleLabels:roleLabels||undefined});
+  const [note,setNote]=useState((init&&init.note)||'');
+  const save=()=>onSave({note:note.trim()||undefined,roster:roster.length?roster:undefined,meetingTypes:parseTypes(types).length?parseTypes(types):undefined,name:name.trim(),order:order.trim(),template:tpl||undefined,vars,kind:kind||undefined,due:due||undefined,roleLabels:roleLabels||undefined});
   return (
     <div className="row folder-form">
       <input className="search" style={{flex:2,minWidth:160}} placeholder="שם התיקייה, למשל שם הלקוח" value={name} autoFocus onChange={e=>setName(e.target.value)}/>
@@ -422,6 +423,10 @@ export function FolderForm({init,onSave,onCancel,settings}){
       <label className="due-in" title="תאריך יעד למסירה (לא חובה)">יעד <input type="date" value={due} onChange={e=>setDue(e.target.value)}/></label>
       <button className="btn btn-primary btn-sm" disabled={!name.trim()} onClick={save}>שמירה</button>
       <button className="btn btn-ghost btn-sm" onClick={onCancel}>ביטול</button>
+      <div style={{flexBasis:'100%'}}>
+        <label style={{fontWeight:600}}>הקשר קבוע של הלקוח (לא חובה)</label>
+        <input className="search" style={{width:'100%'}} value={note} maxLength={400} onChange={e=>setNote(e.target.value)} placeholder="למשל: בית משפט לענייני משפחה, דיוני גירושין ומשמורת"/>
+        <small className="hint">נכנס אוטומטית לכל העבודות של הלקוח: בבדיקת העברית של Claude (כתיב ומין דקדוקי לפי ההקשר) ובשיוך הדוברים.</small></div>
       {kind==='meeting'&&<div style={{flexBasis:'100%'}}>
         <label style={{fontWeight:600}}>סוגי ישיבות של הלקוח (שורה לכל סוג)</label>
         <textarea rows={3} style={{width:'100%'}} value={types} onChange={e=>setTypes(e.target.value)} placeholder={'ישיבת דירקטוריון\nוועדת כספים\nוועדת ביקורת'}/>
