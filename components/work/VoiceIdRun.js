@@ -5,7 +5,7 @@ import {clock} from '../../lib/range.js';
 const MAX_WIN=2400;
 const LISTEN=10;      // שניות האזנה לכל שורה   // עד 40 דקות בבדיקה אחת
 
-export default function VoiceIdRun({vid,file,onRun,onApply,onClose,onBeforePlay}){
+export default function VoiceIdRun({vid,file,onRun,onApply,onClose,onBeforePlay,onJump}){
   // האזנה לשורה: נגן נפרד מהקובץ הפתוח, 10 שניות מזמן הפסקה. לחיצה נוספת עוצרת.
   const au=useRef(null),url=useRef(null),stopT=useRef(null);
   const [playing,setPlaying]=useState(-1);
@@ -27,7 +27,7 @@ export default function VoiceIdRun({vid,file,onRun,onApply,onClose,onBeforePlay}
   const ver={};inWin.forEach(x=>{const l=vid.lines[x.i];if(l.ver)ver[l.speaker]=(ver[l.speaker]||0)+1;});
   const names=Object.keys(ver),tooLong=vid.big&&(to-from>MAX_WIN||to>=1e9);
   return (
-    <div className="ws-modal-bg" onMouseDown={e=>{if(e.target===e.currentTarget)onClose();}}>
+    <div className={"ws-modal-bg"+(vid.phase==='done'?' vid-done':'')} onMouseDown={e=>{if(e.target===e.currentTarget)onClose();}}>
       <div className="ws-modal" tabIndex={-1} onKeyDown={e=>{if(e.key==='Escape')onClose();}}>
         <button className="ws-modal-x" onClick={onClose}>✕</button>
         <h3>זיהוי דוברים לפי קול</h3>
@@ -44,6 +44,14 @@ export default function VoiceIdRun({vid,file,onRun,onApply,onClose,onBeforePlay}
         </>}
         {vid.phase==='run'&&<p className="hint">{vid.msg}… {Math.round((vid.p||0)*100)}%</p>}
         {vid.phase==='err'&&<p style={{color:'var(--danger,#b00020)'}}>{vid.msg}</p>}
+        {vid.phase==='done'&&<>
+          <p><b>{vid.done.length} פסקאות הועברו.</b> הן מסומנות בירוק בתמליל עד לסגירת החלון. ביטול: בכרטיס הדוברים.{vid.skipped.length>0&&` ${vid.skipped.length} לא הועברו כי הדובר שלהן כבר שונה בינתיים.`}</p>
+          <div className="fsr-list">{vid.done.map((x,k)=>(
+            <div key={k} className="fsr-row on">
+              <button type="button" className="btn btn-ghost btn-sm" onClick={()=>onJump(x.p)}>הצג בתמליל</button>
+              <b>{clock(x.t)}</b><span><s>{x.from}</s> ← <b>{x.to}</b> · {x.text}</span></div>))}</div>
+          <div className="row" style={{marginTop:6}}><button className="btn btn-primary btn-sm" onClick={onClose}>סגירה והסרת הסימון</button></div>
+        </>}
         {vid.phase==='res'&&<>
           {!vid.ok?<p>{vid.why}</p>:<>
             <p className="hint">{vid.same} פסקאות מתאימות לקול של הדובר המסומן ✓. {vid.unsure} לא ברורות או קצרות ונשארו כמו שהן. {vid.skipped>0&&`${vid.skipped} קצרות מדי ולא נבדקו. `}{vid.diff.length?`${vid.diff.length} הצעות לבדיקה:`:'אין הצעות שינוי.'}</p>

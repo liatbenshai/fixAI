@@ -45,14 +45,21 @@ export function useVoiceId({ed,file,dur,getCur,ensureSpeaker,snapSp,recount,dirt
       setVid({phase:'err',msg:e&&e.name==='AbortError'||(e&&e.message==='בוטל')?'בוטל.':'הזיהוי לפי קול נכשל: '+(e&&e.message||e)});
     }
   }
-  function close(){abort.current&&abort.current.abort();setVid(null);}
+  function close(){abort.current&&abort.current.abort();vid&&vid.phase==='done'?closeDone():setVid(null);}
   function apply(idxs){
     const v=vid;if(!v||v.phase!=='res'||!idxs.length)return;
     snapSp(`${idxs.length} פסקאות לפי הקול`);
-    let n=0;
-    idxs.forEach(k=>{const d=v.diff[k],p=v.ps[d.i];if(p&&p.isConnected&&nameOf(p)===d.speaker){setSpeakerOn(p,ensureSpeaker(d.best),true,false);n++;}});
-    recount();dirty();setMsg(`${n} פסקאות עברו לדובר שהקול שלהן דומה לו. אפשר לבטל בכרטיס הדוברים.`);
-    setVid(null);
+    const done=[],skipped=[];
+    idxs.forEach(k=>{const d=v.diff[k],p=v.ps[d.i];
+      if(p&&p.isConnected&&nameOf(p)===d.speaker){setSpeakerOn(p,ensureSpeaker(d.best),true,false);p.setAttribute('data-vchg','1');done.push({p,from:d.speaker,to:d.best,t:d.t,text:d.text});}
+      else skipped.push(d);});
+    recount();dirty();setMsg(`${done.length} פסקאות עברו לדובר שהקול שלהן דומה לו. אפשר לבטל בכרטיס הדוברים.`);
+    setVid({phase:'done',done,skipped});
   }
-  return {vid,openVoiceId:open,runVoiceId:run,closeVoiceId:close,applyVoiceId:apply};
+  // מעבר לפסקה ששונתה
+  function jump(p){if(p&&p.isConnected){p.scrollIntoView({block:'center',behavior:'smooth'});p.classList.remove('vchg-flash');void p.offsetWidth;p.classList.add('vchg-flash');setTimeout(()=>p.classList.remove('vchg-flash'),1800);}}
+  function closeDone(){
+    setVid(v=>{if(v&&v.done)v.done.forEach(x=>{if(x.p&&x.p.isConnected)x.p.removeAttribute('data-vchg');});return null;});
+  }
+  return {vid,openVoiceId:open,runVoiceId:run,closeVoiceId:close,jumpVoiceId:jump,applyVoiceId:apply};
 }
