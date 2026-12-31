@@ -2,6 +2,7 @@
 // פאנל הסעיפים בישיבות: הסעיפים שכבר הוזנו בתמליל (לחיצה = קפיצה אליהם), ושדה להוספת סעיף חדש במקום שנבחר.
 // רק תצוגה: ההוספה עצמה נעשית במסך העבודה (act.add), על אותן פסקאות כותרת שנוצרות כשמקלידים "סעיף 3: נושא".
 import {useState} from 'react';
+import {FoldCard} from './SideCards.js';
 import {agendaFromFile,parseAgendaText} from '../../lib/agenda.js';
 
 const KINDS=[[1,'סעיף'],[3,'תת סעיף'],[2,'החלטה']];
@@ -23,8 +24,7 @@ export default function SectionsPanel({heads,active,act,hasAudio,agenda,onAgenda
   const have=new Set(heads.map(h=>bare(h.text)));
   const todo=(agenda||[]).filter(x=>x&&!have.has(bare(x)));
   return (
-    <div className="side-card sections-card">
-      <h3>סעיפים בישיבה {heads.length>0&&<span className="sec-n">({heads.length})</span>}</h3>
+    <FoldCard id="sections" def cls="sections-card" title="סעיפים בישיבה" note={heads.length>0?'('+heads.length+')':null}>
       {heads.length===0
         ?<p className="tip" style={{margin:'0 0 8px'}}>עוד אין סעיפים. מוסיפים כאן, או מקלידים בתמליל "סעיף 1: נושא" ו-Enter.</p>
         :<ol className="sec-list">
@@ -64,6 +64,6 @@ export default function SectionsPanel({heads,active,act,hasAudio,agenda,onAgenda
         <button type="button" className="btn btn-primary btn-sm" disabled={!title.trim()} onClick={go}>הוספה לתמליל</button>
         <p className="tip" style={{margin:'6px 0 0'}}>המספור מתעדכן לבד. הכותרת נכנסת לייצוא כמו סעיף שהוקלד.</p>
       </div>
-    </div>
+    </FoldCard>
   );
 }
