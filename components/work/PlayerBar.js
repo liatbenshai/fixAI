@@ -34,8 +34,6 @@ export default function PlayerBar({work,onRename,file,pedal,onConnectPedal,saved
           <button type="button" onClick={()=>onZoom(zoom-10)} aria-label="הקטנה">−</button>
           <button type="button" className="zv" onClick={()=>onZoom(100)} title="חזרה ל-100%">{zoom}%</button>
           <button type="button" onClick={()=>onZoom(zoom+10)} aria-label="הגדלה">+</button>
-          {onVoiceId&&<button type="button" className="vid-top" onClick={onVoiceId} title="משווה את הקול בכל פסקה לפסקאות המאומתות ✔ של כל דובר ומציע תיקונים. שום דבר לא משתנה בלי אישור">🎙 זיהוי דוברים לפי קול</button>}
-          {onRec&&<button type="button" className={recOpen?'on':''} onClick={onRec} title="פתיחה וסגירה של דפי המקליט המקוריים, בחלון צף">📄 דפי מקליט</button>}
           <button type="button" onClick={()=>setFsOpen(o=>!o)} title="מה להציג במסך המלא" aria-expanded={fsOpen}>☰ מסך מלא: מה להציג</button>
         </div>
         {fsOpen&&<div className="pl-fshow" dir="rtl">
@@ -121,5 +119,5 @@ export default function PlayerBar({work,onRename,file,pedal,onConnectPedal,saved
 }
 
 function PanelBtn({b}){
-  return <button type="button" className={'pl-pbtn c-'+b.id+(b.on?' on':'')} onClick={b.toggle} aria-pressed={!!b.on} title={b.tip+(b.on?' (פתוח בצד, לחיצה סוגרת)':' (לחיצה פותחת בצד)')}><span className="pi" aria-hidden="true">{b.icon}</span><span className="pt">{b.label}</span>{b.note?<span className="pn">{b.note}</span>:null}<span className="ps">{b.on?'פתוח':''}</span></button>;
+  return <button type="button" className={'pl-pbtn c-'+b.id+(b.on?' on':'')} onClick={b.toggle} aria-pressed={!!b.on} title={b.tip+(b.free?'':b.on?' (פתוח בצד, לחיצה סוגרת)':' (לחיצה פותחת בצד)')}><span className="pi" aria-hidden="true">{b.icon}</span><span className="pt">{b.label}</span>{b.note?<span className="pn">{b.note}</span>:null}<span className="ps">{b.on?'פתוח':''}</span></button>;
 }

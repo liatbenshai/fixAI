@@ -1273,13 +1273,15 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
   const panelBtns=[
     isMeet&&{id:'sections',label:'סעיפים',icon:'📑',on:fSec,toggle:tSec,tip:'סעיפי הישיבה'},
     {id:'speakers',label:'דוברים',icon:'👥',on:fSp,toggle:tSp,tip:'טבלת הדוברים, החלפות וזיהוי'},
+    {id:'voice',free:1,label:'זיהוי דוברים לפי קול',icon:'🎙',on:!!vid,toggle:openVoiceId,tip:'משווה את הקול בכל פסקה לפסקאות המאומתות ✔ של כל דובר ומציע תיקונים. שום דבר לא משתנה בלי אישור'},
+    {id:'recpages',free:1,label:'דפי מקליט',icon:'📄',on:recOpen,toggle:()=>setRecOpen(o=>!o),tip:'דפי המקליט המקוריים בחלון צף'},
     tms.length>0&&{id:'tms',label:'נקודות זמן',icon:'⏱',on:fTm,toggle:tTm,note:tms.length,tip:'נקודות הזמן שסימנת ב-[['},
     {id:'review',label:'לבדיקה',icon:'🔍',on:fRv,toggle:tRv,note:nav.count||null,tip:'סימונים לבדיקה, החלת כללים, שגיאות כתיב'},
     {id:'tags',label:'תגיות',icon:'🏷',on:fTg,toggle:tTg,tip:'תגיות והערות (Alt+1..9)'},
     {id:'visual',label:'הערה חזותית',icon:'👁',on:fVi,toggle:tVi,tip:'הערה חזותית (F7)'},
     {id:'finish',label:'ייצוא וסיום',icon:'📤',on:fFi,toggle:tFi,tip:'ייצוא ל-Word, סיום ולמידה, בדיקה לפני ייצוא'},
   ].filter(Boolean);
-  const sideEmpty=focusOn?!((FS.sections&&isMeet&&fSec)||(FS.speakers&&fSp)):!(pre||panelBtns.some(b=>b.on));
+  const sideEmpty=focusOn?!((FS.sections&&isMeet&&fSec)||(FS.speakers&&fSp)):!(pre||['sections','speakers','tms','review','tags','visual','finish'].some(id=>(panelBtns.find(b=>b.id===id)||{}).on));
   const Media=isVid?'video':'audio';
   const vsize=P.videoSize||'m';
   const vprops=isVid?{className:'pl-video vs-'+vsize+((noPic||P.hideVideo)?' off':''),playsInline:true,onClick:toggle,title:'לחיצה: הפעלה ועצירה'}:{};
