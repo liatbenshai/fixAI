@@ -519,7 +519,7 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
     const sel=getSelection();if(!sel.rangeCount)return;
     const r=sel.getRangeAt(0);
     const p=paraOf(r.startContainer,ed.current);
-    const kctx={ed,spRef,setSpeakers,navSnap,lastTab,recount,dirty,setMsg,splitAt,splitCont,applyCode,atTextStart,tr};
+    const kctx={ed,spRef,setSpeakers,navSnap,lastTab,recount,dirty,setMsg,splitAt,splitCont,applyCode,atTextStart,tr,agenda:(workR.current.meta||{}).recAgenda};
     if(e.key==='Tab'){handleTab(kctx,e,sel,r,p);return;}
     if(e.key==='Enter'&&p){handleEnter(kctx,e,sel,r,p);return;}
     if(e.key==='Backspace'&&p&&r.collapsed)handleBackspace(kctx,e,sel,r,p);
@@ -1329,7 +1329,7 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
         </div>
 
         <aside className="ws-side">
-          {kind==='meeting'&&(!focusOn||FS.sections)&&<SectionsPanel agenda={m0.recAgenda} heads={heads} active={activeHead} hasAudio={!!src} act={{add:addSection,go:goSection}}/>}
+          {kind==='meeting'&&(!focusOn||FS.sections)&&<SectionsPanel agenda={m0.recAgenda} onAgenda={a=>onSave({meta:{...(workR.current.meta||{}),recAgenda:a}}).catch(()=>{})} heads={heads} active={activeHead} hasAudio={!!src} act={{add:addSection,go:goSection}}/>}
           {(!focusOn||FS.speakers)&&<SpeakersCard numOf={numOf} speakers={speakers} kind={kind} setKind={setKind} counts={counts} verCounts={verCounts} unsureCounts={unsureCounts} roster={roster} canUndoSp={canUndoSp}
             act={{setNum,openRec:()=>setRecOpen(true),swapSpeaker,setCode,renameSpeaker,setGender,spAction:spAction2,openFix,samples:{play:playSample,playing:vs.playing},setFull,undoSp,checkGender,openSmart:()=>{flush();setSmartOpen(true);},openDetails:()=>setDetailsOpen(true),openVoiceId,quickRedo,quickBusy,clearSpChecks,askName,addSpeaker:askNew}}/>}
           {!focusOn&&<>

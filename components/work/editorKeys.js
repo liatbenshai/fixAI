@@ -2,6 +2,7 @@
 /* מקשי העורך במסך העבודה: Tab (דובר לפי אות, שם ו-Tab, Tab פעמיים), Enter (דיאלוג, כותרות סעיף והחלטה,
    חסימה בלי סימן פיסוק), Backspace בתחילת פסקה (איחוד עם הקודמת).
    ctx מגיע מ-WorkScreen: ההפניות (ed, spRef, navSnap, lastTab) והפעולות (splitAt, recount, dirty...) */
+import {agendaHeading} from '../../lib/agenda.js';
 import {headingOf,subNumber} from '../../lib/doc.js';
 import {codeFor,colorOf} from '../../lib/speakers.js';
 import {endsWithMark} from '../../lib/typing.js';
@@ -67,7 +68,7 @@ export function handleEnter(ctx,e,sel,r,p){
     let headSp=null;
     if(!p.classList.contains('h1')&&!p.classList.contains('h2')&&!p.classList.contains('h3')&&!textAfter(p,r.startContainer,r.startOffset).trim()){
       const b0=spOf(p);const body=p.textContent.slice(b0?b0.textContent.length:0);
-      const h=headingOf(body);
+      const h=agendaHeading(body,ctx.agenda)||headingOf(body);
       if(h){
         const was=b0?b0.textContent.replace(/:\s*$/,''):null;
         let n=h.n;
