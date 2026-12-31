@@ -1,5 +1,5 @@
 'use client';
-import { hiSupported, setHilite, wordRangeAt } from '../lib/wordHilite';
+import { hiSupported, setHilite, setAnchorMarks, wordRangeAt } from '../lib/wordHilite';
 import {useEffect,useRef,useState,useCallback,useMemo} from 'react';
 import {createPortal} from 'react-dom';
 import {readParas,learnEdits,previewLearning,fmtTime,withCodes,headingOf,isNoteText} from '../lib/doc.js';
@@ -23,6 +23,7 @@ import {genderHits} from '../lib/gender.js';
 import {kindOf,missingAttendees} from '../lib/names.js';
 import {folderOf} from '../lib/folders.js';
 import {weight,snapToWordStart} from '../lib/wordTime.js';
+import {mergeAnchors,parseManual,addManual,fracFromTime,timeFromFrac} from '../lib/anchors.js';
 import {renumber,cleanHtml,paraOf,spOf,textBefore,textAfter,bodyText,tidyLead,caretToStart,tidyInner,caretAtOffset,setSpeakerOn,setVerified,isVerified,isUnsure,speakerHeads} from './work/dom.js';
 import {handleTab,handleEnter,handleBackspace} from './work/editorKeys.js';
 import PreCheckCard from './work/PreCheck.js';
@@ -97,6 +98,7 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
   // צורת מספר שנלמדה עכשיו (סעיף 3): {word,n,undo}
   const [styleNote,setStyleNote]=useState(null);
   const editedChk=useRef(new WeakSet());
+  const refreshAnchorMarksR=useRef(null);
   const saveT=useRef(null),lastType=useRef(0),nowP=useRef(null),timesCache=useRef(null);
 
   /* ---------- שמירה ---------- */
@@ -154,7 +156,7 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
   // גיבוי מקומי שלא הגיע לענן: מציעים לשחזר
   const [draft,setDraft]=useState(null);
   useEffect(()=>{
-    ed.current.innerHTML=work.html||'';edEl.current=ed.current;
+    ed.current.innerHTML=work.html||'';edEl.current=ed.current;setTimeout(()=>refreshAnchorMarksR.current&&refreshAnchorMarksR.current(),0);
     // תיקון לעבודות קיימות: "סעיף 1" שנוסף בטעות כדובר חוזר להיות טקסט ("סעיף 1: ..."), והוא יוצא מרשימת הדוברים
     {
       const bad=spRef.current.filter(x=>/^(?:סעיף|החלטה)(?:\s|$)/.test(x.name||''));
@@ -384,30 +386,18 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
   // נקודות עיגון בתוך פסקה: [חלק יחסי 0..1, זמן]. מהשורות המקוריות ומהסימונים הידניים (data-a) שליאת הוסיפה
   function anchorPts(p,t0,t1){
     const inP=segs().filter(x=>x.t>=t0&&x.t<t1);
-    let pts=[];
+    const raw=[];
     if(inP.length>1){
       const tot=inP.reduce((a,x)=>a+x.len,0);let acc=0;
-      inP.forEach(x=>{pts.push([acc/tot,x.t]);acc+=x.len;});
+      inP.forEach(x=>{raw.push([acc/tot,x.t]);acc+=x.len;});
     }
-    (p.getAttribute('data-a')||'').split(';').forEach(s=>{const [r,t]=s.split(':').map(Number);if(r>0&&r<1&&t>=0)pts.push([r,t]);});
-    if(!pts.length)return null;
-    pts.sort((x,y)=>x[0]-y[0]);
-    pts.unshift([0,t0]);pts.push([1,t1]);
-    // רק נקודות שהזמן שלהן עולה, כדי שהסימון הידני לא ישבור את הסדר
-    const out=[pts[0]];
-    for(let k=1;k<pts.length;k++)if(pts[k][1]>=out[out.length-1][1]&&(pts[k][0]>out[out.length-1][0]||k===pts.length-1))out.push(pts[k]);
-    return out;
+    return mergeAnchors(raw,p.getAttribute('data-a'),t0,t1);
   }
   function fracAt(p,t){
     const {ps,ts,end}=times();const i=ps.indexOf(p);if(i<0)return null;
     const t0=ts[i],t1=i+1<ts.length?ts[i+1]:(end||t0+10);
     if(!(t1>t0))return 0;
-    const pts=anchorPts(p,t0,t1);
-    if(pts){
-      for(let k=0;k<pts.length-1;k++){const [r0,a0]=pts[k],[r1,a1]=pts[k+1];
-        if(t>=a0&&t<=a1)return r0+(r1-r0)*(a1>a0?(t-a0)/(a1-a0):0);}
-    }
-    return Math.min(1,Math.max(0,(t-t0)/(t1-t0)));
+    return fracFromTime(anchorPts(p,t0,t1),t,t0,t1);
   }
   const hiAt=useRef(0);
   function updateHilite(x,p,force){
@@ -418,20 +408,34 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
     setHilite(f==null?null:wordRangeAt(p,f,3));
   }
   // סימון ידני: "המילה שבה הסמן נשמעת עכשיו בהקלטה". מתקן את ההערכה של ההדגשה והקפיצות בתוך הפסקה
+  const lastClick=useRef(null);   // הזמן בהקלטה ברגע הלחיצה, לפני שלחיצה-מקפיצה הזיזה אותו
+  const refreshAnchorMarks=useCallback(()=>{
+    if(!hiSupported()||!ed.current)return;
+    const rs=[];
+    ed.current.querySelectorAll('p[data-a]').forEach(p=>parseManual(p.getAttribute('data-a')).forEach(([r])=>{const g=wordRangeAt(p,r,1);if(g)rs.push(g);}));
+    setAnchorMarks(rs);
+  },[]);
+  refreshAnchorMarksR.current=refreshAnchorMarks;
   function markPos(clear){
     const x=a();const sel=getSelection();
     if(!sel.rangeCount||!ed.current.contains(sel.anchorNode)){setMsg('שימי את הסמן במילה בתמליל, ואז לחצי שוב.');return;}
     const r=sel.getRangeAt(0);const p=paraOf(r.startContainer,ed.current);if(!p)return;
-    if(clear){p.removeAttribute('data-a');timesCache.current=null;dirty();setMsg('הסימונים הידניים בפסקה הזו נמחקו.');updateHilite(x,p,true);return;}
+    if(clear){p.removeAttribute('data-a');timesCache.current=null;dirty();refreshAnchorMarks();setMsg('הסימונים הידניים בפסקה הזו נמחקו.');updateHilite(x,p,true);return;}
     if(!x||!x.src){setMsg('אין הקלטה פתוחה.');return;}
     const body=bodyText(p),before=textBefore(p,r.startContainer,r.startOffset);
     const all=weight(body)||1,f=Math.min(1,weight(snapToWordStart(before,body.slice(before.length)))/all);
     if(!(f>0&&f<1)){setMsg('הסימון הידני הוא לנקודה בתוך הפסקה, לא בתחילתה או בסופה. שימי את הסמן באמצע הפסקה.');return;}
-    const keep=(p.getAttribute('data-a')||'').split(';').filter(Boolean).filter(s=>Math.abs(+s.split(':')[0]-f)>0.03);
-    keep.push(f.toFixed(3)+':'+x.currentTime.toFixed(1));
-    p.setAttribute('data-a',keep.join(';'));
-    dirty();updateHilite(x,p,true);
-    setMsg('סומן: המילה הזו נשמעת ב-'+fmtTime(x.currentTime,true)+'. ההדגשה והקפיצות בפסקה יתיישרו לפי זה.');
+    // אם הסמן הונח בלחיצה שהקפיצה את ההקלטה, הזמן שנשמע הוא זה שלפני הקפיצה (אחרת הסימון רק חוזר על ההערכה הישנה)
+    const lc=lastClick.current;
+    const fromClick=lc&&lc.p===p&&lc.node===r.startContainer&&lc.off===r.startOffset&&Date.now()-lc.at<30000;
+    const tm=fromClick?lc.t:x.currentTime;
+    const {ps,ts,end}=times();const i=ps.indexOf(p);
+    const t0=ts[i],t1=i+1<ts.length?ts[i+1]:(end||t0+10);
+    if(tm<t0-0.5||tm>t1+0.5){setMsg('ההקלטה עכשיו ב-'+fmtTime(tm,true)+', מחוץ לפסקה הזו ('+fmtTime(t0,true)+' עד '+fmtTime(t1,true)+'). השמיעי את הפסקה ושימי את הסמן במילה שנשמעת.');return;}
+    p.setAttribute('data-a',addManual(p.getAttribute('data-a'),f,tm));
+    dirty();refreshAnchorMarks();updateHilite(x,p,true);
+    const w=(body.slice(before.length).match(/^\S*/)||[''])[0]||(before.match(/\S+$/)||[''])[0];
+    setMsg('נשמר ✓ המילה "'+w+'" נשמעת ב-'+fmtTime(tm,true)+'. היא מסומנת בקו מקווקו, וההדגשה והקפיצות בפסקה מיושרות לפי זה.');
   }
   function timeAt(p,container,offset){
     const {ps,ts,end}=times();const i=ps.indexOf(p);if(i<0)return null;
@@ -439,12 +443,7 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
     if(container==null)return t0;
     const body=bodyText(p),before=textBefore(p,container,offset);
     const all=weight(body)||1,f=Math.min(1,weight(snapToWordStart(before,body.slice(before.length)))/all);
-    const pts=anchorPts(p,t0,t1);
-    if(pts){
-      for(let k=0;k<pts.length-1;k++){const [r0,a0]=pts[k],[r1,a1]=pts[k+1];
-        if(f>=r0&&f<=r1)return a0+(a1-a0)*(r1>r0?(f-r0)/(r1-r0):0);}
-    }
-    return t0+(t1-t0)*f;
+    return timeFromFrac(anchorPts(p,t0,t1),f,t0,t1);
   }
 
   /* ---------- עריכה: ב+Tab, Enter, Backspace ---------- */
@@ -572,7 +571,7 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
     if(!(e.altKey||e.ctrlKey||e.metaKey||(plain&&src)))return;
     const sel=getSelection();if(!sel.rangeCount)return;
     const r=sel.getRangeAt(0);const p=paraOf(r.startContainer,ed.current);
-    if(p){const t=timeAt(p,r.startContainer,r.startOffset);if(t!=null)seekTo(Math.max(0,t-WORD_LEAD));}
+    if(p){const t=timeAt(p,r.startContainer,r.startOffset);if(t!=null){lastClick.current=a()?{p,node:r.startContainer,off:r.startOffset,t:a().currentTime,at:Date.now()}:null;seekTo(Math.max(0,t-WORD_LEAD));}}
   }
   /* ---------- קו כתיבה: השורה שמקלידים בה נשארת בגובה קבוע במסך ---------- */
   const pageRef=useRef(null);
