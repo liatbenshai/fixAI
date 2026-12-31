@@ -4,26 +4,24 @@ import LearnedList from '../LearnedList.js';
 import {useState,useEffect,useRef} from 'react';
 import {fmtTime} from '../../lib/doc.js';
 import {confidence,ctxLabel} from '../../lib/learn.js';
+import {useFold} from '../../lib/foldStore.js';
 
 
-/* כרטיס שנפתח ונסגר בלחיצה על הכותרת. ברירת מחדל סגור; הבחירה נשמרת במחשב */
-function useFold(id,def=false){
-  const [open,setOpen]=useState(def);
-  useEffect(()=>{try{const v=localStorage.getItem('fixai.fold.'+id);if(v!=null)setOpen(v==='1');}catch(e){}},[id]);
-  const toggle=()=>setOpen(o=>{const n=!o;try{localStorage.setItem('fixai.fold.'+id,n?'1':'0');}catch(e){}return n;});
-  return [open,toggle];
-}
-export function FoldCard({id,title,note,def=false,cls='',extra=null,children}){
+/* כרטיס צד. נפתח ונסגר מהכפתורים בראש המסך (או מהכותרת שלו). סגור = לא מוצג בצד בכלל.
+   keep = כרטיס שנשאר בצד גם כשהוא מקופל (בדיקה לפני ייצוא) */
+export function FoldCard({id,title,note,def=false,cls='',extra=null,keep=false,children}){
   const [open,toggle]=useFold(id,def);
+  if(!open&&!keep)return null;
   return (
     <div className={'side-card fold'+(cls?' '+cls:'')}>
-      <h3 className="fold-h"><button className="lnk fold-b" onClick={toggle} aria-expanded={open}>{open?'▾':'◂'} {title}</button>{note!=null&&<span className="fold-n">{note}</span>}{extra}</h3>
+      <h3 className="fold-h"><button className="lnk fold-b" onClick={toggle} aria-expanded={open} title="סגירת הכרטיס">{open?'▾':'◂'} {title}</button>{note!=null&&<span className="fold-n">{note}</span>}{extra}</h3>
       {open&&children}
     </div>
   );
 }
+function useFoldBox(id){return useFold(id,false);}
 function FoldBox({id,title,children}){
-  const [open,toggle]=useFold(id,false);
+  const [open,toggle]=useFoldBox(id);
   return (<div className="fold-box"><button className="btn btn-ghost btn-sm" onClick={toggle} aria-expanded={open}>{open?'▾':'◂'} {title}</button>{open&&<div style={{marginTop:6}}>{children}</div>}</div>);
 }
 /* הסברים: מוסתרים עד שלוחצים על ? */

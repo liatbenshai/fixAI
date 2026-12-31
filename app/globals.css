@@ -642,3 +642,15 @@ body:has(.home2){background:#f6f4ef}
 .sections-card .sec-agenda{margin:0 0 8px;padding:6px 8px;border:1px dashed currentColor;border-radius:8px}
 .sections-card .sec-agenda ul{margin:4px 0;padding:0;list-style:none}
 .sections-card .sec-agenda li{margin:2px 0}
+
+/* לחצני פאנלים בראש המסך (פותחים כרטיס בצד); כשהכול סגור עמודת הצד נעלמת */
+.pl-panels{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:28px 0 4px;position:relative;z-index:2}
+.pl-pg{display:flex;flex-wrap:wrap;gap:6px}
+.pl-pbtn{background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.55);border-radius:10px;color:inherit;font:inherit;font-size:.9rem;padding:6px 14px;cursor:pointer;display:inline-flex;align-items:center;gap:6px}
+.pl-pbtn:hover{background:rgba(255,255,255,.22)}
+.pl-pbtn.on{background:#fff;color:#123c3d;border-color:#fff;font-weight:700}
+.pl-pbtn .pn{background:rgba(0,0,0,.25);border-radius:9px;padding:0 6px;font-size:.75rem}
+.pl-pbtn.on .pn{background:#123c3d;color:#fff}
+.ws .ws-body.noside,.ws.focus.fshow .ws-body.noside{grid-template-columns:1fr}
+.ws .ws-body.noside .ws-side,.ws .ws-body.noside .side-resize,.ws.focus.fshow .ws-body.noside .ws-side,.ws.focus.fshow .ws-body.noside .side-resize{display:none}
+@media(max-width:900px){.pl-panels{flex-direction:column;align-items:stretch}}
