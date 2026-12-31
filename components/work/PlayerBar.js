@@ -121,5 +121,5 @@ export default function PlayerBar({work,onRename,file,pedal,onConnectPedal,saved
 }
 
 function PanelBtn({b}){
-  return <button type="button" className={'pl-pbtn'+(b.on?' on':'')} onClick={b.toggle} aria-pressed={!!b.on} title={b.tip+(b.on?' (פתוח בצד, לחיצה סוגרת)':' (לחיצה פותחת בצד)')}>{b.icon} {b.label}{b.note?<span className="pn">{b.note}</span>:null}</button>;
+  return <button type="button" className={'pl-pbtn c-'+b.id+(b.on?' on':'')} onClick={b.toggle} aria-pressed={!!b.on} title={b.tip+(b.on?' (פתוח בצד, לחיצה סוגרת)':' (לחיצה פותחת בצד)')}><span className="pi" aria-hidden="true">{b.icon}</span><span className="pt">{b.label}</span>{b.note?<span className="pn">{b.note}</span>:null}<span className="ps">{b.on?'פתוח':''}</span></button>;
 }
