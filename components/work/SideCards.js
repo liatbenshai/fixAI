@@ -13,11 +13,11 @@ function useFold(id,def=false){
   const toggle=()=>setOpen(o=>{const n=!o;try{localStorage.setItem('fixai.fold.'+id,n?'1':'0');}catch(e){}return n;});
   return [open,toggle];
 }
-function FoldCard({id,title,note,def=false,children}){
+export function FoldCard({id,title,note,def=false,cls='',extra=null,children}){
   const [open,toggle]=useFold(id,def);
   return (
-    <div className="side-card fold">
-      <h3 className="fold-h"><button className="lnk fold-b" onClick={toggle} aria-expanded={open}>{open?'▾':'◂'} {title}</button>{note!=null&&<span className="fold-n">{note}</span>}</h3>
+    <div className={'side-card fold'+(cls?' '+cls:'')}>
+      <h3 className="fold-h"><button className="lnk fold-b" onClick={toggle} aria-expanded={open}>{open?'▾':'◂'} {title}</button>{note!=null&&<span className="fold-n">{note}</span>}{extra}</h3>
       {open&&children}
     </div>
   );
@@ -47,8 +47,7 @@ export function SpeakersCard({numOf=()=>'',speakers,kind,setKind,counts,verCount
   const prevLen=useRef(speakers.length);
   useEffect(()=>{if(speakers.length>prevLen.current){const l=speakers[speakers.length-1];if(l)setSpOpenSet(x=>new Set(x).add(l.name));}prevLen.current=speakers.length;},[speakers.length]);
   return (
-          <div className="side-card">
-            <h3>דוברים <button className="lnk" style={{fontWeight:400,fontSize:12,marginInlineStart:8}} onClick={toggleAll} title="פותח או סוגר את הפרטים של כל הדוברים (מין, שם מלא)">{showAll?'הסתר פרטים ▴':'הצג פרטים ▾'}</button> <Help><p className="tip"><b>דובר מאומת ✔:</b> כשאת בטוחה מי מדבר (למשל מזהה את הקול), בתפריט ⋯ של הדובר בוחרים "אימות" אחרי שסימנת פסקאות. פסקה מאומתת מסומנת בקו ירוק בצד, המערכת לא משנה אותה בשום זיהוי או החלה, והיא משמשת כעוגן שממנו מתעדכנות שאר הפסקאות. הסרה: ⋯ של הדובר, או "הסרת כל האימותים".</p><p className="tip"><b>דובר לא בטוח / מאומת:</b> בתוך התמליל. סמן בפסקה (או כמה פסקאות) ו-<b>F6</b> = לא בטוח ?, <b>Alt+A</b> (או Shift+F6) = מאומת ✔, שוב = ביטול. או קליק ימני על שם הדובר. כאן ב-⋯ משנים או מאשרים את כל הלא-בטוחים בבת אחת.</p><p className="tip"><b>דגימת קול:</b> ▶ ליד כל דובר משמיע משפט מייצג שלו בלי להזיז את ההקלטה (Ctrl+Shift+1..9 לפי סדר הדוברים. Ctrl+Shift+0 עובר לדובר הבא, גם מעל תשעה. ▶ שוב עוצר). הדגימה נבחרת רק מפסקה שהדובר שלה ודאי (תיקון ידני עדיף, פסקה מסומנת לבדיקה לא נבחרת), ואפשר להחליף אותה ב-⋯. <b>F10:</b> תיקון דובר לאחור.</p><p className="tip"><b>F9 בתוך התמליל:</b> נותנים שם לדובר של הפסקה שבה הסמן עומד, בלי לעצור את ההקלטה. כל דובר מוצג בשורה אחת. לחיצה על השם (או על "הצג פרטים" למעלה) פותחת את הפרטים, ושינוי השם משנה אותו בכל התמליל. ב-⋯ אפשר להחליף בין שני דוברים, לאחד דובר לתוך אחר, או לתת דובר לכל הפסקאות שסימנת בעכבר. לשינוי האות של דובר: לוחצים על האות ומקלידים אחרת. להחלפת דובר בפסקה אחת: מקלידים את האות ואז Tab. בתחילת פסקה זה מחליף את הדובר שלה, ובאמצע פסקה זה פותח פסקה חדשה לדובר הזה.</p></Help></h3>
+          <FoldCard id="speakers" def title="דוברים" extra={<><button className="lnk" style={{fontWeight:400,fontSize:12,marginInlineStart:8}} onClick={toggleAll} title="פותח או סוגר את הפרטים של כל הדוברים (מין, שם מלא)">{showAll?'הסתר פרטים ▴':'הצג פרטים ▾'}</button> <Help><p className="tip"><b>דובר מאומת ✔:</b> כשאת בטוחה מי מדבר (למשל מזהה את הקול), בתפריט ⋯ של הדובר בוחרים "אימות" אחרי שסימנת פסקאות. פסקה מאומתת מסומנת בקו ירוק בצד, המערכת לא משנה אותה בשום זיהוי או החלה, והיא משמשת כעוגן שממנו מתעדכנות שאר הפסקאות. הסרה: ⋯ של הדובר, או "הסרת כל האימותים".</p><p className="tip"><b>דובר לא בטוח / מאומת:</b> בתוך התמליל. סמן בפסקה (או כמה פסקאות) ו-<b>F6</b> = לא בטוח ?, <b>Alt+A</b> (או Shift+F6) = מאומת ✔, שוב = ביטול. או קליק ימני על שם הדובר. כאן ב-⋯ משנים או מאשרים את כל הלא-בטוחים בבת אחת.</p><p className="tip"><b>דגימת קול:</b> ▶ ליד כל דובר משמיע משפט מייצג שלו בלי להזיז את ההקלטה (Ctrl+Shift+1..9 לפי סדר הדוברים. Ctrl+Shift+0 עובר לדובר הבא, גם מעל תשעה. ▶ שוב עוצר). הדגימה נבחרת רק מפסקה שהדובר שלה ודאי (תיקון ידני עדיף, פסקה מסומנת לבדיקה לא נבחרת), ואפשר להחליף אותה ב-⋯. <b>F10:</b> תיקון דובר לאחור.</p><p className="tip"><b>F9 בתוך התמליל:</b> נותנים שם לדובר של הפסקה שבה הסמן עומד, בלי לעצור את ההקלטה. כל דובר מוצג בשורה אחת. לחיצה על השם (או על "הצג פרטים" למעלה) פותחת את הפרטים, ושינוי השם משנה אותו בכל התמליל. ב-⋯ אפשר להחליף בין שני דוברים, לאחד דובר לתוך אחר, או לתת דובר לכל הפסקאות שסימנת בעכבר. לשינוי האות של דובר: לוחצים על האות ומקלידים אחרת. להחלפת דובר בפסקה אחת: מקלידים את האות ואז Tab. בתחילת פסקה זה מחליף את הדובר שלה, ובאמצע פסקה זה פותח פסקה חדשה לדובר הזה.</p></Help></>}>
             <div className="kindrow"><span>סוג התמלול:</span>
               <select value={kind} onChange={e=>setKind(e.target.value)}><option value="conv">שיחה רגילה</option><option value="meeting">ישיבה</option></select></div>
             <table className="sptable"><thead><tr><th>קוד</th><th>שם</th><th></th></tr></thead><tbody>
@@ -116,7 +115,7 @@ export function SpeakersCard({numOf=()=>'',speakers,kind,setKind,counts,verCount
               <button className="btn btn-ghost btn-sm" onClick={act.clearSpChecks} title="מוריד את הפסים הצהובים של פסקאות לבדיקה">ניקוי סימוני בדיקה</button></div>
             </FoldBox>
             <datalist id="clientNames">{roster.map(c=><option key={c.name} value={c.name}>{c.full||''}</option>)}</datalist>
-          </div>
+          </FoldCard>
   );
 }
 
@@ -215,7 +214,7 @@ export function VisualCard({open,t,fmt,isVideo,onOpen,onSubmit,onCancel}){
 /* ייצוא, סיום ולמידה, מעבר לסקירה */
 export function FinishCard({busy,msg,lastLearn,preview,onPreview,onExport,onFinish,onReview,onPreCheck,onPunctSuggest,onFinalCheck}){
   return (
-          <div className="side-card">
+          <FoldCard id="finish" def title="ייצוא וסיום">
             <button className="btn btn-primary" style={{width:'100%',marginBottom:6}} onClick={onExport}>ייצוא ל-Word…</button>
             <button className="btn btn-run" onClick={onFinish} disabled={busy}>{busy?'לומדת...':'סיום ולמידה'}</button>
             <button className="btn btn-ghost btn-sm" style={{marginTop:4}} onClick={onPreview} title="מראה מה המערכת תלמד מהתיקונים שעשית עד עכשיו. לא שומר כלום, השמירה רק ב'סיום ולמידה' או בייצוא">מה ילמד מהתיקונים שלי עד עכשיו</button>
@@ -226,6 +225,6 @@ export function FinishCard({busy,msg,lastLearn,preview,onPreview,onExport,onFini
             <button className="btn btn-ghost btn-sm" style={{marginTop:4,width:'100%'}} onClick={onFinalCheck} title="מנגן ברצף רק את הפסקאות המסומנות (לבדיקה, דובר לא בטוח, מילים חשודות), עם כמה שניות לפני כל אחת. בדיקה נוספת, לא במקום האזנה מלאה">🎧 בדיקה סופית בקול</button>
             <div className="row"><button className="btn btn-ghost btn-sm" onClick={onPreCheck}>בדיקה לפני ייצוא</button><button className="btn btn-ghost btn-sm" onClick={onPunctSuggest} title="פסיק לפני ו' החיבור, נקודתיים לפני ציטוט, סימן כפול. לא תלוי בלמידה">פיסוק לפי האקדמיה</button><button className="btn btn-ghost btn-sm" onClick={onReview}>לסקירה ←</button></div>
             <Help><p className="tip">הלמידה נשמרת רק ב"סיום ולמידה" או בייצוא. עד אז התיקונים רק בתמליל הזה.</p><p className="tip">שמירה אוטומטית תוך שתי שניות. לחיצה על מספר שורה, או Ctrl ולחיצה על מילה, מקפיצה את ההקלטה לשם.</p></Help>
-          </div>
+          </FoldCard>
   );
 }
