@@ -131,6 +131,9 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
     // פסקאות המשך נספרות לדובר שלפניהן, וגם אימות וסימון "לא בטוח" של הפסקה הראשונה חלים עליהן
     const c={},vc={},uc={};
     speakerHeads(ed.current).forEach((h,p)=>{const n=spOf(h).textContent.replace(/:\s*$/,'');c[n]=(c[n]||0)+1;if(h.dataset.spver)vc[n]=(vc[n]||0)+1;if(h.dataset.spun)uc[n]=(uc[n]||0)+1;});
+    // פסקת המשך מציגה בעמודת הדובר את שם הדובר שלפניה (בצבע שלו), ולא רק "המשך"
+    ed.current&&ed.current.querySelectorAll('p').forEach(q=>{if(!spOf(q)&&q.dataset.cont){delete q.dataset.cont;q.style.removeProperty('--cc');}});
+    speakerHeads(ed.current).forEach((h,q)=>{if(h===q)return;const b=spOf(h),n=b.textContent.replace(/:\s*$/,'');if(q.dataset.cont!==n)q.dataset.cont=n;if(q.style.getPropertyValue('--cc')!==b.style.color)q.style.setProperty('--cc',b.style.color||'#9aa8b6');});
     setCounts(c);
     setVerCounts(vc);
     setUnsureCounts(uc);refreshHeads();
