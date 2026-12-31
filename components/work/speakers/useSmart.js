@@ -4,11 +4,12 @@
 import {useState} from 'react';
 import {colorOf,codeFor} from '../../../lib/speakers.js';
 import {folderOf,folderLabel} from '../../../lib/folders.js';
-import {spOf,setSpeakerOn,isVerified} from '../dom.js';
+import {spOf,setSpeakerOn,isVerified,bodyText} from '../dom.js';
 import {defaultPeople,peopleForApply,manualPins,tnameOf} from '../SmartRedo.js';
 import {runSmartLines} from '../../../lib/smartSpeakers.js';
 import {habitsForPrompt} from '../../../lib/speakerLearn.js';
 import {fixesForPrompt} from '../../../lib/speakerFixes.js';
+import {buildSnap} from '../../../lib/spSnap.js';
 import {spParas as spParasOf,smartLines as smartLinesOf} from './lines.js';
 
 export function useSmart({ed,spRef,setSpeakers,snapSp,recount,dirty,setMsg,flush,settings,setSettings,work,kind,onSave}){
@@ -36,6 +37,9 @@ export function useSmart({ed,spRef,setSpeakers,snapSp,recount,dirty,setMsg,flush
     const inUse=new Set(ps.map(p=>spOf(p)&&spOf(p).textContent.replace(/:\s*$/,'')));
     const keep=list.filter(x=>inUse.has(x.name)||!/^(?:speaker|דובר|דוברת)\s*\d*$/i.test(x.name));
     spRef.current=keep;setSpeakers(keep);recount();dirty();
+    // תמונת מצב של מה שהזיהוי שייך, למדידת דיוק וללמידה מתיקונים (גם אם העבודה לא תסתיים)
+    try{const snap=buildSnap(ps.map(p=>({name:spOf(p).textContent.replace(/:\s*$/,''),text:bodyText(p),fixed:!!p.dataset.spman||isVerified(p)})));
+      if(snap.a.length)onSave({meta:{...(work.meta||{}),spSnap:snap}}).catch(()=>{});}catch(e){}
     setMsg(`זיהוי הדוברים הוחל: ${n} פסקאות קיבלו דובר אחר, ${assign.filter(a=>a.p<0).length} נשארו בלי זיהוי כי אין ראיה בטקסט${chk?`, ${chk} מסומנות בפס צהוב לבדיקה`:''}. אפשר לבטל בכרטיס הדוברים.`);
   }
   /* כפתור אחד: מריץ את הזיהוי מחדש על כל התמליל, כשהתיקונים הידניים (דובר שנבחר ידנית בפסקה) קבועים ומשמשים עוגן */
