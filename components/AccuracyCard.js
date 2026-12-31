@@ -1,13 +1,15 @@
 'use client';
 // "כמה הזיהוי צדק": מודד על עבודות שסיימת, איפה הוא טועה (שורות קצרות, חילוף דוברים). קריאה בלבד, לא משנה כלום.
 import {useState} from 'react';
-import {listJobsForAccuracy,listWorksForAccuracy} from '../lib/db.js';
+import {listJobsForAccuracy,listWorksForAccuracy,listWorks,getWork} from '../lib/db.js';
+import {dryRunInfo,dryRunWork} from '../lib/dryRun.js';
 import {readParas} from '../lib/doc.js';
 import {measureAccuracy,measureSnaps,BUCKETS} from '../lib/speakerAccuracy.js';
 
 const pct=(o)=>o.n?Math.round(100*o.ok/o.n)+'% ('+o.ok+' מתוך '+o.n+')':'אין נתונים';
 
-export default function AccuracyCard(){
+export default function AccuracyCard({settings}){
+  const [dw,setDw]=useState(null);const [dsel,setDsel]=useState('');const [dbusy,setDbusy]=useState('');const [dr,setDr]=useState(null);const [derr,setDerr]=useState('');
   const [busy,setBusy]=useState(false);const [err,setErr]=useState('');const [r,setR]=useState(null);
   async function run(){
     setErr('');setR(null);setBusy(true);
@@ -20,6 +22,24 @@ export default function AccuracyCard(){
     catch(e){setErr(e.message);}
     setBusy(false);
   }
+  async function loadWorks(){
+    setDerr('');
+    try{const l=await listWorks();setDw(l);}catch(e){setDerr(e.message);}
+  }
+  async function dry(){
+    setDerr('');setDr(null);if(!dsel)return;setDbusy('טוענת...');
+    try{
+      const w=await getWork(dsel);const info=dryRunInfo(w);
+      if(info.missing.length){setDerr('אי אפשר לבדוק את העבודה הזו. חסר: '+info.missing.join('; ')+'.');setDbusy('');return;}
+      setDr(await dryRunWork(w,settings||{},(d,t)=>setDbusy(t>1?`מזהה על עותק... חלק ${Math.min(d+1,t)} מתוך ${t}`:'מזהה על עותק...')));
+    }catch(e){setDerr(e.message);}
+    setDbusy('');
+  }
+  const show=(r,head)=>r&&(r.total?<div style={{marginTop:8}}>
+    <p><b>{head}: {pct({n:r.total,ok:r.ok})}</b></p>
+    <ul>{BUCKETS.map(b=><li key={b.id}>{b.label}: {pct(r.byLen[b.id])}</li>)}<li>פסקה שבה הדובר התחלף: {pct(r.turn)}</li><li>המשך של אותו דובר: {pct(r.same)}</li></ul>
+    {r.pairs.length>0&&<><p className="hint">ההחלפות הנפוצות ביותר (היה ← נהיה):</p><ul>{r.pairs.map((p,i)=><li key={i}>{p.was} ← {p.now}: {p.n}</li>)}</ul></>}
+  </div>:<p className="hint">לא נמצאו פסקאות להשוואה בין הזיהוי לנוסח הסופי.</p>);
   return (
     <div className="card">
       <h3>כמה זיהוי הדוברים צדק</h3>
@@ -37,6 +57,16 @@ export default function AccuracyCard(){
         {r.pairs.length>0&&<><p className="hint">ההחלפות הנפוצות ביותר (היה ← נהיה):</p>
           <ul>{r.pairs.map((p,i)=><li key={i}>{p.was} ← {p.now}: {p.n}</li>)}</ul></>}
       </div>:<p className="hint">{r.seen?`בדקתי ${r.seen} עבודות ולא הצלחתי להשוות דוברים באף אחת. ${r.noBefore?`ב-${r.noBefore} מהן לא נשמר שיוך דוברים מקורי או שאין שמות דוברים בנוסח הסופי. `:''}${r.noMatch?`ב-${r.noMatch} מהן לא נמצאו פסקאות שאפשר להצמיד לנוסח הסופי, או שהדוברים שם עדיין "דובר 1/2" בלי שמות. `:''}כדי שעבודה תימדד: הדוברים צריכים להיות מזוהים בשמות לפני הסיום, ובסיום (למידה) הם צריכים לקבל שמות אמיתיים.`:'עדיין אין עבודה עם תמונת מצב של הזיהוי החכם. בעבודה פתוחה צריך להריץ שוב "זיהוי דוברים מחדש" (או הכפתור המהיר), ואז המדידה תעבוד גם לפני הסיום.'}</p>)}
+      <hr style={{margin:'14px 0'}}/>
+      <h4 style={{margin:'0 0 4px'}}>בדיקה על עבודה קיימת (בלי לשנות אותה)</h4>
+      <p className="hint">מריצה את הזיהוי החכם על עותק בזיכרון של הטקסט הגולמי שנשמר בעבודה, עם רשימת המשתתפים וסוג השיחה שלה, ומשווה לנוסח הסופי. העבודה לא משתנה ושום דבר לא נשמר. עולה כסף קטן על קריאה ל-Claude. דף המקליט לא נשמר בעבודה, ולכן לא נכלל בבדיקה.</p>
+      {!dw?<div className="row"><button className="btn btn-ghost btn-sm" onClick={loadWorks}>בחירת עבודה</button></div>:
+        <div className="row"><select value={dsel} onChange={e=>setDsel(e.target.value)}><option value="">בחרי עבודה</option>{dw.map(w=><option key={w.id} value={w.id}>{w.name||'ללא שם'}{w.status==='done'?' (גמורה)':''}</option>)}</select>
+        <button className="btn btn-ghost btn-sm" disabled={!dsel||!!dbusy} onClick={dry}>{dbusy||'בדיקה'}</button></div>}
+      {derr&&<p className="err">{derr}</p>}
+      {dr&&<>{dr.mode==='named'&&<p className="hint">הטקסט הגולמי השמור בעבודה כבר אחרי זיהוי חכם, ולכן הושווה ישירות, בלי קריאה ל-Claude.</p>}
+        {dr.unknown>0&&<p className="hint">{dr.unknown} מתוך {dr.all} פסקאות נשארו בלי שיוך (אין ראיה), והן לא נספרות בדיוק.</p>}
+        {dr.cost>0&&<p className="hint">עלות הבדיקה כ-{dr.cost.toFixed(2)} ₪.</p>}{show(dr,'דיוק הזיהוי החכם על העבודה')}</>}
     </div>
   );
 }
