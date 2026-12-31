@@ -10,3 +10,8 @@ test('דיוק לפי אורך ולפי חילוף דוברים',()=>{
   assert.deepEqual(r.turn,{n:1,ok:0});
   assert.deepEqual(r.pairs,[{was:'דנה',now:'רוני',n:1}]);
 });
+test('בלי תוויות בבסיס: משתמשים בגולמי',()=>{
+  const raw='דנה:\tמה שלומך היום בעבודה\nרוני:\tבסדר גמור';
+  const r=measureAccuracy([{baseline:'מה שלומך היום בעבודה בסדר גמור',raw,final:'דנה:\tמה שלומך היום בעבודה\nדנה:\tבסדר גמור'}]);
+  assert.equal(r.total,2);assert.equal(r.ok,1);
+});
