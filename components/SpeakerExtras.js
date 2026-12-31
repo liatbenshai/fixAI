@@ -1,5 +1,6 @@
 'use client';
 // תוספות לזיהוי דוברים במסך "עבודה חדשה": סוג השיחה ורמזים, דף מקליט, וזיהוי חכם עם Claude
+import {folderLabel} from '../lib/folders.js';
 import {useMemo,useState} from 'react';
 import {CONV_TYPES} from '../lib/speakerHints.js';
 import {TEMPLATES,templateOf} from '../lib/convTemplates.js';
@@ -102,7 +103,7 @@ export function SmartPanel({raw,client,ctx,sheet,folder,spFixes,onApply,onUndo})
     setErr('');
     try{
       const src=orig??raw;
-      const r=await runSmart({raw:src,client,ctx,sheet,habits,fixes:fixesForPrompt(spFixes,(client||[]).map(p=>(p.name||'').trim()).filter(Boolean)),folder:folder?folder.name:'',
+      const r=await runSmart({raw:src,client,ctx,sheet,habits,fixes:fixesForPrompt(spFixes,(client||[]).map(p=>(p.name||'').trim()).filter(Boolean)),folder:folderLabel(folder),
         onStep:(d,t)=>setBusy(t>1?`מזהה... חלק ${Math.min(d+1,t)} מתוך ${t}`:'מזהה...')});
       setOrig(src);setRes(r);apply(src,r);
     }catch(x){setErr(x.message);}
