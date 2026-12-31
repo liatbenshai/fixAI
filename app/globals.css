@@ -664,6 +664,8 @@ body:has(.home2){background:#f6f4ef}
 .pl-pbtn.c-tags{--h:330}
 .pl-pbtn.c-visual{--h:250}
 .pl-pbtn.c-finish{--h:135}
+.pl-pbtn.c-voice{--h:350}
+.pl-pbtn.c-recpages{--h:48}
 .ws .ws-body.noside,.ws.focus.fshow .ws-body.noside{grid-template-columns:1fr}
 .ws .ws-body.noside .ws-side,.ws .ws-body.noside .side-resize,.ws.focus.fshow .ws-body.noside .ws-side,.ws.focus.fshow .ws-body.noside .side-resize{display:none}
 @media(max-width:900px){.pl-panels{position:static;height:auto;flex-direction:column;align-items:stretch;margin:8px 0}.pl-pg{flex-direction:row;flex-wrap:wrap}.pl-pg .pl-pbtn{width:auto}}
