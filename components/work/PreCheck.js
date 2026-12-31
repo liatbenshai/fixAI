@@ -11,7 +11,7 @@ export default function PreCheckCard({issues:all,only,onJump,onRecheck,onExport,
   const [open,setOpen]=useState({academy:true});
   const groups=KINDS.map(([k,title,hint])=>({k,title,hint,list:issues.filter(x=>x.kind===k)})).filter(g=>g.list.length);
   return (
-    <FoldCard id="precheck" def cls="precheck" title={only==='academy'?'פיסוק לפי האקדמיה':'בדיקה לפני ייצוא'} extra={<button className="lnk" onClick={onClose} title="סגירה">✕</button>}>
+    <FoldCard id="precheck" def keep cls="precheck" title={only==='academy'?'פיסוק לפי האקדמיה':'בדיקה לפני ייצוא'} extra={<button className="lnk" onClick={onClose} title="סגירה">✕</button>}>
       {!issues.length?<p className="tip">{only==='academy'?'אין הצעות פיסוק בתמליל הזה ✓ (פסיק לפני ו\' החיבור, נקודתיים לפני ציטוט, סימן שאלה/קריאה כפול)':'הכל נראה תקין ✓'}</p>
         :<p className="tip">{issues.length===1?'נמצא מקום אחד':`נמצאו ${issues.length} מקומות`} שכדאי להעיף עליהם מבט. לחיצה קופצת לשם.</p>}
       {groups.map(g=>(

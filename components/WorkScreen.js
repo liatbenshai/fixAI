@@ -48,6 +48,7 @@ import SimilarFix from './work/SimilarFix.js';
 import VoiceIdRun from './work/VoiceIdRun.js';
 import {useVoiceId} from './work/speakers/useVoiceId.js';
 import SectionsPanel from './work/SectionsPanel.js';
+import {useFold,setFold} from '../lib/foldStore.js';
 import RecorderPages from './work/RecorderPages.js';
 import {listSections,sectionOf,headingText,resequence} from '../lib/sections.js';
 import {findIssues} from '../lib/precheck.js';
@@ -928,6 +929,7 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
   /* ---------- הערות תיאור חזותי (וידאו): פסקה בלי דובר במקום שבו ההשמעה נמצאת ---------- */
   const VS=visualOf(settings);
   function openVisual(){
+    setFold('visual',true);
     const x=a();const t=x&&src?+x.currentTime.toFixed(1):null;
     const resume=!!(x&&src&&!x.paused&&VS.pause);
     if(resume)x.pause();
@@ -1262,12 +1264,25 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
       else if(matches(st,'trackMain',e)){e.preventDefault();TrRef.current.switchTo('main');}};
     window.addEventListener('keydown',h);return ()=>window.removeEventListener('keydown',h);
   },[]);
+  // לחצני הפאנלים בראש המסך: כל לחצן פותח כרטיס בצד. כשכולם סגורים עמודת הצד לא מוצגת
+  const [fSec,tSec]=useFold('sections'),[fSp,tSp]=useFold('speakers'),[fTm,tTm]=useFold('tms'),[fRv,tRv]=useFold('review'),[fTg,tTg]=useFold('tags'),[fVi,tVi]=useFold('visual'),[fFi,tFi]=useFold('finish');
+  const isMeet=kind==='meeting';
+  const panelBtns=[
+    isMeet&&{id:'sections',label:'סעיפים',icon:'📑',on:fSec,toggle:tSec,tip:'סעיפי הישיבה'},
+    {id:'speakers',label:'דוברים',icon:'👥',on:fSp,toggle:tSp,tip:'טבלת הדוברים, החלפות וזיהוי'},
+    tms.length>0&&{id:'tms',label:'נקודות זמן',icon:'⏱',on:fTm,toggle:tTm,note:tms.length,tip:'נקודות הזמן שסימנת ב-[['},
+    {id:'review',label:'לבדיקה',icon:'🔍',on:fRv,toggle:tRv,note:nav.count||null,tip:'סימונים לבדיקה, החלת כללים, שגיאות כתיב'},
+    {id:'tags',label:'תגיות',icon:'🏷',on:fTg,toggle:tTg,tip:'תגיות והערות (Alt+1..9)'},
+    {id:'visual',label:'הערה חזותית',icon:'👁',on:fVi,toggle:tVi,tip:'הערה חזותית (F7)'},
+    {id:'finish',label:'ייצוא וסיום',icon:'📤',on:fFi,toggle:tFi,tip:'ייצוא ל-Word, סיום ולמידה, בדיקה לפני ייצוא'},
+  ].filter(Boolean);
+  const sideEmpty=focusOn?!((FS.sections&&isMeet&&fSec)||(FS.speakers&&fSp)):!(pre||panelBtns.some(b=>b.on));
   const Media=isVid?'video':'audio';
   const vsize=P.videoSize||'m';
   const vprops=isVid?{className:'pl-video vs-'+vsize+((noPic||P.hideVideo)?' off':''),playsInline:true,onClick:toggle,title:'לחיצה: הפעלה ועצירה'}:{};
   return (
     <div className={'ws'+(focusOn?' focus':'')+(focusOn&&(FS.speakers||FS.sections)?' fshow':'')+(topS?' has-toph':'')} style={{'--ez':zoom/100,...(topS?{'--tops':topS}:{})}}>
-      <PlayerBar auRef={au} setErr={setErr} tools={tools} onVoiceId={openVoiceId} aud={{bass:clampEq(P.bass),treble:clampEq(P.treble),lvl:clampLvl(P.lvl==null?1:P.lvl),slowOn:!!P.slowOn,slowRate:clampSlow(P.slowRate)}} onSlowRate={v=>setPlayerP({slowRate:clampSlow(v)})} spkName={nowSpk} solo={solo} onSolo={toggleSolo} onSoloMode={m=>setSolo(v=>v?{...v,mode:m}:v)} onTurn={jumpTurn} spkGain={gainOf(P.spGain,nowSpk)} onSpkGain={v=>setPlayerP({spGain:withGain(P.spGain,nowSpk,v)})} volume={P.volume==null?1:+P.volume} mode={P.audioMode||(P.boost?'speech':'off')} focus={focusOn} onFocus={()=>setFocus(!focusOn)} zoom={zoom} onZoom={setZoom} focusShow={FS} onFocusShow={setFocusShow} showSections={kind==='meeting'} onRec={()=>setRecOpen(o=>!o)} recOpen={recOpen} work={work} onRename={v=>onSave({name:v}).catch(()=>{})} file={file} pedal={pedal} onConnectPedal={()=>connectPedal().catch(e=>setErr(e.message))}
+      <PlayerBar auRef={au} setErr={setErr} tools={tools} onVoiceId={openVoiceId} aud={{bass:clampEq(P.bass),treble:clampEq(P.treble),lvl:clampLvl(P.lvl==null?1:P.lvl),slowOn:!!P.slowOn,slowRate:clampSlow(P.slowRate)}} onSlowRate={v=>setPlayerP({slowRate:clampSlow(v)})} spkName={nowSpk} solo={solo} onSolo={toggleSolo} onSoloMode={m=>setSolo(v=>v?{...v,mode:m}:v)} onTurn={jumpTurn} spkGain={gainOf(P.spGain,nowSpk)} onSpkGain={v=>setPlayerP({spGain:withGain(P.spGain,nowSpk,v)})} volume={P.volume==null?1:+P.volume} mode={P.audioMode||(P.boost?'speech':'off')} focus={focusOn} onFocus={()=>setFocus(!focusOn)} zoom={zoom} onZoom={setZoom} focusShow={FS} onFocusShow={setFocusShow} panels={panelBtns} showSections={kind==='meeting'} onRec={()=>setRecOpen(o=>!o)} recOpen={recOpen} work={work} onRename={v=>onSave({name:v}).catch(()=>{})} file={file} pedal={pedal} onConnectPedal={()=>connectPedal().catch(e=>setErr(e.message))}
         saved={saved} src={src} handle={handle} reopen={reopen} openAudio={openAudio} onPickFile={loadFile}
         cur={cur} dur={dur} playing={playing} jump={jump} toggle={toggle} rate={P.rate||1}
         setRate={v=>setSettings({player:{...(settings.player||{}),rate:v}})} isVideo={isVid&&!noPic} videoSize={vsize} hideVideo={!!P.hideVideo}
@@ -1306,7 +1321,7 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
       </PlayerBar>
       <div className="top-resize" onPointerDown={dragTop} onDoubleClick={()=>setPlayerP({topScale:0})} title="גררי כדי להקטין או להגדיל את כל החלק העליון יחד. לחיצה כפולה: חזרה לגודל רגיל"/>
 
-      <div className="ws-body" style={{'--sidew':sideW+'px'}}>
+      <div className={'ws-body'+(sideEmpty?' noside':'')} style={{'--sidew':sideW+'px'}}>
         <div className="side-resize" style={{left:sideW-4}} onPointerDown={dragSide} title="גררי כדי להרחיב או לצמצם את הפאנל"/>
         <div className="ws-pagewrap">
           {find.bar}

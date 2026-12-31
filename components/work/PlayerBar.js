@@ -16,7 +16,7 @@ import OverlapSplit from './OverlapSplit.js';
 const Arrow=({right})=><svg width="18" height="10" viewBox="0 0 18 10" aria-hidden="true" style={{transform:right?'none':'scaleX(-1)'}}><path d="M1 1l4 4-4 4M8 1l4 4-4 4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/></svg>;
 
 export default function PlayerBar({work,onRename,file,pedal,onConnectPedal,saved,src,handle,reopen,openAudio,onPickFile,
-  cur,dur,playing,jump,toggle,rate,setRate,seekTo,err,children,onRange,isVideo,videoSize,hideVideo,setVideo,focus,onFocus,zoom=100,onZoom,focusShow={},onFocusShow,showSections,onRec,recOpen,tools,onVoiceId,volume,mode,tracksUi,spkName,spkGain=1,onSpkGain,solo,onSolo,onSoloMode,onTurn,aud={},onSlowRate,auRef,setErr}){
+  cur,dur,playing,jump,toggle,rate,setRate,seekTo,err,children,onRange,isVideo,videoSize,hideVideo,setVideo,focus,onFocus,zoom=100,onZoom,focusShow={},onFocusShow,showSections,onRec,recOpen,tools,onVoiceId,panels=[],volume,mode,tracksUi,spkName,spkGain=1,onSpkGain,solo,onSolo,onSoloMode,onTurn,aud={},onSlowRate,auRef,setErr}){
   const rgs=rangesOf(work.meta),rg=rgs.length?rgs:null;
   const [rgOpen,setRgOpen]=useState(false);
   const rgIdx=rg?rangeIndexAt(rgs,cur,dur):-1;
@@ -26,6 +26,10 @@ export default function PlayerBar({work,onRename,file,pedal,onConnectPedal,saved
       <div className={'player'+(focus?' mini':'')}>
         <button type="button" className="pl-focus" onClick={onFocus} title={focus?'חזרה לתצוגה הרגילה (Esc)':'מסך מלא: רק התמליל והנגן, בלי דוברים וסעיפים'}>
           {focus?'✕ יציאה ממסך מלא (Esc)':'⛶ מסך מלא'}</button>
+        {!focus&&panels.length>0&&<div className="pl-panels" dir="rtl">
+          <div className="pl-pg">{panels.slice(0,Math.ceil(panels.length/2)).map(b=><PanelBtn key={b.id} b={b}/>)}</div>
+          <div className="pl-pg">{panels.slice(Math.ceil(panels.length/2)).map(b=><PanelBtn key={b.id} b={b}/>)}</div>
+        </div>}
         <div className="pl-zoom" title="הגדלת התצוגה של התמליל. גם: Ctrl ו-+ / - / 0, או Ctrl וגלגלת העכבר">
           <button type="button" onClick={()=>onZoom(zoom-10)} aria-label="הקטנה">−</button>
           <button type="button" className="zv" onClick={()=>onZoom(100)} title="חזרה ל-100%">{zoom}%</button>
@@ -114,4 +118,8 @@ export default function PlayerBar({work,onRename,file,pedal,onConnectPedal,saved
         {err&&<div className="pl-err">{err}</div>}
       </div>
   );
+}
+
+function PanelBtn({b}){
+  return <button type="button" className={'pl-pbtn'+(b.on?' on':'')} onClick={b.toggle} aria-pressed={!!b.on} title={b.tip+(b.on?' (פתוח בצד, לחיצה סוגרת)':' (לחיצה פותחת בצד)')}>{b.icon} {b.label}{b.note?<span className="pn">{b.note}</span>:null}</button>;
 }
