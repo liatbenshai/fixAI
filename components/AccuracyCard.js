@@ -3,6 +3,7 @@
 import {useState} from 'react';
 import {listJobsForAccuracy,listWorksForAccuracy,listWorks,getWork} from '../lib/db.js';
 import {dryRunInfo,dryRunWork,loadDry,parasOfWork} from '../lib/dryRun.js';
+import {sheetReport,peopleOf,speakerLines} from '../lib/smartSpeakers.js';
 import {diagnose,exportErrors} from '../lib/spDiagnose.js';
 import {RecorderSheetInput} from './SpeakerExtras.js';
 import {readParas} from '../lib/doc.js';
@@ -44,7 +45,9 @@ export default function AccuracyCard({settings}){
       const w=dwork&&dwork.id===dsel?dwork:await getWork(dsel);
       const sv=loadDry(dsel);
       if(!sv){setDerr('אין תוצאה שמורה של בדיקה לעבודה הזו בדפדפן הזה. צריך להריץ "בדיקה" פעם אחת (התוצאה נשמרת, ואחר כך האבחון חינם).');return;}
-      setDg({...diagnose(sv.snap,parasOfWork(w)),at:sv.at});
+      let si=null;
+      try{const sh=dsheet||(w.meta&&w.meta.recSheet)||null;if(sh&&w.raw){si=sheetReport(speakerLines(w.raw),peopleOf((w.meta&&w.meta.client)||[],sh),sh).sheetInfo;}}catch(e){si=null;}
+      setDg({...diagnose(sv.snap,parasOfWork(w)),at:sv.at,sheetInfo:si});
     }catch(e){setDerr(e.message);}
   }
   const [full,setFull]=useState(false);
@@ -98,6 +101,7 @@ export default function AccuracyCard({settings}){
         {dg.fillStats&&dg.fillStats.total>0&&<p className="hint">השלמה לפי תווית: {dg.fillStats.ok} נכונות מתוך {dg.fillStats.total}. בפסקאות עד 12 מילים: {dg.fillStats.shortOk} נכונות מתוך {dg.fillStats.shortN}. אם לא משלימים בפסקאות האלה, נעלמות {dg.fillStats.shortN-dg.fillStats.shortOk} טעויות ו-{dg.fillStats.shortOk} פסקאות נכונות עוברות ל"בלי שיוך".</p>}
         {dg.runSim&&<p className="hint">השלמה לפי רצף (אותה תווית צמודה, אדם אחד ברצף): היתה משלימה {dg.runSim.n} מתוך {dg.runSim.unassigned} פסקאות בלי שיוך, ו-{dg.runSim.ok} מהן נכונות.</p>}
         {dg.turnSim&&<p className="hint">היגיון דו-שיח: השלים {dg.turnSim.dialog.n} פסקאות ({dg.turnSim.dialog.ok} נכונות). העברת רשות דיבור: השלים {dg.turnSim.handover.n} ({dg.turnSim.handover.ok} נכונות). מתוך {dg.turnSim.unassigned} בלי שיוך.</p>}
+        {dg.sheetInfo&&<p className="hint">דף המקליט היום: {dg.sheetInfo.rows} שורות, {dg.sheetInfo.named} עם שם, {dg.sheetInfo.short} קצרות מדי (פחות מ-3 מילים), {dg.sheetInfo.aligned} נמצאו בטקסט, {dg.sheetInfo.kept} נשארו כעוגן{dg.sheetInfo.noPerson?'. '+dg.sheetInfo.noPerson+' נפלו כי השם בדף לא תואם לאף אדם ברשימה ('+dg.sheetInfo.badNames.join(', ')+')':''}.</p>}
         {dg.unBreak&&<details open><summary className="hint" style={{cursor:'pointer'}}>למה פסקאות נשארות בלי שיוך (לפי אורך; שכנים לפי הנוסח הסופי, כלומר תקרה)</summary>{dg.unBreak.filter(b=>b.n).map((b,i)=><div key={i} style={{fontSize:13}}>{b.name}: {b.n} פסקאות · התווית מצביעה על הדובר הנכון ב-{b.labelTopRight} · תווית מעורבת ב-{b.labelMixed} · שני שכנים משויכים ב-{b.bothNeighbours}, מהם אותו אדם ב-{b.sameNeighbour} ({b.sameNeighbourRight} נכון) · הקודמת הנכונה ב-{b.prevRight}</div>)}</details>}
         {dg.topBias&&<p className="hint">הדובר הנפוץ ביותר בשיוך: {dg.topBias.name} ({dg.topBias.n} פסקאות, {dg.topBias.wrong} מהן שגויות).</p>}
         <ol>{dg.causes.map(c=><li key={c.id} style={{marginBottom:6}}><b>{c.label}: {c.n}</b><div className="hint" style={{margin:0}}>פתרון מוצע: {c.fix}</div>
@@ -105,7 +109,7 @@ export default function AccuracyCard({settings}){
         {dg.labels.length>0&&<details><summary className="hint" style={{cursor:'pointer'}}>תוויות התוכנה: כמה אנשים בכל אחת</summary>{dg.labels.map((l,i)=><div key={i} style={{fontSize:13}}>{l.label}: {l.n} פסקאות, הדובר העיקרי {l.top} ({l.share}%), {l.people} אנשים</div>)}</details>}
       </div>}
       {dr&&<>{dr.mode==='named'&&<p className="hint">הטקסט הגולמי השמור בעבודה כבר אחרי זיהוי חכם, ולכן הושווה ישירות, בלי קריאה ל-Claude.</p>}
-        {dr.hasSheet?<p className="hint">נכלל דף מקליט ({dr.anchors} עוגנים).</p>:<p className="hint">בלי דף מקליט.</p>}
+        {dr.hasSheet?<p className="hint">נכלל דף מקליט ({dr.anchors} עוגנים).{dr.sheetInfo&&' בדף '+dr.sheetInfo.rows+' שורות, '+dr.sheetInfo.named+' עם שם, '+dr.sheetInfo.short+' קצרות מדי (פחות מ-3 מילים), '+dr.sheetInfo.aligned+' נמצאו בטקסט'+(dr.sheetInfo.noPerson?', מהן '+dr.sheetInfo.noPerson+' עם שם שלא תואם לאף אדם ברשימה ('+dr.sheetInfo.badNames.join(', ')+')':'')+'.'}</p>:<p className="hint">בלי דף מקליט.</p>}
         {dr.byCat&&<p className="hint">לפי סוג החלטה: {[[1,'בטוחות'],[2,'לא בטוחות (צהוב)'],[3,'הושלמו לפי תווית']].filter(([k])=>dr.byCat[k]).map(([k,l])=>l+': '+pct(dr.byCat[k])).join(' · ')}</p>}
         {dr.unknown>0&&<p className="hint">{dr.unknown} מתוך {dr.all} פסקאות נשארו בלי שיוך (אין ראיה), והן לא נספרות בדיוק.</p>}
         {dr.cost>0&&<p className="hint">עלות הבדיקה כ-{dr.cost.toFixed(2)} ₪.</p>}{show(dr,'דיוק הזיהוי החכם על העבודה')}</>}
