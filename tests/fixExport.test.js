@@ -76,3 +76,9 @@ test('taught contexts are protected from cleanup, diagnosis and the general rule
   const rows=[{status:'reverted',reason:{id:'learnedAuto',ruleId:7,rule:'x'}}];
   assert.equal(weakRules(rows,[taught]).length,0);
 });
+test('sound-alike, spacing, acronym and transliteration fixes are learned; rewording is skipped and reported',()=>{
+  for(const [a,b] of [['תיאורה','טיוטה'],['תלית','טלית'],['ש אתה','שאתה'],['שח','ש"ח'],['וואטסאפ','WhatsApp'],['החפ"י','הח.פ'],['מועץ עיר','מועצת עיר']])assert.ok(spellLike(a,b),a+' '+b);
+  for(const [a,b] of [['אני','אתה'],['הבעיה','הסוגיה'],['כאילו','כי']])assert.ok(!spellLike(a,b),a+' '+b);
+  const L=learnFromPair('הבעיה הייתה במועץ עיר','הסוגיה הייתה במועצת עיר');
+  assert.ok(L.skipped.some(x=>x.startsWith('הבעיה')));
+});
