@@ -1,7 +1,7 @@
 'use client';
 import {useState,useRef,useEffect} from 'react';
 import {runPipeline,analyzeSpeakers,parseLines,escHtml,DEFAULT_PARAMS,isForeignGlitch} from '../lib/engine.js';
-import {makeLearnFn,learnFromPair,contentOfLines,confidence,ctxLabel} from '../lib/learn.js';
+import {makeLearnFn,learnFromPair,contentOfLines,confidence,ctxLabel,withJobs} from '../lib/learn.js';
 import {markTexts} from '../lib/prefix.js';
 import {isWord,isOk,loadDict} from '../lib/hebDict.js';
 import {saveLearning,saveJob} from '../lib/db.js';
@@ -132,7 +132,7 @@ export default function FixTab({rules,settings,setSettings,refreshRules,work=nul
     const speakerMap={},genderMap={};
     lab.forEach(r=>{speakerMap[r.orig]=r.label;genderMap[r.label]=r.gender;});
     const learned=rules.filter(r=>r.source!=='manual');
-    const th={autoConf:settings.autoConf,autoMin:settings.autoMin,flagConf:settings.flagConf};
+    const th=withJobs({autoConf:settings.autoConf,autoMin:settings.autoMin,flagConf:settings.flagConf},settings);
     const pre=prePassOf(settings);
     const raw2=pre?convertText(raw,pre):raw;
     const res=runPipeline(raw2,{

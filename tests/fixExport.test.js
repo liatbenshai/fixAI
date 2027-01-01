@@ -50,3 +50,18 @@ test('noiseRules keeps manual, always, spelling and proven rules',()=>{
     {id:5,wrong:'אחד',right:'אחרון',source:'learned',fixed:5},{id:6,wrong:'זה',right:'הוא',source:'context',fixed:1}];
   assert.deepEqual(noiseRules(R).map(r=>r.id),[1]);
 });
+import {ruleAction,bumpJobs,withJobs} from '../lib/learn.js';
+test('auto-fix needs two different jobs; untracked rules count as one job',()=>{
+  const r={wrong:'עידו',right:'עדו',source:'edit',mode:'learn',fixed:9,kept:0};
+  const k='עידו\u0001עדו';
+  const th=s=>withJobs({autoConf:.75,autoMin:2,flagConf:.25},s);
+  assert.equal(ruleAction(r,{autoConf:.75,autoMin:2,flagConf:.25}),'auto');   // בלי ספירה (קוראים ישנים): כמו קודם
+  assert.equal(ruleAction(r,th({})),'flag');
+  assert.equal(ruleAction(r,th({ruleJobs:{[k]:[2,'b']}})),'auto');
+  assert.equal(ruleAction({...r,mode:'always'},th({})),'auto');
+  assert.equal(ruleAction({...r,source:'manual'},th({})),'manual');
+  let j=bumpJobs({},[k],new Set([k]),'עבודה א',new Set([k]));assert.deepEqual(j[k],[2,'עבודה א']);
+  j=bumpJobs(j,[k],new Set([k]),'עבודה א',new Set([k]));assert.deepEqual(j[k],[2,'עבודה א']);   // אותה עבודה פעם נוספת
+  j=bumpJobs(j,[k],new Set([k]),'עבודה ב',new Set([k]));assert.deepEqual(j[k],[3,'עבודה ב']);
+  j=bumpJobs({},['חדש\u0001כלל'],new Set(),'א',new Set());assert.deepEqual(j['חדש\u0001כלל'],[1,'א']);
+});

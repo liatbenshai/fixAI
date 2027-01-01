@@ -1,6 +1,6 @@
 'use client';
 import {useState,useEffect,useMemo} from 'react';
-import {confidence,generalAction as ruleAction,ctxAction,ctxLabel,tokens} from '../lib/learn.js';
+import {confidence,generalAction as ruleAction,ctxAction,ctxLabel,tokens,withJobs} from '../lib/learn.js';
 import {noiseRules} from '../lib/ruleCleanup.js';
 import {updateRule,deleteRule,deleteRules,addRules,loadRules,countJobs} from '../lib/db.js';
 import {triggerDL} from '../lib/files.js';
@@ -41,7 +41,7 @@ export default function MemoryTab({rules,settings,setSettings,refreshRules}){
   const [err,setErr]=useState('');
   const [nw,setNw]=useState({wrong:'',right:'',word:false,after:'',before:''});
   useEffect(()=>{countJobs().then(setJobs).catch(()=>{});},[rules]);
-  const th={autoConf:settings.autoConf,autoMin:settings.autoMin,flagConf:settings.flagConf};
+  const th=withJobs({autoConf:settings.autoConf,autoMin:settings.autoMin,flagConf:settings.flagConf},settings);
 
   const list=useMemo(()=>rules.map(r=>({...r,act:ruleAction(r,th),conf:confidence(r)}))
     .filter(r=>filter==='all'||(filter==='useful'?r.act!=='off':r.act===filter))
