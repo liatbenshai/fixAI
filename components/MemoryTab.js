@@ -1,6 +1,7 @@
 'use client';
 import {useState,useEffect,useMemo} from 'react';
 import {confidence,generalAction as ruleAction,ctxAction,ctxLabel,tokens} from '../lib/learn.js';
+import {noiseRules} from '../lib/ruleCleanup.js';
 import {updateRule,deleteRule,deleteRules,addRules,loadRules,countJobs} from '../lib/db.js';
 import {triggerDL} from '../lib/files.js';
 import {listPunct} from '../lib/punct.js';
@@ -91,6 +92,13 @@ export default function MemoryTab({rules,settings,setSettings,refreshRules}){
     await addRules(rows);
     alert('יובאו '+rows.length+' כללים.');
   });
+  // תיקונים חד-פעמיים שאינם כתיב או הקשר: קודם נשמר קובץ גיבוי (אפשר לייבא בחזרה), ואז נמחקים
+  const noise=useMemo(()=>noiseRules(rules),[rules]);
+  const cleanNoise=act(async()=>{
+    if(!noise.length||!confirm(`להסיר ${noise.length} תיקונים שאינם כתיב או הקשר (ניסוח מחדש, החלפת מילים)? קודם יורד קובץ גיבוי שאפשר לייבא בחזרה. כללים ידניים, תיקוני כתיב וכללים עם הקשר לא נוגעים.`))return;
+    triggerDL(new Blob([JSON.stringify(noise.map(({wrong,right,word,source,mode,fixed,kept,examples})=>({wrong,right,word,source,mode,fixed,kept,examples})),null,2)],{type:'application/json'}),'גיבוי-תיקונים-שהוסרו.json');
+    await deleteRules(noise.map(r=>r.id));
+  });
   const exportAll=async()=>{
     const all=await loadRules();
     const out=all.map(({wrong,right,word,source,mode,fixed,kept,examples})=>({wrong,right,word,source,mode,fixed,kept,examples}));
@@ -116,6 +124,7 @@ export default function MemoryTab({rules,settings,setSettings,refreshRules}){
             <option value="ctx">רק לפי הקשר</option><option value="off">עוד לומד / כבוי</option><option value="manual">מילון קבוע</option>
           </select>
           {weak.length>0&&<button className="btn btn-ghost btn-sm" onClick={cleanWeak}>ניקוי תיקונים חד-פעמיים ({weak.length})</button>}
+          {noise.length>0&&<button className="btn btn-ghost btn-sm" onClick={cleanNoise}>הסרת תיקונים שאינם כתיב או הקשר ({noise.length})</button>}
           <button className="btn btn-ghost btn-sm" onClick={exportAll}>גיבוי הזיכרון לקובץ</button>
           <label className="btn btn-ghost btn-sm">ייבוא מילון או גיבוי<input type="file" accept=".json" hidden onChange={importFile}/></label>
         </div>
@@ -124,7 +133,7 @@ export default function MemoryTab({rules,settings,setSettings,refreshRules}){
       <PatternsCard rules={rules} settings={settings} refreshRules={refreshRules}/>
       <WeeklyReportCard/>
       <AccuracyCard settings={settings}/>
-      <FixExportCard rules={rules}/>
+      <FixExportCard rules={rules} refreshRules={refreshRules}/>
 
       <div className="card">
         <h2>הוספת תיקון ידני</h2>
