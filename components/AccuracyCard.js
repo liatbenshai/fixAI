@@ -2,7 +2,7 @@
 // "כמה הזיהוי צדק": מודד על עבודות שסיימת, איפה הוא טועה (שורות קצרות, חילוף דוברים). קריאה בלבד, לא משנה כלום.
 import {useState} from 'react';
 import {listJobsForAccuracy,listWorksForAccuracy,listWorks,getWork} from '../lib/db.js';
-import {dryRunInfo,dryRunWork,loadDry,parasOfWork} from '../lib/dryRun.js';
+import {dryRunInfo,dryRunWork,loadDry,parasOfWork,saveSheet,loadSheet} from '../lib/dryRun.js';
 import {sheetReport,peopleOf,speakerLines} from '../lib/smartSpeakers.js';
 import {diagnose,exportErrors,orderSim} from '../lib/spDiagnose.js';
 import {RecorderSheetInput} from './SpeakerExtras.js';
@@ -91,12 +91,12 @@ export default function AccuracyCard({settings}){
       <h4 style={{margin:'0 0 4px'}}>בדיקה על עבודה קיימת (בלי לשנות אותה)</h4>
       <p className="hint">מריצה את הזיהוי החכם על עותק בזיכרון של הטקסט הגולמי שנשמר בעבודה, עם רשימת המשתתפים וסוג השיחה שלה, ומשווה לנוסח הסופי. העבודה לא משתנה ושום דבר לא נשמר. עולה כסף קטן על קריאה ל-Claude. אפשר לצרף את דף המקליט של העבודה (אקסל, צילום או PDF) לפני הבדיקה. עבודות חדשות שומרות אותו בעצמן.</p>
       {!dw?<div className="row"><button className="btn btn-ghost btn-sm" onClick={loadWorks}>בחירת עבודה</button></div>:
-        <div className="row"><select value={dsel} onChange={async e=>{const v=e.target.value;setDsel(v);setDsheet(null);setDwork(null);setDr(null);if(v){try{setDwork(await getWork(v));}catch(x){setDerr(x.message);}}}}><option value="">בחרי עבודה</option>{dw.map(w=><option key={w.id} value={w.id}>{w.name||'ללא שם'}{w.status==='done'?' (גמורה)':''}</option>)}</select>
+        <div className="row"><select value={dsel} onChange={async e=>{const v=e.target.value;setDsel(v);setDsheet(v?loadSheet(v):null);setDwork(null);setDr(null);if(v){try{setDwork(await getWork(v));}catch(x){setDerr(x.message);}}}}><option value="">בחרי עבודה</option>{dw.map(w=><option key={w.id} value={w.id}>{w.name||'ללא שם'}{w.status==='done'?' (גמורה)':''}</option>)}</select>
         <button className="btn btn-ghost btn-sm" disabled={!dsel||!!dbusy} onClick={dry}>{dbusy||'בדיקה (עולה כסף)'}</button>
         <button className="btn btn-ghost btn-sm" disabled={!dsel||!!dbusy} onClick={diag} title="עובד על התוצאה השמורה של הבדיקה האחרונה, בלי קריאה ל-Claude">אבחון טעויות (חינם)</button>
         <button className="btn btn-ghost btn-sm" disabled={!dsel||!!dbusy} onClick={exportFile} title="מוריד קובץ עם כל הפסקאות השגויות, הסיבה והקשר, לשליחה לבדיקה">ייצוא טעויות לקובץ</button>
         <label style={{fontSize:13}}><input type="checkbox" checked={full} onChange={e=>setFull(e.target.checked)}/> להשאיר את הטקסט המלא (ברירת מחדל: מקוצר ל-8 מילים, כי זה תוכן של לקוח)</label></div>}
-      {dwork&&<div style={{marginTop:6}}><RecorderSheetInput sheet={dsheet||(dwork.meta&&dwork.meta.recSheet)} setSheet={setDsheet} client={(dwork.meta&&dwork.meta.client)||[]}/></div>}
+      {dwork&&<div style={{marginTop:6}}><RecorderSheetInput sheet={dsheet||(dwork.meta&&dwork.meta.recSheet)} setSheet={x=>{setDsheet(x);saveSheet(dsel,x);}} client={(dwork.meta&&dwork.meta.client)||[]}/></div>}
       {derr&&<p className="err">{derr}</p>}
       {dg&&<div style={{marginTop:8}}>
         <p><b>אבחון: {dg.wrong} פסקאות שגויות מתוך {dg.assigned} משויכות</b> · {dg.unassigned} בלי שיוך ({dg.unassignedFixable} מהן היו נפתרות לפי תווית נקייה)</p>
