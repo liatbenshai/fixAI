@@ -133,7 +133,7 @@ export default function MemoryTab({rules,settings,setSettings,refreshRules}){
       <PatternsCard rules={rules} settings={settings} refreshRules={refreshRules}/>
       <WeeklyReportCard/>
       <AccuracyCard settings={settings}/>
-      <FixExportCard rules={rules}/>
+      <FixExportCard rules={rules} refreshRules={refreshRules}/>
 
       <div className="card">
         <h2>הוספת תיקון ידני</h2>

@@ -29,6 +29,13 @@ test('hundred plus teen is one number',()=>{
   const go=t=>runPipeline(t,{opts:{}}).lines.map(l=>l.content).join(' ').replace(/[\u2066\u2069]/g,'');
   assert.equal(go('מאה תשע עשרה'),'119.');assert.equal(go('אלף תשע מאות תשע עשרה'),'1919.');assert.equal(go('מאה עשרים ושלוש'),'123.');
 });
+import {weakRules} from '../lib/fixExport.js';
+test('weakRules lists only learned rules that were undone, never manual or always',()=>{
+  const rules=[{id:1,wrong:'לועדה',right:'לוועדה',source:'learned',fixed:3,kept:0},{id:2,wrong:'בואנה',right:'בוא הנה',source:'manual'},{id:3,wrong:'אבג',right:'אבגד',source:'learned',mode:'always'}];
+  const mk=(id,status)=>({status,reason:{id:'learnedAuto',ruleId:id,rule:'x'}});
+  const w=weakRules([mk(1,'reverted'),mk(1,'kept'),mk(2,'reverted'),mk(3,'reverted')],rules);
+  assert.deepEqual(w.map(x=>[x.id,x.wrong,x.kept]),[[1,1,1]]);
+});
 import {spellLike,learnFromPair} from '../lib/learn.js';
 import {noiseRules} from '../lib/ruleCleanup.js';
 test('only spelling-like fixes are learned, rewording is not',()=>{
