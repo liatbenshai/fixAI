@@ -6,6 +6,7 @@ import {triggerDL} from '../lib/files.js';
 import {listPunct} from '../lib/punct.js';
 import PatternsCard from './PatternsCard.js';
 import AccuracyCard from './AccuracyCard.js';
+import FixExportCard from './FixExportCard.js';
 import WeeklyReportCard from './WeeklyReportCard.js';
 
 const ACT={ctx:['b-off','רק לפי הקשר'],auto:['b-auto','מתקן אוטומטית'],flag:['b-flag','מסמן לבדיקה'],off:['b-off','עוד לומד'],manual:['b-manual','מילון קבוע']};
@@ -123,6 +124,7 @@ export default function MemoryTab({rules,settings,setSettings,refreshRules}){
       <PatternsCard rules={rules} settings={settings} refreshRules={refreshRules}/>
       <WeeklyReportCard/>
       <AccuracyCard settings={settings}/>
+      <FixExportCard rules={rules}/>
 
       <div className="card">
         <h2>הוספת תיקון ידני</h2>
