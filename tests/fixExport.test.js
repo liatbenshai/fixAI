@@ -16,3 +16,16 @@ test('classifies kept, reverted, modified and added',()=>{
   const d=diagnoseFixes(rows);assert.equal(d.reverted,2);assert.ok(diagnosisText(d).includes('פיסוק'));
   const csv=toCsv(rows,{onlyDiff:true,ctx:2,maxChars:20});assert.ok(csv.startsWith('\ufeff'));assert.ok(!csv.includes('אה'));
 });
+import {runPipeline} from '../lib/engine.js';
+test('stutter fragments are dropped only when optStutterKeep is off',()=>{
+  const go=(t,o)=>runPipeline(t,{opts:o||{}}).lines.map(l=>l.content).join(' ');
+  assert.equal(go('מ-מ-מזהירות'),'מ-, מ-, מזהירות.');
+  assert.equal(go('מ-מ-מזהירות',{optStutterKeep:false}),'מזהירות.');
+  assert.equal(go('ל-לפתור',{optStutterKeep:false}),'לפתור.');
+  assert.equal(go('ה ה המשפט',{optStutterKeep:false}),'המשפט.');
+});
+
+test('hundred plus teen is one number',()=>{
+  const go=t=>runPipeline(t,{opts:{}}).lines.map(l=>l.content).join(' ').replace(/[\u2066\u2069]/g,'');
+  assert.equal(go('מאה תשע עשרה'),'119.');assert.equal(go('אלף תשע מאות תשע עשרה'),'1919.');assert.equal(go('מאה עשרים ושלוש'),'123.');
+});
