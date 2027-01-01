@@ -2,7 +2,8 @@
 // "כמה הזיהוי צדק": מודד על עבודות שסיימת, איפה הוא טועה (שורות קצרות, חילוף דוברים). קריאה בלבד, לא משנה כלום.
 import {useState} from 'react';
 import {listJobsForAccuracy,listWorksForAccuracy,listWorks,getWork} from '../lib/db.js';
-import {dryRunInfo,dryRunWork} from '../lib/dryRun.js';
+import {dryRunInfo,dryRunWork,loadDry,parasOfWork} from '../lib/dryRun.js';
+import {diagnose} from '../lib/spDiagnose.js';
 import {RecorderSheetInput} from './SpeakerExtras.js';
 import {readParas} from '../lib/doc.js';
 import {measureAccuracy,measureSnaps,BUCKETS} from '../lib/speakerAccuracy.js';
@@ -36,10 +37,21 @@ export default function AccuracyCard({settings}){
     }catch(e){setDerr(e.message);}
     setDbusy('');
   }
+  const [dg,setDg]=useState(null);
+  async function diag(){
+    setDerr('');setDg(null);
+    try{
+      const w=dwork&&dwork.id===dsel?dwork:await getWork(dsel);
+      const sv=loadDry(dsel);
+      if(!sv){setDerr('אין תוצאה שמורה של בדיקה לעבודה הזו בדפדפן הזה. צריך להריץ "בדיקה" פעם אחת (התוצאה נשמרת, ואחר כך האבחון חינם).');return;}
+      setDg({...diagnose(sv.snap,parasOfWork(w)),at:sv.at});
+    }catch(e){setDerr(e.message);}
+  }
   const show=(r,head)=>r&&(r.total?<div style={{marginTop:8}}>
     <p><b>{head}: {pct({n:r.total,ok:r.ok})}</b></p>
     <ul>{BUCKETS.map(b=><li key={b.id}>{b.label}: {pct(r.byLen[b.id])}</li>)}<li>פסקה שבה הדובר התחלף: {pct(r.turn)}</li><li>המשך של אותו דובר: {pct(r.same)}</li></ul>
-    {r.pairs.length>0&&<><p className="hint">ההחלפות הנפוצות ביותר (היה ← נהיה):</p><ul>{r.pairs.map((p,i)=><li key={i}>{p.was} ← {p.now}: {p.n}</li>)}</ul></>}
+    {r.pairs.length>0&&<><p className="hint">ההחלפות הנפוצות ביותר (היה ← נהיה):</p><ul>{r.pairs.map((p,i)=><li key={i}>{p.was} ← {p.now}: {p.n}</li>)}</ul>
+    {r.examples&&<details><summary className="hint" style={{cursor:'pointer'}}>דוגמאות לטעויות הנפוצות</summary>{r.pairs.slice(0,3).map((p,i)=>{const ex=(r.examples[p.was+'\u0001'+p.now]||[]);return <div key={i} style={{fontSize:13,marginTop:4}}><b>{p.was} ← {p.now}</b>{ex.map((e,k)=><div key={k}>{['לא ידוע','בטוחה','לא בטוחה','לפי תווית'][e.cat||0]} · "{e.text}"{e.why?' · '+e.why:''}</div>)}</div>;})}</details>}</>}
   </div>:<p className="hint">לא נמצאו פסקאות להשוואה בין הזיהוי לנוסח הסופי.</p>);
   return (
     <div className="card">
@@ -63,9 +75,17 @@ export default function AccuracyCard({settings}){
       <p className="hint">מריצה את הזיהוי החכם על עותק בזיכרון של הטקסט הגולמי שנשמר בעבודה, עם רשימת המשתתפים וסוג השיחה שלה, ומשווה לנוסח הסופי. העבודה לא משתנה ושום דבר לא נשמר. עולה כסף קטן על קריאה ל-Claude. אפשר לצרף את דף המקליט של העבודה (אקסל, צילום או PDF) לפני הבדיקה. עבודות חדשות שומרות אותו בעצמן.</p>
       {!dw?<div className="row"><button className="btn btn-ghost btn-sm" onClick={loadWorks}>בחירת עבודה</button></div>:
         <div className="row"><select value={dsel} onChange={async e=>{const v=e.target.value;setDsel(v);setDsheet(null);setDwork(null);setDr(null);if(v){try{setDwork(await getWork(v));}catch(x){setDerr(x.message);}}}}><option value="">בחרי עבודה</option>{dw.map(w=><option key={w.id} value={w.id}>{w.name||'ללא שם'}{w.status==='done'?' (גמורה)':''}</option>)}</select>
-        <button className="btn btn-ghost btn-sm" disabled={!dsel||!!dbusy} onClick={dry}>{dbusy||'בדיקה'}</button></div>}
+        <button className="btn btn-ghost btn-sm" disabled={!dsel||!!dbusy} onClick={dry}>{dbusy||'בדיקה (עולה כסף)'}</button>
+        <button className="btn btn-ghost btn-sm" disabled={!dsel||!!dbusy} onClick={diag} title="עובד על התוצאה השמורה של הבדיקה האחרונה, בלי קריאה ל-Claude">אבחון טעויות (חינם)</button></div>}
       {dwork&&<div style={{marginTop:6}}><RecorderSheetInput sheet={dsheet||(dwork.meta&&dwork.meta.recSheet)} setSheet={setDsheet} client={(dwork.meta&&dwork.meta.client)||[]}/></div>}
       {derr&&<p className="err">{derr}</p>}
+      {dg&&<div style={{marginTop:8}}>
+        <p><b>אבחון: {dg.wrong} פסקאות שגויות מתוך {dg.assigned} משויכות</b> · {dg.unassigned} בלי שיוך ({dg.unassignedFixable} מהן היו נפתרות לפי תווית נקייה)</p>
+        {dg.topBias&&<p className="hint">הדובר הנפוץ ביותר בשיוך: {dg.topBias.name} ({dg.topBias.n} פסקאות, {dg.topBias.wrong} מהן שגויות).</p>}
+        <ol>{dg.causes.map(c=><li key={c.id} style={{marginBottom:6}}><b>{c.label}: {c.n}</b><div className="hint" style={{margin:0}}>פתרון מוצע: {c.fix}</div>
+          <details><summary className="hint" style={{cursor:'pointer'}}>דוגמאות</summary>{c.examples.map((e,i)=><div key={i} style={{fontSize:13}}>"{e.text}" · {e.was} ← {e.now}{e.why?' · '+e.why:''}</div>)}</details></li>)}</ol>
+        {dg.labels.length>0&&<details><summary className="hint" style={{cursor:'pointer'}}>תוויות התוכנה: כמה אנשים בכל אחת</summary>{dg.labels.map((l,i)=><div key={i} style={{fontSize:13}}>{l.label}: {l.n} פסקאות, הדובר העיקרי {l.top} ({l.share}%), {l.people} אנשים</div>)}</details>}
+      </div>}
       {dr&&<>{dr.mode==='named'&&<p className="hint">הטקסט הגולמי השמור בעבודה כבר אחרי זיהוי חכם, ולכן הושווה ישירות, בלי קריאה ל-Claude.</p>}
         {dr.hasSheet?<p className="hint">נכלל דף מקליט ({dr.anchors} עוגנים).</p>:<p className="hint">בלי דף מקליט.</p>}
         {dr.byCat&&<p className="hint">לפי סוג החלטה: {[[1,'בטוחות'],[2,'לא בטוחות (צהוב)'],[3,'הושלמו לפי תווית']].filter(([k])=>dr.byCat[k]).map(([k,l])=>l+': '+pct(dr.byCat[k])).join(' · ')}</p>}
