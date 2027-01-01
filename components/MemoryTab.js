@@ -8,6 +8,7 @@ import {listPunct} from '../lib/punct.js';
 import PatternsCard from './PatternsCard.js';
 import AccuracyCard from './AccuracyCard.js';
 import FixExportCard from './FixExportCard.js';
+import CtxSuggestCard from './CtxSuggestCard.js';
 import WeeklyReportCard from './WeeklyReportCard.js';
 
 const ACT={ctx:['b-off','רק לפי הקשר'],auto:['b-auto','מתקן אוטומטית'],flag:['b-flag','מסמן לבדיקה'],off:['b-off','עוד לומד'],manual:['b-manual','מילון קבוע']};
@@ -134,6 +135,7 @@ export default function MemoryTab({rules,settings,setSettings,refreshRules}){
       <WeeklyReportCard/>
       <AccuracyCard settings={settings}/>
       <FixExportCard rules={rules} refreshRules={refreshRules}/>
+      <CtxSuggestCard rules={rules} settings={settings} setSettings={setSettings} refreshRules={refreshRules}/>
 
       <div className="card">
         <h2>הוספת תיקון ידני</h2>
