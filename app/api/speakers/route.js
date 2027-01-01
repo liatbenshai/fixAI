@@ -61,7 +61,7 @@ export async function POST(req){
   const client=new Anthropic();
   try{
     if(body.mode==='sheetImage'){
-      const imgs=(body.images||[]).slice(0,8),pdfs=(body.pdfs||[]).slice(0,2);
+      const imgs=(body.images||[]).slice(0,12),pdfs=(body.pdfs||[]).slice(0,2);
       if(!imgs.length&&!pdfs.length)return err('לא התקבלה תמונה או PDF');
       const content=[...pdfs.map(d=>({type:'document',source:{type:'base64',media_type:'application/pdf',data:d}})),
         ...imgs.map(im=>({type:'image',source:{type:'base64',media_type:im.media||'image/jpeg',data:im.data}})),
