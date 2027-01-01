@@ -28,3 +28,10 @@ test('export shortens text unless full, and keeps context',()=>{
   assert.match(a.items[0].text,/\.\.\.$/);assert.equal(a.items[0].before.length,1);assert.equal(a.items[0].after.length,1);
   const b=JSON.parse(exportErrors(snap,paras,{full:true,ctx:1}).json);assert.doesNotMatch(b.items[0].text,/\.\.\.$/);
 });
+test('run-fill simulation on a saved snapshot',()=>{
+  const items=[['דנה','S1',0],['Speaker 1','S1',1],['דנה','S1',2],['רויטל','S2',3]].map(([name,from,i])=>({name,from,text:T(i),cat:1}));
+  const snap=buildSnap(items,{keepWhy:true});
+  const paras=[0,1,2,3].map(i=>({speaker:i===3?'רויטל':'דנה',text:T(i)}));
+  const d=diagnose(snap,paras);
+  assert.equal(d.runSim.n,1);assert.equal(d.runSim.ok,1);
+});
