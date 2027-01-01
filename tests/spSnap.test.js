@@ -14,3 +14,9 @@ test('corrections from snapshot',()=>{
   const c=snapCorrections(snap,paras);
   assert.equal(c.length,1);assert.equal(c[0].was,'רויטל');
 });
+test('raw lines merged into one final paragraph still match (shingles)',()=>{
+  const sn=buildSnap([{name:'דנה',text:'שלום לכולם אני רוצה להתחיל את הישיבה'},{name:'רויטל',text:'כן בסדר אפשר להתחיל עכשיו בבקשה'}]);
+  const merged=[{speaker:'דנה',text:'שלום לכולם אני רוצה להתחיל את הישיבה כן בסדר אפשר להתחיל עכשיו בבקשה'}];
+  const r=measureSnaps([{name:'w',snap:sn,paras:merged}]);
+  assert.equal(r.total,2);assert.equal(r.ok,1);
+});
