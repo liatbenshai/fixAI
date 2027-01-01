@@ -23,3 +23,11 @@ test('short paragraphs are filled as yellow suggestions, and the minimum can be 
   const a=mk();fillByLabel(a.lines,a.res);assert.equal(a.res[10].p,0);assert.equal(a.res[10].sure,false);
   const b=mk();fillByLabel(b.lines,b.res,13);assert.equal(b.res[10],null);
 });
+test('label fill of a mixed label lists the runner-up as alt',()=>{
+  const lines=[];const res=[];
+  for(let i=0;i<20;i++){lines.push({speaker:'S1',content:'אחד שניים שלושה ארבעה חמישה שישה שבעה שמונה תשעה עשרה אחד עשר שנים עשר שלושה עשר'});res.push({p:0,sure:true});}
+  for(let i=0;i<2;i++){lines.push({speaker:'S1',content:'x y z'});res.push({p:1,sure:true});}
+  lines.push({speaker:'S1',content:'שלום'});res.push(null);
+  fillByLabel(lines,res);
+  assert.equal(res[22].p,0);assert.deepEqual(res[22].alt,[1]);
+});
