@@ -95,6 +95,7 @@ export default function AccuracyCard({settings}){
       {derr&&<p className="err">{derr}</p>}
       {dg&&<div style={{marginTop:8}}>
         <p><b>אבחון: {dg.wrong} פסקאות שגויות מתוך {dg.assigned} משויכות</b> · {dg.unassigned} בלי שיוך ({dg.unassignedFixable} מהן היו נפתרות לפי תווית נקייה)</p>
+        {dg.fillStats&&dg.fillStats.total>0&&<p className="hint">השלמה לפי תווית: {dg.fillStats.ok} נכונות מתוך {dg.fillStats.total}. בפסקאות עד 12 מילים: {dg.fillStats.shortOk} נכונות מתוך {dg.fillStats.shortN}. אם לא משלימים בפסקאות האלה, נעלמות {dg.fillStats.shortN-dg.fillStats.shortOk} טעויות ו-{dg.fillStats.shortOk} פסקאות נכונות עוברות ל"בלי שיוך".</p>}
         {dg.topBias&&<p className="hint">הדובר הנפוץ ביותר בשיוך: {dg.topBias.name} ({dg.topBias.n} פסקאות, {dg.topBias.wrong} מהן שגויות).</p>}
         <ol>{dg.causes.map(c=><li key={c.id} style={{marginBottom:6}}><b>{c.label}: {c.n}</b><div className="hint" style={{margin:0}}>פתרון מוצע: {c.fix}</div>
           <details><summary className="hint" style={{cursor:'pointer'}}>דוגמאות</summary>{c.examples.map((e,i)=><div key={i} style={{fontSize:13}}>"{e.text}" · {e.was} ← {e.now}{e.why?' · '+e.why:''}</div>)}</details></li>)}</ol>
