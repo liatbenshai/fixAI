@@ -29,3 +29,17 @@ test('hundred plus teen is one number',()=>{
   const go=t=>runPipeline(t,{opts:{}}).lines.map(l=>l.content).join(' ').replace(/[\u2066\u2069]/g,'');
   assert.equal(go('מאה תשע עשרה'),'119.');assert.equal(go('אלף תשע מאות תשע עשרה'),'1919.');assert.equal(go('מאה עשרים ושלוש'),'123.');
 });
+import {spellLike,learnFromPair} from '../lib/learn.js';
+import {noiseRules} from '../lib/ruleCleanup.js';
+test('only spelling-like fixes are learned, rewording is not',()=>{
+  assert.ok(spellLike('מועץ עיר','מועצת עיר'));assert.ok(spellLike('בית ספר','ביתספר'));
+  assert.ok(!spellLike('הבעיה','הסוגיה'));assert.ok(!spellLike('אני חושב','לדעתי'));
+  const c=learnFromPair('הבעיה הייתה במועץ עיר','הסוגיה הייתה במועצת עיר').candidates.map(x=>x.wrong+'>'+x.right);
+  assert.ok(!c.some(x=>x.startsWith('הבעיה')));
+});
+test('noiseRules keeps manual, always, spelling and proven rules',()=>{
+  const R=[{id:1,wrong:'הבעיה',right:'הסוגיה',source:'learned',fixed:1},{id:2,wrong:'מועץ',right:'מועצת',source:'learned',fixed:1},
+    {id:3,wrong:'בואנה',right:'בוא הנה',source:'manual'},{id:4,wrong:'אחד',right:'שני',source:'learned',mode:'always',fixed:1},
+    {id:5,wrong:'אחד',right:'אחרון',source:'learned',fixed:5},{id:6,wrong:'זה',right:'הוא',source:'context',fixed:1}];
+  assert.deepEqual(noiseRules(R).map(r=>r.id),[1]);
+});
