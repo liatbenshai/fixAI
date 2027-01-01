@@ -3,7 +3,7 @@
 import {useState} from 'react';
 import {listJobsForAccuracy,listWorksForAccuracy,listWorks,getWork} from '../lib/db.js';
 import {dryRunInfo,dryRunWork,loadDry,parasOfWork} from '../lib/dryRun.js';
-import {diagnose} from '../lib/spDiagnose.js';
+import {diagnose,exportErrors} from '../lib/spDiagnose.js';
 import {RecorderSheetInput} from './SpeakerExtras.js';
 import {readParas} from '../lib/doc.js';
 import {measureAccuracy,measureSnaps,BUCKETS} from '../lib/speakerAccuracy.js';
@@ -47,6 +47,18 @@ export default function AccuracyCard({settings}){
       setDg({...diagnose(sv.snap,parasOfWork(w)),at:sv.at});
     }catch(e){setDerr(e.message);}
   }
+  const [full,setFull]=useState(false);
+  async function exportFile(){
+    setDerr('');
+    try{
+      const w=dwork&&dwork.id===dsel?dwork:await getWork(dsel);
+      const sv=loadDry(dsel);
+      if(!sv){setDerr('אין תוצאה שמורה של בדיקה לעבודה הזו. צריך להריץ "בדיקה" פעם אחת.');return;}
+      const r=exportErrors(sv.snap,parasOfWork(w),{full,ctx:2,name:w.name||''});
+      const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([r.json],{type:'application/json'}));
+      a.download='טעויות-דוברים-'+(w.name||'עבודה').replace(/[\\/:*?"<>|]/g,'_').slice(0,40)+(full?'-מלא':'-מקוצר')+'.json';a.click();URL.revokeObjectURL(a.href);
+    }catch(e){setDerr(e.message);}
+  }
   const show=(r,head)=>r&&(r.total?<div style={{marginTop:8}}>
     <p><b>{head}: {pct({n:r.total,ok:r.ok})}</b></p>
     <ul>{BUCKETS.map(b=><li key={b.id}>{b.label}: {pct(r.byLen[b.id])}</li>)}<li>פסקה שבה הדובר התחלף: {pct(r.turn)}</li><li>המשך של אותו דובר: {pct(r.same)}</li></ul>
@@ -76,7 +88,9 @@ export default function AccuracyCard({settings}){
       {!dw?<div className="row"><button className="btn btn-ghost btn-sm" onClick={loadWorks}>בחירת עבודה</button></div>:
         <div className="row"><select value={dsel} onChange={async e=>{const v=e.target.value;setDsel(v);setDsheet(null);setDwork(null);setDr(null);if(v){try{setDwork(await getWork(v));}catch(x){setDerr(x.message);}}}}><option value="">בחרי עבודה</option>{dw.map(w=><option key={w.id} value={w.id}>{w.name||'ללא שם'}{w.status==='done'?' (גמורה)':''}</option>)}</select>
         <button className="btn btn-ghost btn-sm" disabled={!dsel||!!dbusy} onClick={dry}>{dbusy||'בדיקה (עולה כסף)'}</button>
-        <button className="btn btn-ghost btn-sm" disabled={!dsel||!!dbusy} onClick={diag} title="עובד על התוצאה השמורה של הבדיקה האחרונה, בלי קריאה ל-Claude">אבחון טעויות (חינם)</button></div>}
+        <button className="btn btn-ghost btn-sm" disabled={!dsel||!!dbusy} onClick={diag} title="עובד על התוצאה השמורה של הבדיקה האחרונה, בלי קריאה ל-Claude">אבחון טעויות (חינם)</button>
+        <button className="btn btn-ghost btn-sm" disabled={!dsel||!!dbusy} onClick={exportFile} title="מוריד קובץ עם כל הפסקאות השגויות, הסיבה והקשר, לשליחה לבדיקה">ייצוא טעויות לקובץ</button>
+        <label style={{fontSize:13}}><input type="checkbox" checked={full} onChange={e=>setFull(e.target.checked)}/> להשאיר את הטקסט המלא (ברירת מחדל: מקוצר ל-8 מילים, כי זה תוכן של לקוח)</label></div>}
       {dwork&&<div style={{marginTop:6}}><RecorderSheetInput sheet={dsheet||(dwork.meta&&dwork.meta.recSheet)} setSheet={setDsheet} client={(dwork.meta&&dwork.meta.client)||[]}/></div>}
       {derr&&<p className="err">{derr}</p>}
       {dg&&<div style={{marginTop:8}}>
