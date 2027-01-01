@@ -50,3 +50,29 @@ test('noiseRules keeps manual, always, spelling and proven rules',()=>{
     {id:5,wrong:'אחד',right:'אחרון',source:'learned',fixed:5},{id:6,wrong:'זה',right:'הוא',source:'context',fixed:1}];
   assert.deepEqual(noiseRules(R).map(r=>r.id),[1]);
 });
+import {ruleAction,bumpJobs,withJobs} from '../lib/learn.js';
+test('auto-fix needs two different jobs; untracked rules count as one job',()=>{
+  const r={wrong:'עידו',right:'עדו',source:'edit',mode:'learn',fixed:9,kept:0};
+  const k='עידו\u0001עדו';
+  const th=s=>withJobs({autoConf:.75,autoMin:2,flagConf:.25},s);
+  assert.equal(ruleAction(r,{autoConf:.75,autoMin:2,flagConf:.25}),'auto');   // בלי ספירה (קוראים ישנים): כמו קודם
+  assert.equal(ruleAction(r,th({})),'auto');   // כלל קיים בלי רשומה: כמו אתמול
+  assert.equal(ruleAction(r,th({ruleJobs:{[k]:[1,'a']}})),'flag');   // כלל חדש אחרי עבודה אחת
+  assert.equal(ruleAction(r,th({ruleJobs:{[k]:[2,'b']}})),'auto');
+  assert.equal(ruleAction({...r,mode:'always'},th({})),'auto');
+  assert.equal(ruleAction({...r,source:'manual'},th({})),'manual');
+  let j=bumpJobs({},[k],new Set([k]),'עבודה א',new Set([k]));assert.equal(j[k],undefined);   // כלל קיים לא נספר
+  const n='חדש\u0001כלל';
+  j=bumpJobs({},[n],new Set(),'א',new Set());assert.deepEqual(j[n],[1,'א']);
+  j=bumpJobs(j,[n],new Set(),'א',new Set([n]));assert.deepEqual(j[n],[1,'א']);   // אותה עבודה פעם נוספת
+  j=bumpJobs(j,[n],new Set([n]),'ב',new Set([n]));assert.deepEqual(j[n],[2,'ב']);
+});
+import {generalAction,hasTaughtContext} from '../lib/learn.js';
+test('taught contexts are protected from cleanup, diagnosis and the general rule',()=>{
+  const taught={id:7,wrong:'באר',right:'בר',source:'edit',mode:'learn',fixed:5,kept:0,contexts:{'a:אילן':{fixed:0,kept:0,mode:'always'}}};
+  const th={autoConf:.75,autoMin:2,flagConf:.25};
+  assert.ok(hasTaughtContext(taught));
+  assert.deepEqual(noiseRules([taught,{...taught,id:8,fixed:1,contexts:{},wrong:'שולחן',right:'כיסא'}]).map(r=>r.id),[8]);
+  const rows=[{status:'reverted',reason:{id:'learnedAuto',ruleId:7,rule:'x'}}];
+  assert.equal(weakRules(rows,[taught]).length,0);
+});

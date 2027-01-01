@@ -1,6 +1,6 @@
 'use client';
 import {useState,useEffect,useMemo} from 'react';
-import {confidence,generalAction as ruleAction,ctxAction,ctxLabel,tokens} from '../lib/learn.js';
+import {confidence,generalAction as ruleAction,ctxAction,ctxLabel,tokens,withJobs,hasTaughtContext} from '../lib/learn.js';
 import {noiseRules} from '../lib/ruleCleanup.js';
 import {updateRule,deleteRule,deleteRules,addRules,loadRules,countJobs} from '../lib/db.js';
 import {triggerDL} from '../lib/files.js';
@@ -41,7 +41,7 @@ export default function MemoryTab({rules,settings,setSettings,refreshRules}){
   const [err,setErr]=useState('');
   const [nw,setNw]=useState({wrong:'',right:'',word:false,after:'',before:''});
   useEffect(()=>{countJobs().then(setJobs).catch(()=>{});},[rules]);
-  const th={autoConf:settings.autoConf,autoMin:settings.autoMin,flagConf:settings.flagConf};
+  const th=withJobs({autoConf:settings.autoConf,autoMin:settings.autoMin,flagConf:settings.flagConf},settings);
 
   const list=useMemo(()=>rules.map(r=>({...r,act:ruleAction(r,th),conf:confidence(r)}))
     .filter(r=>filter==='all'||(filter==='useful'?r.act!=='off':r.act===filter))
@@ -53,7 +53,7 @@ export default function MemoryTab({rules,settings,setSettings,refreshRules}){
   const setMode=act((id,mode)=>updateRule(id,{mode}));
   const setRight=act((id,right)=>updateRule(id,{right}));
   // תיקון חד-פעמי: נלמד, לא חזר, ועדיין לא פועל. אין סיבה להשאיר אותו בזיכרון
-  const weak=useMemo(()=>rules.filter(r=>r.source!=='manual'&&ruleAction(r,th)==='off'&&(r.fixed||0)<=1),[rules,settings]);// eslint-disable-line
+  const weak=useMemo(()=>rules.filter(r=>r.source!=='manual'&&r.source!=='context'&&!hasTaughtContext(r)&&ruleAction(r,th)==='off'&&(r.fixed||0)<=1),[rules,settings]);// eslint-disable-line
   const cleanWeak=act(async()=>{if(!weak.length||!confirm(`למחוק ${weak.length} תיקונים חד-פעמיים שלא חזרו ולא פועלים? כללים שפועלים או שכתבת בעצמך לא נוגעים.`))return;await deleteRules(weak.map(r=>r.id));});
   const del=act(async id=>{if(confirm('למחוק את הכלל הזה מהזיכרון?'))await deleteRule(id);});
   const addManual=act(async()=>{
@@ -87,7 +87,7 @@ export default function MemoryTab({rules,settings,setSettings,refreshRules}){
     if(!Array.isArray(data))throw new Error('הקובץ אינו מילון תקין');
     const rows=data.map(d=>d.find!=null
       ?{wrong:String(d.find).trim(),right:String(d.replace||''),word:!!d.word,source:'manual',mode:'always'}
-      :{wrong:d.wrong,right:d.right,word:!!d.word,source:d.source||'edit',mode:d.mode||'learn',fixed:d.fixed||0,kept:d.kept||0,examples:d.examples||[]})
+      :{wrong:d.wrong,right:d.right,word:!!d.word,source:d.source||'edit',mode:d.mode||'learn',fixed:d.fixed||0,kept:d.kept||0,examples:d.examples||[],...(d.contexts&&Object.keys(d.contexts).length?{contexts:d.contexts}:{})})
       .filter(r=>r.wrong);
     await addRules(rows);
     alert('יובאו '+rows.length+' כללים.');
@@ -96,12 +96,12 @@ export default function MemoryTab({rules,settings,setSettings,refreshRules}){
   const noise=useMemo(()=>noiseRules(rules),[rules]);
   const cleanNoise=act(async()=>{
     if(!noise.length||!confirm(`להסיר ${noise.length} תיקונים שאינם כתיב או הקשר (ניסוח מחדש, החלפת מילים)? קודם יורד קובץ גיבוי שאפשר לייבא בחזרה. כללים ידניים, תיקוני כתיב וכללים עם הקשר לא נוגעים.`))return;
-    triggerDL(new Blob([JSON.stringify(noise.map(({wrong,right,word,source,mode,fixed,kept,examples})=>({wrong,right,word,source,mode,fixed,kept,examples})),null,2)],{type:'application/json'}),'גיבוי-תיקונים-שהוסרו.json');
+    triggerDL(new Blob([JSON.stringify(noise.map(({wrong,right,word,source,mode,fixed,kept,examples,contexts})=>({wrong,right,word,source,mode,fixed,kept,examples,contexts})),null,2)],{type:'application/json'}),'גיבוי-תיקונים-שהוסרו.json');
     await deleteRules(noise.map(r=>r.id));
   });
   const exportAll=async()=>{
     const all=await loadRules();
-    const out=all.map(({wrong,right,word,source,mode,fixed,kept,examples})=>({wrong,right,word,source,mode,fixed,kept,examples}));
+    const out=all.map(({wrong,right,word,source,mode,fixed,kept,examples,contexts})=>({wrong,right,word,source,mode,fixed,kept,examples,contexts}));
     triggerDL(new Blob([JSON.stringify(out,null,2)],{type:'application/json'}),'גיבוי-זיכרון-תמלול.json');
   };
 
