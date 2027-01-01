@@ -4,7 +4,7 @@ import {useState} from 'react';
 import {listJobsForAccuracy,listWorksForAccuracy,listWorks,getWork} from '../lib/db.js';
 import {dryRunInfo,dryRunWork,loadDry,parasOfWork} from '../lib/dryRun.js';
 import {sheetReport,peopleOf,speakerLines} from '../lib/smartSpeakers.js';
-import {diagnose,exportErrors} from '../lib/spDiagnose.js';
+import {diagnose,exportErrors,orderSim} from '../lib/spDiagnose.js';
 import {RecorderSheetInput} from './SpeakerExtras.js';
 import {readParas} from '../lib/doc.js';
 import {measureAccuracy,measureSnaps,BUCKETS} from '../lib/speakerAccuracy.js';
@@ -47,7 +47,9 @@ export default function AccuracyCard({settings}){
       if(!sv){setDerr('אין תוצאה שמורה של בדיקה לעבודה הזו בדפדפן הזה. צריך להריץ "בדיקה" פעם אחת (התוצאה נשמרת, ואחר כך האבחון חינם).');return;}
       let si=null;
       try{const sh=dsheet||(w.meta&&w.meta.recSheet)||null;if(sh&&w.raw){si=sheetReport(speakerLines(w.raw),peopleOf((w.meta&&w.meta.client)||[],sh),sh).sheetInfo;}}catch(e){si=null;}
-      setDg({...diagnose(sv.snap,parasOfWork(w)),at:sv.at,sheetInfo:si});
+      let os=null;
+      try{const sh=dsheet||(w.meta&&w.meta.recSheet)||null;os=orderSim(sv.snap,parasOfWork(w),w.raw?speakerLines(w.raw):[],sh);}catch(e){os=null;}
+      setDg({...diagnose(sv.snap,parasOfWork(w)),at:sv.at,sheetInfo:si,orderSim:os});
     }catch(e){setDerr(e.message);}
   }
   const [full,setFull]=useState(false);
@@ -102,6 +104,7 @@ export default function AccuracyCard({settings}){
         {dg.runSim&&<p className="hint">השלמה לפי רצף (אותה תווית צמודה, אדם אחד ברצף): היתה משלימה {dg.runSim.n} מתוך {dg.runSim.unassigned} פסקאות בלי שיוך, ו-{dg.runSim.ok} מהן נכונות.</p>}
         {dg.turnSim&&<p className="hint">היגיון דו-שיח: השלים {dg.turnSim.dialog.n} פסקאות ({dg.turnSim.dialog.ok} נכונות). העברת רשות דיבור: השלים {dg.turnSim.handover.n} ({dg.turnSim.handover.ok} נכונות). מתוך {dg.turnSim.unassigned} בלי שיוך.</p>}
         {dg.sheetInfo&&<p className="hint">דף המקליט היום: {dg.sheetInfo.rows} שורות, {dg.sheetInfo.named} עם שם, {dg.sheetInfo.short} קצרות מדי (פחות מ-3 מילים), {dg.sheetInfo.aligned} נמצאו בטקסט, {dg.sheetInfo.kept} נשארו כעוגן{dg.sheetInfo.noPerson?'. '+dg.sheetInfo.noPerson+' נפלו כי השם בדף לא תואם לאף אדם ברשימה ('+dg.sheetInfo.badNames.join(', ')+')':''}.</p>}
+        {dg.orderSim&&(dg.orderSim.skip?<p className="hint">יישור סדר הדף: {dg.orderSim.skip}.</p>:<div className="hint">יישור סדר הדף ({dg.orderSim.rows} שורות, {dg.orderSim.anchors} עוגנים): היה משלים {dg.orderSim.all.n} פסקאות, {dg.orderSim.all.ok} נכונות. לפי מרחק מפסקה ידועה: {dg.orderSim.byDist.filter(b=>b.n).map(b=>(b.max?'עד '+b.max:'רחוק')+': '+b.ok+' מתוך '+b.n).join(' · ')}. בפסקאות שהושלמו לפי תווית ({dg.orderSim.labelFilled.n}): לפי תווית {dg.orderSim.labelFilled.labelOk} נכונות, לפי סדר הדף {dg.orderSim.labelFilled.orderOk}.</div>)}
         {dg.unBreak&&<details open><summary className="hint" style={{cursor:'pointer'}}>למה פסקאות נשארות בלי שיוך (לפי אורך; שכנים לפי הנוסח הסופי, כלומר תקרה)</summary>{dg.unBreak.filter(b=>b.n).map((b,i)=><div key={i} style={{fontSize:13}}>{b.name}: {b.n} פסקאות · התווית מצביעה על הדובר הנכון ב-{b.labelTopRight} · תווית מעורבת ב-{b.labelMixed} · שני שכנים משויכים ב-{b.bothNeighbours}, מהם אותו אדם ב-{b.sameNeighbour} ({b.sameNeighbourRight} נכון) · הקודמת הנכונה ב-{b.prevRight}</div>)}</details>}
         {dg.topBias&&<p className="hint">הדובר הנפוץ ביותר בשיוך: {dg.topBias.name} ({dg.topBias.n} פסקאות, {dg.topBias.wrong} מהן שגויות).</p>}
         <ol>{dg.causes.map(c=><li key={c.id} style={{marginBottom:6}}><b>{c.label}: {c.n}</b><div className="hint" style={{margin:0}}>פתרון מוצע: {c.fix}</div>
