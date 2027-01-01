@@ -82,3 +82,9 @@ test('sound-alike, spacing, acronym and transliteration fixes are learned; rewor
   const L=learnFromPair('הבעיה הייתה במועץ עיר','הסוגיה הייתה במועצת עיר');
   assert.ok(L.skipped.some(x=>x.startsWith('הבעיה')));
 });
+test('auto-recorded contexts with 2 fixes do not protect a rewording rule from noise cleanup',()=>{
+  const bad={id:1,wrong:'איזה',right:'העז זה',source:'edit',mode:'learn',fixed:2,kept:5,contexts:{'a:יחסי אנוש':{kept:0,fixed:2}}};
+  const taught={id:2,wrong:'הגירה',right:'אגירה זה',source:'edit',mode:'learn',fixed:1,contexts:{'b:מתקן':{mode:'always',fixed:0,kept:0}}};
+  const ids=noiseRules([bad,taught]).map(r=>r.id);
+  assert.deepEqual(ids,[1]);
+});
