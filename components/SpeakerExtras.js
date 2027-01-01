@@ -1,5 +1,6 @@
 'use client';
 // תוספות לזיהוי דוברים במסך "עבודה חדשה": סוג השיחה ורמזים, דף מקליט, וזיהוי חכם עם Claude
+import {pagesFromFiles} from '../lib/recPages.js';
 import {folderLabel} from '../lib/folders.js';
 import {useMemo,useState} from 'react';
 import {CONV_TYPES} from '../lib/speakerHints.js';
@@ -34,14 +35,14 @@ export function ConvContext({ctx,setCtx,onAddRoles}){
 }
 
 /* ---------- דף מקליט: אקסל לפי התבנית, או צילום של דף בכתב יד ---------- */
-async function shrink(file){
+async function shrink(file,MAX=2000,Q=0.85){
   const url=URL.createObjectURL(file);
   try{
     const img=await new Promise((ok,bad)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=bad;i.src=url;});
-    const k=Math.min(1,2000/Math.max(img.width,img.height));
+    const k=Math.min(1,MAX/Math.max(img.width,img.height));
     const c=document.createElement('canvas');c.width=Math.round(img.width*k);c.height=Math.round(img.height*k);
     c.getContext('2d').drawImage(img,0,0,c.width,c.height);
-    return {media:'image/jpeg',data:c.toDataURL('image/jpeg',0.85).split(',')[1]};
+    return {media:'image/jpeg',data:c.toDataURL('image/jpeg',Q).split(',')[1]};
   }finally{URL.revokeObjectURL(url);}
 }
 const b64=file=>new Promise((ok,bad)=>{const r=new FileReader();r.onload=()=>ok(String(r.result).split(',')[1]);r.onerror=bad;r.readAsDataURL(file);});
@@ -58,12 +59,18 @@ export function RecorderSheetInput({sheet,setSheet,client,onPeople}){
         setSheet({...s,source:'xlsx'});
       }else{
         setBusy('Claude קורא את הדף בכתב יד... (עד דקה)');
-        const images=[],pdfs=[];
-        for(const f of files.slice(0,8)){if(/pdf$/i.test(f.type)||/\.pdf$/i.test(f.name))pdfs.push(await b64(f));else images.push(await shrink(f));}
+        // PDF מומר לעמודים (תמונות) בדפדפן, ותמונות מוקטנות עד שהבקשה נכנסת במגבלת השרת (כ-4.5MB)
+        const pages=(await pagesFromFiles(files)).slice(0,12);
+        if(!pages.length)throw new Error('לא הצלחתי לקרוא עמודים מהקבצים. אפשר לנסות צילום או PDF אחר.');
+        let images=[],size=1e9;
+        for(const [mx,q] of [[2000,0.85],[1500,0.75],[1100,0.65],[800,0.6]]){
+          images=[];for(const pg of pages)images.push(await shrink(new File([pg.blob],pg.name||'page',{type:pg.blob.type||'image/jpeg'}),mx,q));
+          size=images.reduce((s,x)=>s+x.data.length,0);if(size<3.6e6)break;
+        }
         const res=await fetch('/api/speakers',{method:'POST',headers:{'Content-Type':'application/json'},
-          body:JSON.stringify({mode:'sheetImage',images,pdfs,people:peopleOf(client,null)})});
+          body:JSON.stringify({mode:'sheetImage',images,pdfs:[],people:peopleOf(client,null)})});
         let j={};try{j=await res.json();}catch(x){}
-        if(!res.ok)throw new Error(j.error||'שגיאה בשרת ('+res.status+')');
+        if(!res.ok)throw new Error(j.error||(res.status===413?'הקובץ גדול מדי לשליחה ('+pages.length+' עמודים). כדאי לצרף פחות עמודים בכל פעם.':'שגיאה בשרת ('+res.status+')'));
         const seats=j.seats||[];
         const byNum=Object.fromEntries(seats.map(x=>[String(x.num).trim(),x.name]));
         const rows=(j.rows||[]).map(r=>({...r,name:r.name||byNum[String(r.num||'').trim()]||''})).filter(r=>r.name||r.words);
