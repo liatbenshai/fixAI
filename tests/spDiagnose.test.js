@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {buildSnap} from '../lib/spSnap.js';
 import {diagnose} from '../lib/spDiagnose.js';
-const T=n=>'מילה'+n+' אחת שתיים שלוש ארבע חמש שש שבע';
+const T=n=>'מילה'+n+' אחת שתיים שלוש ארבע חמש שש שבע שמונה תשע';
 const mk=(rows)=>buildSnap(rows.map(([name,from,i,cat,why])=>({name,from,text:T(i),cat:cat||1,why:why||''})),{keepWhy:true});
 test('classifies wrong paragraphs by cause and counts',()=>{
   // 0 נכון, 1 הוצמד לקודם (was=דנה, now=רויטל, הקודם דנה), 2 הושלם לפי תווית, 3 דף המקליט
@@ -18,4 +18,13 @@ test('merged final paragraph',()=>{
   const paras=[{speaker:'דנה',text:T(0)+' '+T(1)}];
   const d=diagnose(snap,paras);
   assert.equal(d.causes[0].id,'merged');
+});
+import {exportErrors} from '../lib/spDiagnose.js';
+test('export shortens text unless full, and keeps context',()=>{
+  const snap=mk([['דנה','S1',0],['דנה','S1',1],['דנה','S1',2]]);
+  const paras=[{speaker:'דנה',text:T(0)},{speaker:'רויטל',text:T(1)},{speaker:'דנה',text:T(2)}];
+  const a=JSON.parse(exportErrors(snap,paras,{full:false,ctx:1}).json);
+  assert.equal(a.items.length,1);assert.equal(a.items[0].system,'דנה');assert.equal(a.items[0].correct,'רויטל');
+  assert.match(a.items[0].text,/\.\.\.$/);assert.equal(a.items[0].before.length,1);assert.equal(a.items[0].after.length,1);
+  const b=JSON.parse(exportErrors(snap,paras,{full:true,ctx:1}).json);assert.doesNotMatch(b.items[0].text,/\.\.\.$/);
 });
