@@ -17,8 +17,9 @@ test('a label shared by two people is not filled',()=>{
   fillByLabel(lines,res);assert.equal(res[3],null);
 });
 
-test('short paragraphs are not filled by label',()=>{
-  const lines=[{speaker:'S1',content:LONG},{speaker:'S1',content:LONG},{speaker:'S1',content:'נכון נכון'}];
-  const res=[{p:0,sure:true},{p:0,sure:true},null];
-  fillByLabel(lines,res);assert.equal(res[2],null);
+test('short paragraphs are filled as yellow suggestions, and the minimum can be raised',()=>{
+  const mk=()=>[{p:0,sure:true},{p:0,sure:true},{p:0,sure:true},{p:0,sure:true},{p:0,sure:true},null];
+  const lines=[...Array(5).fill({speaker:'S1',content:LONG}),{speaker:'S1',content:'נכון נכון'}];
+  const a=mk();fillByLabel(lines,a);assert.equal(a[5].p,0);assert.equal(a[5].sure,false);
+  const b=mk();fillByLabel(lines,b,13);assert.equal(b[5],null);
 });
