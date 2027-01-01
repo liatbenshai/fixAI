@@ -39,7 +39,8 @@ export default function AccuracyCard({settings}){
   const show=(r,head)=>r&&(r.total?<div style={{marginTop:8}}>
     <p><b>{head}: {pct({n:r.total,ok:r.ok})}</b></p>
     <ul>{BUCKETS.map(b=><li key={b.id}>{b.label}: {pct(r.byLen[b.id])}</li>)}<li>פסקה שבה הדובר התחלף: {pct(r.turn)}</li><li>המשך של אותו דובר: {pct(r.same)}</li></ul>
-    {r.pairs.length>0&&<><p className="hint">ההחלפות הנפוצות ביותר (היה ← נהיה):</p><ul>{r.pairs.map((p,i)=><li key={i}>{p.was} ← {p.now}: {p.n}</li>)}</ul></>}
+    {r.pairs.length>0&&<><p className="hint">ההחלפות הנפוצות ביותר (היה ← נהיה):</p><ul>{r.pairs.map((p,i)=><li key={i}>{p.was} ← {p.now}: {p.n}</li>)}</ul>
+    {r.examples&&<details><summary className="hint" style={{cursor:'pointer'}}>דוגמאות לטעויות הנפוצות</summary>{r.pairs.slice(0,3).map((p,i)=>{const ex=(r.examples[p.was+'\u0001'+p.now]||[]);return <div key={i} style={{fontSize:13,marginTop:4}}><b>{p.was} ← {p.now}</b>{ex.map((e,k)=><div key={k}>{['לא ידוע','בטוחה','לא בטוחה','לפי תווית'][e.cat||0]} · "{e.text}"{e.why?' · '+e.why:''}</div>)}</div>;})}</details>}</>}
   </div>:<p className="hint">לא נמצאו פסקאות להשוואה בין הזיהוי לנוסח הסופי.</p>);
   return (
     <div className="card">
