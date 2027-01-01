@@ -209,6 +209,7 @@ export function NewWork({rules,settings,setSettings,folderId,pending,jobNos,onCr
     try{
       const seats=((sheet.seats&&sheet.seats.length?sheet.seats.filter(x=>!x.absent):sheet.people)||[]).filter(x=>x.name&&String(x.num??'').trim()!=='').map(x=>({num:String(x.num).trim(),name:x.name}));
       if(seats.length){w.meta={...(w.meta||{}),recSeats:seats};await updateWork(w.id,{meta:w.meta});}
+      if(sheet.rows&&sheet.rows.length){w.meta={...(w.meta||{}),recSheet:{rows:sheet.rows.map(r=>({time:r.time||'',num:r.num||'',name:r.name||'',words:r.words||'',sure:r.sure})),start:sheet.start||'',timeKind:sheet.timeKind||'',seats:sheet.seats||[]}};await updateWork(w.id,{meta:w.meta});}
       if(sheet.agenda&&sheet.agenda.length){w.meta={...(w.meta||{}),recAgenda:sheet.agenda};await updateWork(w.id,{meta:w.meta});}
       if(sheet.files&&sheet.files.length)await addPages(w.id,sheet.files);
     }catch(e){}
