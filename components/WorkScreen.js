@@ -807,7 +807,7 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
     else if(v==='unver:all')unverify([...ed.current.querySelectorAll('p[data-spver]')],'בתמליל');
     else spAction(i,v);
   };
-  const {vid,openVoiceId,runVoiceId,closeVoiceId,applyVoiceId,applyCutCompletions,jumpVoiceId,rememberVoiceSamples,forgetVoiceMemory,forgetStaleVoiceSamples}=useVoiceId({ed,file,dur,getCur:()=>{const x=a();return x&&x.currentTime;},ensureSpeaker,snapSp,recount,dirty,setMsg,spRef,workId:work.id,getEvidenceMeta:()=>workR.current.meta,getMemoryFolder:()=>folderOf(settings,workR.current),workTitle:work.name});
+  const {vid,openVoiceId,runVoiceId,closeVoiceId,applyVoiceId,applyCutCompletions,jumpVoiceId,jumpReview,rememberVoiceSamples,forgetVoiceMemory,forgetStaleVoiceSamples}=useVoiceId({ed,file,dur,getCur:()=>{const x=a();return x&&x.currentTime;},ensureSpeaker,snapSp,recount,dirty,setMsg,spRef,workId:work.id,getEvidenceMeta:()=>workR.current.meta,getMemoryFolder:()=>folderOf(settings,workR.current),workTitle:work.name});
   const {fix,openFix,closeFix,applyFix,similar,applySimilar,closeSimilar}=useFixBack({ed,ensureSpeaker,snapSp,recount,dirty,setMsg,refreshSamples});
   // כל מי שהוקלד כמשתתף (דוברי הלקוח, נוכחים, משתתפים...) מופיע ברשימת הדוברים, גם אם המערכת לא זיהתה שדיבר
   useEffect(()=>{
@@ -1370,7 +1370,7 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
       </div>
         {recOpen&&<RecorderPages workId={work.id} pos={m0.recPos} done={m0.recDone} speakers={speakers} numOf={numOf} box={P.recBox} onBox={b=>setPlayerP({recBox:b})} onMark={markRec} onClose={()=>setRecOpen(false)}/>}
         {acPop.el}{teach.el}{note.el}{fcheck.el}
-        {vid&&<VoiceIdRun vid={vid} file={file} onBeforePlay={()=>{const x=a();if(x&&x.pause)x.pause();}} onRun={runVoiceId} onApply={applyVoiceId} onApplyCuts={applyCutCompletions} onRemember={rememberVoiceSamples} onForget={forgetVoiceMemory} onForgetStale={forgetStaleVoiceSamples} onJump={jumpVoiceId} onClose={closeVoiceId}/>}
+        {vid&&<VoiceIdRun vid={vid} file={file} onBeforePlay={()=>{const x=a();if(x&&x.pause)x.pause();}} onRun={runVoiceId} onApply={applyVoiceId} onApplyCuts={applyCutCompletions} onRemember={rememberVoiceSamples} onForget={forgetVoiceMemory} onForgetStale={forgetStaleVoiceSamples} onJump={jumpVoiceId} onJumpReview={jumpReview} onClose={closeVoiceId}/>}
         {similar&&<SimilarFix name={similar.name} lines={similar.lines} onApply={applySimilar} onClose={closeSimilar}/>}
         {fix&&<FixSpeakerRun lines={fix.lines} speakers={speakers} onApply={applyFix} onClose={closeFix}/>}
         {nameAsk&&<NameSpeaker cur={nameAsk.cur} add={nameAsk.add} speakers={speakers} roster={roster} onAll={nameAll} onThis={nameThis} onAdd={nameAdd} onClose={closeName}/>}

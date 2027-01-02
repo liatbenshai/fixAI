@@ -9,7 +9,7 @@ import {sameFileMark,fileMark} from '../../lib/speakerV2/memorySamples.js';
 const MAX_WIN=2400;
 const LISTEN=10;      // שניות האזנה לכל שורה   // עד 40 דקות בבדיקה אחת
 
-export default function VoiceIdRun({vid,file,onRun,onApply,onApplyCuts,onClose,onBeforePlay,onJump,onRemember,onForget,onForgetStale}){
+export default function VoiceIdRun({vid,file,onRun,onApply,onApplyCuts,onClose,onBeforePlay,onJump,onJumpReview,onRemember,onForget,onForgetStale}){
   // האזנה לשורה: נגן נפרד מהקובץ הפתוח, 10 שניות מזמן הפסקה. לחיצה נוספת עוצרת.
   const au=useRef(null),url=useRef(null),stopT=useRef(null),audioFile=useRef(null),playToken=useRef(0);
   const [playing,setPlaying]=useState(-1);
@@ -21,7 +21,7 @@ export default function VoiceIdRun({vid,file,onRun,onApply,onApplyCuts,onClose,o
     if(!sourceFile||(vid.source&&vid.source.file!==file))return;
     stop();setPlayError('');const token=playToken.current;onBeforePlay&&onBeforePlay();
     if(audioFile.current!==sourceFile){if(url.current)URL.revokeObjectURL(url.current);au.current=null;url.current=null;audioFile.current=sourceFile;}
-    if(!au.current){url.current=URL.createObjectURL(file);au.current=new Audio(url.current);au.current.onended=()=>setPlaying(-1);au.current.onerror=()=>{setPlaying(-1);setPlayError('לא ניתן לנגן את דגימת השמע בדפדפן.');};}
+    if(!au.current){url.current=URL.createObjectURL(sourceFile);au.current=new Audio(url.current);au.current.onended=()=>setPlaying(-1);au.current.onerror=()=>{setPlaying(-1);setPlayError('לא ניתן לנגן את דגימת השמע בדפדפן.');};}
     const a=au.current,go=()=>{
       if(token!==playToken.current)return;
       a.currentTime=Math.max(0,t);
@@ -74,6 +74,7 @@ export default function VoiceIdRun({vid,file,onRun,onApply,onApplyCuts,onClose,o
             <span className="hint">{overlapCount} פסקאות מסומנות או צמודות לסימון חפיפה; אינן דגימות לזיהוי קול משודרג.</span>
             <button className="btn btn-ghost" onClick={()=>onRun(from,to,'v2-overlap')}>סקירת חפיפות מסומנות (ללא קריאת API)</button>
           </div>}
+          <div className="row"><button className="btn btn-ghost" disabled={!file||tooLong||to<=from} onClick={()=>onRun(from,to,'v2-gender')}>בדיקת קול וזכר/נקבה — מקומית, ללא API</button></div>
           <VoiceMemorySettings vid={vid} useMemory={useMemory} setUseMemory={setUseMemory} onForget={onForget}/>
           <div className="row"><button className="btn btn-ghost" disabled={!file||(!v2Verified&&!(useMemory&&vid.memory?.usable))||tooLong||!v2Win.length||!!vid.memoryLoading} onClick={()=>onRun(from,to,'v2',useMemory)}>זיהוי קולי משודרג — {v2Win.length} מקטעים</button></div>
         </>}
@@ -90,8 +91,9 @@ export default function VoiceIdRun({vid,file,onRun,onApply,onApplyCuts,onClose,o
         {vid.phase==='res'&&<>
           {playError&&<p style={{color:'var(--danger,#b00020)'}}>{playError}</p>}
           {!vid.ok?<p>{vid.why}</p>:<>
+            {vid.genderOnly&&<p className="hint">בדיקה מקומית: {vid.pitchCount} מקטעים עם מדידת תדר תקפה. לא נשלח שמע לשירות ולא בוצע תמלול מחדש. אין שינוי אוטומטי.</p>}
             {vid.mode==='v2'&&vid.overlapOnly&&<p className="hint">סקירת סימוני חפיפה בתמליל בלבד — ללא ניתוח קולי או שליחת שמע לשרת.</p>}
-            {vid.mode==='v2'&&!vid.overlapOnly&&<>
+            {vid.mode==='v2'&&!vid.overlapOnly&&!vid.genderOnly&&<>
               <p className="hint">בדיקה ניסיונית משולבת · {vid.profileCount} פרופילי קול תקפים בטווח. הספים עדיין לא כוילו על עבודות אמיתיות. אישור הצעה אינו אימות דובר.</p>
               {!vid.profileCount&&<p className="hint">אין פרופיל קול מאומת תקף בטווח; לא יוצעו שיוכים על סמך קול.</p>}
               {vid.conflicts.map((c,i)=><div key={c.name} className="fsr-row">
@@ -99,14 +101,14 @@ export default function VoiceIdRun({vid,file,onRun,onApply,onApplyCuts,onClose,o
                 {c.items.map((it,j)=><button key={it.i} type="button" className="btn btn-ghost btn-sm" onClick={()=>listen('conf'+i+'-'+j,it.a,it.b)}>{playing==='conf'+i+'-'+j?'⏹':'▶'} {clock(it.a)}</button>)}
               </div>)}
             </>}
-            {vid.mode==='v2'&&!vid.overlapOnly&&<>
+            {vid.mode==='v2'&&!vid.overlapOnly&&!vid.genderOnly&&<>
               {vid.memoryReport&&<p className="hint">זיכרון קולי: {vid.memoryReport.profileCount} פרופילים זמינים. {!vid.memoryReport.versionKnown&&'גרסת המודל אינה מזוהה על ידי השרת; הזיכרון מוצג כרמז בלבד.'} {vid.memoryStale>0&&`${vid.memoryStale} דגימות מהעבודה הנוכחית לא תואמות עוד לאימותים ולכן הוחרגו.`}</p>}
               {!!vid.memoryStale&&<button className="btn btn-ghost btn-sm" disabled={vid.memorySaving} onClick={onForgetStale}>למחוק מהזיכרון {vid.memoryStale} דגימות שאינן תואמות לאימותים</button>}
               {vid.memoryReport?.conflicts.map(c=><p key={c.name} className="hint">דגימות זיכרון סותרות אצל {c.person} — לא נעשה בהן שימוש. אפשר למחוק דגימות בניהול הזיכרון.</p>)}
               {vid.memorySaveMessage&&<p className="hint">{vid.memorySaveMessage}</p>}
               <VoiceMemoryEnrollment vid={vid} playing={playing} listen={listen} onRemember={onRemember}/>
             </>}
-            {vid.mode==='v2'?<VoiceEvidenceReview review={vid.review} hasSheet={vid.hasSheet} file={file} playing={playing} listen={listen} listenHistory={listenHistory} disabled={!!vid.memorySaving} onApply={r=>{stop();onApply(r);}} onApplyCuts={r=>{stop();onApplyCuts(r);}}/>:<>
+            {vid.mode==='v2'?<VoiceEvidenceReview review={vid.review} hasSheet={vid.hasSheet} file={file} playing={playing} listen={listen} listenHistory={listenHistory} onJumpReview={i=>{stop();onJumpReview(i);}} disabled={!!vid.memorySaving} onApply={r=>{stop();onApply(r);}} onApplyCuts={r=>{stop();onApplyCuts(r);}}/>:<>
             <p className="hint">{vid.same} פסקאות מתאימות לקול של הדובר המסומן ✓. {vid.unsure} לא ברורות או קצרות ונשארו כמו שהן. {vid.skipped>0&&`${vid.skipped} לא נבדקו או לא התקבלה עבורן דגימה תקפה. `}{vid.diff.length?`${vid.diff.length} הצעות לבדיקה:`:'אין הצעות שינוי.'}</p>
             <div className="fsr-list">{vid.diff.map((d,k)=>(
               <label key={k} className={'fsr-row'+(sel.has(k)?' on':'')}>

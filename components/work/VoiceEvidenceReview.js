@@ -4,9 +4,10 @@ import {clock} from '../../lib/range.js';
 import TurnEvidence from './TurnEvidence.js';
 import OverlapEvidence from './OverlapEvidence.js';
 import CutEvidence from './CutEvidence.js';
+import GenderEvidence from './GenderEvidence.js';
 
 // בחירה נפרדת לכל פסקה. גם המלצה מסומנת אינה מאושרת מראש.
-export default function VoiceEvidenceReview({review,hasSheet,file,playing,listen,listenHistory,disabled,onApply,onApplyCuts}){
+export default function VoiceEvidenceReview({review,hasSheet,file,playing,listen,listenHistory,onJumpReview,disabled,onApply,onApplyCuts}){
   const [choice,setChoice]=useState({});
   const [selected,setSelected]=useState({});
   const [cuts,setCuts]=useState({});
@@ -30,6 +31,7 @@ export default function VoiceEvidenceReview({review,hasSheet,file,playing,listen
         </div>
         <p style={{margin:'4px 0'}}>{r.text.slice(0,200)}</p>
         <OverlapEvidence overlap={r.overlap}/>
+        <GenderEvidence evidence={r.gender} audio={r.genderAudio} index={r.i} file={file} playing={playing} listen={listen} onJump={onJumpReview}/>
         <CutEvidence cut={r.cut} file={file} playing={playing} listen={listen} selected={!!cuts[r.i]}
           onSelect={checked=>setCuts(x=>({...x,[r.i]:checked}))}/>
         {r.context.some(Boolean)&&<details style={{margin:'4px 0'}}>

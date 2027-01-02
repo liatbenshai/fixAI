@@ -12,6 +12,7 @@ import {classifyVoiceV2} from '../../../lib/speakerV2/classify.js';
 import {planVoiceV2} from '../../../lib/speakerV2/segments.js';
 import {overlapOf} from '../../../lib/speakerV2/overlapMarks.js';
 import {clipQuality} from '../../../lib/speakerV2/audioQuality.js';
+import {measurePitch} from '../../../lib/speakerV2/pitchEvidence.js';
 import {buildEvidenceReview} from '../../../lib/speakerV2/evidenceReview.js';
 import {clientScope,memoryIdentities} from '../../../lib/speakerV2/memoryIdentity.js';
 import {embeddingKey,enrollmentCandidates,fileMark,sampleId,currentMemorySamples} from '../../../lib/speakerV2/memorySamples.js';
@@ -33,7 +34,7 @@ export function useVoiceId({ed,file,dur,getCur,ensureSpeaker,snapSp,recount,dirt
   const namesNow=()=>spRef.current.map(s=>s.name).sort();
   const evidenceNow=()=>{
     const meta=getEvidenceMeta?.()||{};
-    return JSON.stringify({scope:clientScope(getMemoryFolder?.()),roster:spRef.current.map(({name,full,role,label})=>({name,full,role,label})),
+    return JSON.stringify({scope:clientScope(getMemoryFolder?.()),roster:spRef.current.map(({name,full,role,label,gender})=>({name,full,role,label,gender})),
       client:Array.isArray(meta.client)?meta.client:[],sheet:meta.recSheet||null});
   };
 
@@ -68,8 +69,8 @@ export function useVoiceId({ed,file,dur,getCur,ensureSpeaker,snapSp,recount,dirt
     }catch(e){if(openToken.current===token)setVid(x=>x?.phase==='ask'?{...x,memoryLoading:false,memoryError:'מחיקת הזיכרון נכשלה.'}:x);}
   }
   async function run(from,to,mode='legacy',useMemory=false){
-    const overlapOnly=mode==='v2-overlap';
-    if(overlapOnly){mode='v2';useMemory=false;}
+    const overlapOnly=mode==='v2-overlap',genderOnly=mode==='v2-gender';
+    if(overlapOnly||genderOnly){mode='v2';useMemory=false;}
     abort.current?.abort();
     const ac=new AbortController();abort.current=ac;
     const active=()=>abort.current===ac&&!ac.signal.aborted;
@@ -92,11 +93,27 @@ export function useVoiceId({ed,file,dur,getCur,ensureSpeaker,snapSp,recount,dirt
       const currentMemory=memoryUsed?currentMemorySamples(memory.samples,{workId,file:fileMark(file),lines,plan:planVoiceV2(lines,dur||null),identities:ids}):{samples:[],stale:0};
       if(!active())return;
       let plan=(mode==='v2'?planVoiceV2:planSegments)(lines,dur||null).filter(x=>x.a>=from&&x.b<=to);
-      if(!plan.length)throw new Error('אין קטעי קול מתאימים בטווח שנבחר.');
-      const {data,base}=await decodeRange(file,from,to);
+      if(!plan.length&&!genderOnly)throw new Error('אין קטעי קול מתאימים בטווח שנבחר.');
+      const {data,base}=plan.length?await decodeRange(file,from,to):{data:new Float32Array(0),base:0};
       if(!active())return;
       if(mode==='v2')plan=plan.filter(x=>x.a>=base&&x.b<=base+data.length/16000)
         .map(x=>({...x,quality:clipQuality(data,x.a,x.b,base)}));
+      if(mode==='v2'){
+        for(let s=0;s<plan.length;s++){
+          if(!active())return;
+          const x=plan[s];
+          if(x.quality.usable)x.pitch=measurePitch(data,x.a,x.b,base);
+          if(s%12===0){setVid(v=>({...v,msg:'מנתחת תדר קול מקומית בדפדפן',p:s/plan.length}));await new Promise(resolve=>setTimeout(resolve,0));}
+        }
+      }
+      if(!active())return;
+      if(genderOnly){
+        const result={rows:plan.map(clip=>({i:clip.i,clip}))};
+        const review=buildEvidenceReview(lines,result,evidence.roster,evidence.client,evidence.sheet,{from,to,items:plan,onlyGender:true,end:dur||null});
+        setVid({phase:'res',mode,source,roster,lines,review,evidenceSnapshot,memoryUsed:false,memoryStale:0,enroll:[],genderOnly:true,
+          hasSheet:!!evidence.sheet?.rows?.length,profileCount:0,conflicts:[],ok:true,ps,pitchCount:plan.filter(x=>x.pitch).length});
+        return;
+      }
       if(!plan.length)throw new Error('לא נמצאו קטעי קול שלמים בטווח שנבחר.');
       if(mode!=='v2')fetch('/api/separate?warm=1').catch(()=>{});
       const embs=new Array(plan.length).fill(null);let model=null;
@@ -123,7 +140,7 @@ export function useVoiceId({ed,file,dur,getCur,ensureSpeaker,snapSp,recount,dirt
       const cnt=s=>res.rows.filter(x=>x.status===s).length;
       const memoryReport=memoryUsed?attachMemoryEvidence(res,lines,plan,embs,{samples:currentMemory.samples,scope,identities:ids,model,file:fileMark(file)}):null;
       const enroll=evidence&&scope?enrollmentCandidates({lines,items:plan,embs,identities:ids,workId,workTitle,file,scope,model,conflicts:res.conflicts}):[];
-      const review=evidence?buildEvidenceReview(lines,res,evidence.roster,evidence.client,evidence.sheet,{from,to,items:plan}):[];
+      const review=evidence?buildEvidenceReview(lines,res,evidence.roster,evidence.client,evidence.sheet,{from,to,items:plan,end:dur||null}):[];
       setVid({phase:'res',mode,source,roster,lines,review,evidenceSnapshot,memoryUsed,memoryRevision:memory.revision,memoryReport,memoryStale:currentMemory.stale,memoryStaleIds:currentMemory.staleIds||[],enroll,memoryScope:scope,memoryClient:getMemoryFolder?.()?.name||'',hasSheet:!!evidence?.sheet?.rows?.length,profileCount:res.profileCount,conflicts:res.conflicts||[],ok:res.ok,why:res.why,diff,same:cnt('same'),unsure:cnt('unsure'),ver:cnt('ver'),skipped:plan.length-res.rows.length,ps});
     }catch(e){
       if(!active())return;
@@ -214,8 +231,13 @@ export function useVoiceId({ed,file,dur,getCur,ensureSpeaker,snapSp,recount,dirt
   }
   // מעבר לפסקה ששונתה
   function jump(p){if(p&&p.isConnected){p.scrollIntoView({block:'center',behavior:'smooth'});p.classList.remove('vchg-flash');void p.offsetWidth;p.classList.add('vchg-flash');setTimeout(()=>p.classList.remove('vchg-flash'),1800);}}
+  function jumpReview(i){
+    const v=vidRef.current,current=v?.phase==='res'&&currentReview(v);
+    if(!current||!current.ps[i]){setVid({phase:'err',msg:'התמליל או הראיות השתנו. יש להריץ בדיקה מחדש.'});return;}
+    close();jump(current.ps[i]);
+  }
   function closeDone(){
     setVid(v=>{if(v&&v.done)v.done.forEach(x=>{if(x.p&&x.p.isConnected)x.p.removeAttribute('data-vchg');});return null;});
   }
-  return {vid,openVoiceId:open,runVoiceId:run,closeVoiceId:close,jumpVoiceId:jump,applyVoiceId:apply,applyCutCompletions:applyCuts,rememberVoiceSamples:remember,forgetVoiceMemory:forget,forgetStaleVoiceSamples:forgetStale};
+  return {vid,openVoiceId:open,runVoiceId:run,closeVoiceId:close,jumpVoiceId:jump,jumpReview,applyVoiceId:apply,applyCutCompletions:applyCuts,rememberVoiceSamples:remember,forgetVoiceMemory:forget,forgetStaleVoiceSamples:forgetStale};
 }
