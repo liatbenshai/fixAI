@@ -1,167 +1,112 @@
 'use client';
-// בדיקה סופית בקול: מנגנת ברצף רק את הפסקאות המסומנות (לבדיקה, דובר לא בטוח, מילה חשודה), לפי זמן,
-// כל אחת עם כמה שניות לפניה, והטקסט מוצג בזמן ההשמעה. מקש אחד לפעולה: נכון / תקני / דלגי.
-// זו בדיקה נוספת ולא תחליף להאזנה מלאה. הלוגיקה הטהורה ב-lib/finalCheck.js.
-import {useState,useRef,useEffect} from 'react';
-import {paraOf,spOf,isUnsure,setUnsure,caretToStart} from './dom.js';
-import {matches,combosOf,showCombo} from '../../lib/shortcuts.js';
-import {reasonsOf,sortItems,windowOf,summaryText,LEAD_OPTIONS,DEFAULT_LEAD} from '../../lib/finalCheck.js';
-import {clock} from '../../lib/range.js';
+import {useEffect,useRef,useState} from 'react';
+import {caretToStart} from './dom.js';
+import {matches} from '../../lib/shortcuts.js';
+import {DEFAULT_LEAD} from '../../lib/finalCheck.js';
+import {parseLines,tsSeconds} from '../../lib/engine.js';
+import {compareSpeech} from '../../lib/fidelityV2/compare.js';
+import {buildReviewQueue,reviewFilter,sameReviewRow} from '../../lib/reviewV2/queue.js';
+import {readReviewRows} from '../../lib/reviewV2/rows.js';
+import {reviewWindow} from '../../lib/reviewV2/playback.js';
+import {isProvisional} from '../../lib/speakerV2/policy.js';
+import ReviewQueuePanel from './ReviewQueuePanel.js';
 
-const keyName=(st,id)=>combosOf(st,id).map(c=>c==='Enter'?'Enter':showCombo(c)).join(' / ');
-
-// הטקסט של פסקה, עם המילים החשודות מודגשות
-function segsOf(p){
-  const out=[];
-  p.childNodes.forEach(n=>{
-    if(n.nodeType===1&&(n.matches('b.sp')))return;
-    out.push({text:n.textContent,mark:n.nodeType===1&&n.matches('mark.lrn-f')});
-  });
-  return out;
-}
-const infoOf=p=>({chk:p.dataset.spchk||(p.hasAttribute('data-spchk')?true:''),unsure:isUnsure(p),words:[...p.querySelectorAll('mark.lrn-f')].map(m=>m.textContent)});
-// הסרת כל הסימונים מהפסקה. הדובר נשאר, והמילים נשארות כמו שהן
-function clearMarks(p){
-  p.removeAttribute('data-spchk');
-  if(isUnsure(p))setUnsure(p,false);
-  else if(p.title&&/^לבדיקה/.test(p.title))p.removeAttribute('title');
-  p.querySelectorAll('mark.lrn-f').forEach(m=>m.replaceWith(document.createTextNode(m.textContent)));
-  p.normalize();
-}
-
-export default function useFinalCheck({ed,au,src,settings,setSettings,paraTimes,seekTo,dirty,recount,setMsg,rangeStart}){
-  const [run,setRun]=useState(null);   // {items,i,mode:'play'|'wait'|'edit'|'done',ok,fixed,skipped,text}
+const generic=/^(?:דובר|דוברת|speaker)\s*\d*$/i;
+export default function useFinalCheck({ed,au,src,workId,settings,setSettings,paraTimes,rangesNow,rules,raw,baseline,getEvidence,disableSolo,onVerify,setMsg}){
+  const [run,setRun]=useState(null),[filter,setFilter]=useState('all'),[remaining,setRemaining]=useState(false),[page,setPage]=useState(0),[sourceChoice,setSourceChoice]=useState('none');
   const R=useRef(null);R.current=run;
-  const SetRef=useRef(settings);SetRef.current=settings;
-  const lead=+(settings.finalCheck&&settings.finalCheck.lead)||DEFAULT_LEAD;
-  const leadRef=useRef(lead);leadRef.current=lead;
-  const stopAt=useRef(null);
-
-  function build(){
-    const {ps,ts,end}=paraTimes();
-    const items=[];
-    ps.forEach((p,i)=>{
-      if(!spOf(p)&&!p.querySelector('mark.lrn-f'))return;
-      if(!reasonsOf(infoOf(p)).length)return;
-      items.push({p,t:ts[i],end:i+1<ts.length?ts[i+1]:end});
-    });
-    return sortItems(items);
+  const request=useRef(0),cleanupPlay=useRef(null),F=useRef({});
+  const lead=+(settings.finalCheck?.lead)||DEFAULT_LEAD;
+  const rows=()=>readReviewRows(paraTimes(),rules||[]);
+  function stop(){
+    if(cleanupPlay.current){const fn=cleanupPlay.current;cleanupPlay.current=null;fn();}
+    setRun(r=>r?{...r,playing:false}:r);
   }
-  // משמיעים את הפריט i: מתחילים כמה שניות לפניו ועוצרים בסופו
-  function playItem(items,i,patch){
-    const it=items[i];const x=au.current;
-    const w=windowOf(it,leadRef.current,rangeStart());
-    stopAt.current=w.stop;
-    try{it.p.scrollIntoView({block:'center',behavior:'smooth'});}catch(e){}
-    if(x&&x.src){x.currentTime=w.start;x.play().catch(()=>{});}
-    setRun(r=>({...(r||{}),...patch,items,i,mode:'play'}));
+  function close(){request.current++;stop();setRun(null);}
+  function currentRow(item){
+    if(!item?.p||!ed.current?.contains(item.p))return null;
+    const live=rows()[item.row];
+    return live?.p===item.p&&sameReviewRow(item,live)?live:null;
   }
-  function start(){
-    if(!src){setMsg('בדיקה סופית בקול צריכה הקלטה פתוחה. קודם פותחים את ההקלטה.');return;}
-    const items=build();
-    if(!items.length){setMsg('אין בתמליל סימונים לבדיקה (לבדיקה, דובר לא בטוח או מילים חשודות), אז אין מה לנגן.');return;}
-    playItem(items,0,{ok:0,fixed:0,skipped:0,total:items.length});
+  async function scan(choice=sourceChoice){
+    if(!ed.current)return;
+    stop();const token=++request.current,snapshot=rows();
+    setRun({busy:true,items:[],statuses:{},id:null,playing:false});setPage(0);
+    try{
+      let e={rows:[],source:'לא התקבלו ראיות דוברים'};
+      try{e=await getEvidence();}catch(err){e.source='ראיות דוברים לא זמינות; מוצגים הסימונים הקיימים בלבד';}
+      if(token!==request.current)return;
+      const live=rows();
+      if(live.length!==snapshot.length||live.some((r,i)=>r.p!==snapshot[i].p||!sameReviewRow(snapshot[i],r))){
+        setRun({items:[],statuses:{},error:'התמליל השתנה בזמן הסריקה. רענני את הרשימה.'});return;
+      }
+      let changes=[],note='';
+      if(choice!=='none'){
+        const source=choice==='raw'&&raw?.trim()?parseLines(raw,raw.split('\n').map(tsSeconds)).map(l=>({text:l.content,t:l.t})):choice==='baseline'&&baseline?.trim()?[{text:baseline}]:[];
+        if(source.length){const result=compareSpeech(source,snapshot,250);changes=result.changes;note=' · הבדלים בין נוסחים אינם בהכרח טעויות'+(result.omitted?' (עוד '+result.omitted+' הבדלים לא מוצגים)':'');}
+      }
+      const items=buildReviewQueue(snapshot,changes,e.rows);
+      setRun({items,statuses:{},id:items[0]?.id,source:e.source+note,playing:false});
+    }catch(err){if(token===request.current)setRun({items:[],statuses:{},error:'לא ניתן להשלים את הסריקה. נסי לרענן את הרשימה.'});}
   }
-  function pauseNow(){const x=au.current;if(x&&!x.paused)x.pause();stopAt.current=null;}
-  function close(){pauseNow();setRun(null);}
-  function finishOr(items,i,patch){
-    if(i+1>=items.length){
-      pauseNow();const r={...(R.current||{}),...patch};
-      setRun({...r,items,i,mode:'done',text:summaryText(r)});
-      return;
-    }
-    playItem(items,i+1,patch);
+  function start(){setFilter('all');setRemaining(false);scan();}
+  function select(item){stop();setRun(r=>r?{...r,id:item.id}:r);}
+  const list=()=>reviewFilter(R.current?.items||[],filter,R.current?.statuses,remaining);
+  const activeItem=()=>{const v=list();return v.find(x=>x.id===R.current?.id)||v[0];};
+  function play(item){
+    stop();
+    if(item.p&&!currentRow(item)){setMsg('הפסקה השתנתה. רענני את רשימת הבדיקה לפני האזנה.');return;}
+    const x=au.current,w=src&&x?reviewWindow(item,lead,rangesNow(),x.duration):null;
+    if(!w){setMsg('אין זמן השמעה תקף בטווח שנבחר, או שאין הקלטה פתוחה.');return;}
+    if(!Number.isFinite(x.duration)||x.duration<=0){setMsg('המתיני לטעינת משך ההקלטה.');return;}
+    disableSolo();x.pause();
+    const end=()=>stop();
+    const tick=()=>{if(x.currentTime>=w.stop||x.currentTime<w.start-.25)stop();};
+    x.addEventListener('timeupdate',tick);x.addEventListener('ended',end);x.addEventListener('pause',end);
+    const cleanup=()=>{x.removeEventListener('timeupdate',tick);x.removeEventListener('ended',end);x.removeEventListener('pause',end);x.pause();};
+    cleanupPlay.current=cleanup;
+    x.currentTime=w.start;
+    item.p?.scrollIntoView({block:'center'});
+    setRun(r=>r?{...r,id:item.id,playing:true}:r);
+    if(w.truncated)setMsg('מושמע חלק מהפסקה בלבד לפי גבולות הטווח ומשך ההאזנה.');
+    x.play().catch(()=>{if(cleanupPlay.current===cleanup){stop();setMsg('לא ניתן להתחיל את ההשמעה.');}});
   }
-  function act(kind){
-    const r=R.current;if(!r||r.mode==='done'||r.mode==='edit')return;
-    pauseNow();const it=r.items[r.i];
-    if(kind==='ok'){clearMarks(it.p);recount();dirty();finishOr(r.items,r.i,{ok:r.ok+1});}
-    else if(kind==='skip')finishOr(r.items,r.i,{skipped:r.skipped+1});
-    else if(kind==='fix'){
-      setRun({...r,mode:'edit'});
-      caretToStart(it.p);it.p.scrollIntoView({block:'center'});
-    }
+  function mark(item,status){
+    if(item.p&&!currentRow(item)){setMsg('הפסקה השתנתה. רענני את הרשימה.');return;}
+    stop();const v=list(),i=v.findIndex(x=>x.id===item.id),next=v[i+1]||v[i-1];
+    setRun(r=>r?{...r,statuses:{...r.statuses,[item.id]:status},id:next?.id||item.id}:r);
   }
-  // בסיום התיקון (Ctrl+Enter): הסימון יורד והבדיקה ממשיכה לפריט הבא
-  function afterFix(){
-    const r=R.current;if(!r||r.mode!=='edit')return;
-    const it=r.items[r.i];clearMarks(it.p);recount();dirty();
-    finishOr(r.items,r.i,{fixed:r.fixed+1});
+  function jump(item){const p=currentRow(item)?.p;if(!p){setMsg('הפסקה השתנתה או שמיקומה אינו ידוע.');return;}close();caretToStart(p);p.scrollIntoView({block:'center'});}
+  const canVerify=item=>!!item?.speaker&&!item.verified&&!generic.test(item.speaker)&&!isProvisional(item.speaker)&&item.reasons.some(r=>r.kind==='speaker'||r.kind==='voice');
+  function verify(item){
+    const p=currentRow(item)?.p;if(!p||!canVerify(item)){setMsg('אין פסקה תקפה לאימות, או שהראיות השתנו.');return;}
+    stop();
+    if(!window.confirm('האם זיהית בוודאות את קולו של "'+item.speaker+'"? פעולה זו תסמן במפורש את הדובר בפסקה כמאומת.'))return;
+    onVerify(p);scan();
   }
-  function replay(){const r=R.current;if(r&&(r.mode==='play'||r.mode==='wait'))playItem(r.items,r.i,{});}
-  function setLead(v){setSettings({finalCheck:{...(SetRef.current.finalCheck||{}),lead:v}});}
-
-  const F=useRef({});F.current={start,act,afterFix,replay,close};
-  // עצירה בסוף הפסקה
-  useEffect(()=>{
-    const x=au.current;if(!x||!run||run.mode!=='play')return;
-    const h=()=>{if(stopAt.current!=null&&x.currentTime>=stopAt.current){x.pause();stopAt.current=null;setRun(r=>r&&r.mode==='play'?{...r,mode:'wait'}:r);}};
-    x.addEventListener('timeupdate',h);return()=>x.removeEventListener('timeupdate',h);
-  },[run&&run.mode,run&&run.i]);
-
-  // מקשים (לפני כל השאר, כדי ש-Enter לא יפתח פסקה חדשה בתמליל)
+  F.current={start,close,play,stop,mark,jump,activeItem,settings};
   useEffect(()=>{
     const h=e=>{
-      const st=SetRef.current,r=R.current;
-      if(!r){if(matches(st,'finalStart',e)){e.preventDefault();F.current.start();}return;}
-      if(r.mode==='edit'){
-        if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)){e.preventDefault();e.stopPropagation();F.current.afterFix();}
-        else if(e.key==='Escape'){e.preventDefault();e.stopPropagation();setRun({...r,mode:'wait'});}
-        return;
-      }
-      if(e.key==='Escape'){e.preventDefault();e.stopPropagation();F.current.close();return;}
-      if(e.target&&/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName))return;
-      const hit=id=>matches(st,id,e);
-      if(hit('finalOk'))F.current.act('ok');else if(hit('finalFix'))F.current.act('fix');else if(hit('finalSkip'))F.current.act('skip');
-      else if(hit('finalReplay'))F.current.replay();
-      else if(e.code==='Space'&&!e.ctrlKey&&!e.altKey){const x=au.current;if(x&&r.mode==='play'&&!x.paused){x.pause();stopAt.current=null;setRun({...r,mode:'wait'});}else F.current.replay();}
+      const f=F.current,r=R.current;
+      if(!r){if(matches(f.settings,'finalStart',e)){e.preventDefault();f.start();}return;}
+      if(e.key==='Escape'){e.preventDefault();e.stopPropagation();f.close();return;}
+      if(r.busy||/^(INPUT|SELECT|TEXTAREA|BUTTON)$/.test(e.target?.tagName)||e.target?.isContentEditable)return;
+      const item=f.activeItem();if(!item)return;
+      if(matches(f.settings,'finalOk',e))f.mark(item,'reviewed');
+      else if(matches(f.settings,'finalSkip',e))f.mark(item,'skipped');
+      else if(matches(f.settings,'finalFix',e))f.jump(item);
+      else if(matches(f.settings,'finalReplay',e))f.play(item);
+      else if(e.code==='Space'&&!e.ctrlKey&&!e.altKey){r.playing?f.stop():f.play(item);}
       else return;
       e.preventDefault();e.stopPropagation();
     };
     window.addEventListener('keydown',h,true);return()=>window.removeEventListener('keydown',h,true);
-    // eslint-disable-next-line
   },[]);
-  useEffect(()=>()=>{pauseNow();},[]);   // eslint-disable-line
-
-  let el=null;
-  if(run){
-    const it=run.items[run.i];
-    const st=settings;
-    const live=it&&it.p.isConnected;
-    const sp=live&&spOf(it.p);
-    const reasons=live?reasonsOf(infoOf(it.p)):[];
-    el=(
-      <div className="fcheck" role="dialog" aria-label="בדיקה סופית בקול" dir="rtl">
-        {run.mode==='done'?<>
-          <div className="fc-head"><b>בדיקה סופית בקול</b></div>
-          <p className="fc-sum">{run.text}</p>
-          <div className="fc-btns"><button className="btn btn-primary btn-sm" onClick={close}>סגירה</button></div>
-        </>:<>
-          <div className="fc-head">
-            <b>בדיקה סופית בקול</b>
-            <span className="fc-pos">{run.i+1} מתוך {run.total}{it?' · '+clock(it.t):''}</span>
-            <label className="fc-lead" title="כמה שניות להקדים לפני תחילת הפסקה">לפני: <select value={lead} onChange={e=>setLead(+e.target.value)}>
-              {LEAD_OPTIONS.map(v=><option key={v} value={v}>{v} שנ׳</option>)}</select></label>
-            <button type="button" className="lnk" onClick={close} title="Esc">יציאה</button>
-          </div>
-          {live?<>
-            <div className="fc-reasons">{reasons.map(r=><span key={r.kind} className={'fc-r '+r.kind}>{r.label}</span>)}</div>
-            <div className="fc-text">{sp&&<b>{sp.textContent} </b>}{segsOf(it.p).map((s,k)=>s.mark?<mark key={k}>{s.text}</mark>:<span key={k}>{s.text}</span>)}</div>
-          </>:<div className="fc-text">הפסקה הזאת כבר לא בתמליל.</div>}
-          {run.mode==='edit'
-            ?<div className="fc-btns"><span className="fc-hint">מתקנת בתמליל. כשמסיימים: <kbd>Ctrl+Enter</kbd> להמשך (הסימון יורד), <kbd>Esc</kbd> לחזרה להשמעה.</span>
-              <button className="btn btn-primary btn-sm" onClick={afterFix}>סיימתי, הלאה</button></div>
-            :<div className="fc-btns">
-              <button className="btn btn-primary btn-sm" onClick={()=>act('ok')}>נכון <kbd>{keyName(st,'finalOk')}</kbd></button>
-              <button className="btn btn-run btn-sm" onClick={()=>act('fix')}>תקני <kbd>{keyName(st,'finalFix')}</kbd></button>
-              <button className="btn btn-ghost btn-sm" onClick={()=>act('skip')}>דלגי <kbd>{keyName(st,'finalSkip')}</kbd></button>
-              <button className="btn btn-ghost btn-sm" onClick={replay}>שוב <kbd>{keyName(st,'finalReplay')}</kbd></button>
-              <span className="fc-hint">{run.mode==='play'?'מנגן…':'הפסקה נגמרה.'} רווח: עצירה והשמעה.</span>
-            </div>}
-          <div className="fc-note">בדיקה נוספת בלבד, לא במקום האזנה מלאה להקלטה.</div>
-        </>}
-      </div>
-    );
-  }
+  useEffect(()=>{close();return()=>{request.current++;if(cleanupPlay.current){cleanupPlay.current();cleanupPlay.current=null;}};},[workId,src]);
+  const el=run?<ReviewQueuePanel run={run} lead={lead} setLead={v=>setSettings({finalCheck:{...(settings.finalCheck||{}),lead:v}})}
+    filter={filter} setFilter={v=>{stop();setFilter(v);setPage(0);}} remaining={remaining} setRemaining={v=>{stop();setRemaining(v);setPage(0);}}
+    page={page} setPage={setPage} select={select} play={play} stop={stop} close={close}
+    onReview={item=>mark(item,'reviewed')} onSkip={item=>mark(item,'skipped')} onJump={jump} onVerify={verify} canVerify={canVerify}
+    scan={()=>scan()} sourceChoice={sourceChoice} setSourceChoice={v=>{setSourceChoice(v);scan(v);}} hasRaw={!!raw?.trim()} hasBaseline={!!baseline?.trim()}/>:null;
   return {start,el,active:!!run};
 }

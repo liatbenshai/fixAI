@@ -98,7 +98,6 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
   const [err,setErr]=useState('');
   // צורת מספר שנלמדה עכשיו (סעיף 3): {word,n,undo}
   const [styleNote,setStyleNote]=useState(null);
-  const editedChk=useRef(new WeakSet());
   const refreshAnchorMarksR=useRef(null);
   const saveT=useRef(null),lastType=useRef(0),nowP=useRef(null),timesCache=useRef(null);
 
@@ -355,11 +354,6 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
     }
     updateHilite(x,p,false);
     if(p!==nowP.current){
-      const old=nowP.current;
-      // השמעה עברה בטבעיות מפסקה צהובה (לבדיקת דובר) לפסקה הבאה בלי שנגעת בה: הדובר והטקסט אושרו, הסימון יורד
-      if(old&&old.dataset.spchk&&!x.paused&&ps[ps.indexOf(old)+1]===p&&!editedChk.current.has(old)){
-        old.removeAttribute('data-spchk');old.removeAttribute('title');dirty();
-      }
       if(nowP.current)nowP.current.classList.remove('now');
       if(p){
         p.classList.add('now');
@@ -751,7 +745,7 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
     idleNum.current=setTimeout(()=>{const s=getSelection();if(ed.current&&s.rangeCount&&s.isCollapsed&&ed.current.contains(s.anchorNode))numbersOnLeave({type:'idle'},typingOf(settings));},2500);
   }
   useEffect(()=>()=>clearTimeout(idleNum.current),[]);
-  function onInput(){{const sl=getSelection(),n=sl&&sl.anchorNode,pp=n&&(n.nodeType===1?n:n.parentElement)&&(n.nodeType===1?n:n.parentElement).closest('p');if(pp&&pp.dataset.spchk)editedChk.current.add(pp);}find.onEditorInput();lastType.current=Date.now();armIdleNum();if(insertTimeMark())dirty();else if(ed.current.querySelectorAll('span.tm').length!==tmCount.current)listMarks();followCaret();
+  function onInput(){find.onEditorInput();lastType.current=Date.now();armIdleNum();if(insertTimeMark())dirty();else if(ed.current.querySelectorAll('span.tm').length!==tmCount.current)listMarks();followCaret();
     if(!ed.current.querySelector('p')&&ed.current.textContent){const p=document.createElement('p');while(ed.current.firstChild)p.appendChild(ed.current.firstChild);ed.current.appendChild(p);}
     dirty();}
 
@@ -807,7 +801,7 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
     else if(v==='unver:all')unverify([...ed.current.querySelectorAll('p[data-spver]')],'בתמליל');
     else spAction(i,v);
   };
-  const {vid,openVoiceId,runVoiceId,closeVoiceId,applyVoiceId,applyCutCompletions,jumpVoiceId,jumpReview,rememberVoiceSamples,forgetVoiceMemory,forgetStaleVoiceSamples}=useVoiceId({ed,file,dur,getCur:()=>{const x=a();return x&&x.currentTime;},ensureSpeaker,snapSp,recount,dirty,setMsg,spRef,workId:work.id,getEvidenceMeta:()=>workR.current.meta,getMemoryFolder:()=>folderOf(settings,workR.current),workTitle:work.name});
+  const {vid,openVoiceId,runVoiceId,closeVoiceId,applyVoiceId,applyCutCompletions,jumpVoiceId,jumpReview,reviewEvidenceForQueue,rememberVoiceSamples,forgetVoiceMemory,forgetStaleVoiceSamples}=useVoiceId({ed,file,dur,getCur:()=>{const x=a();return x&&x.currentTime;},ensureSpeaker,snapSp,recount,dirty,setMsg,spRef,workId:work.id,getEvidenceMeta:()=>workR.current.meta,getMemoryFolder:()=>folderOf(settings,workR.current),workTitle:work.name});
   const {fix,openFix,closeFix,applyFix,similar,applySimilar,closeSimilar}=useFixBack({ed,ensureSpeaker,snapSp,recount,dirty,setMsg,refreshSamples});
   // כל מי שהוקלד כמשתתף (דוברי הלקוח, נוכחים, משתתפים...) מופיע ברשימת הדוברים, גם אם המערכת לא זיהתה שדיבר
   useEffect(()=>{
@@ -1219,7 +1213,7 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
   useEffect(()=>{if(P.wordHi===false)setHilite(null);},[P.wordHi]);
   useEffect(()=>()=>setHilite(null),[]);
   const setPlayerP=patch=>setSettings({player:{...(settings.player||{}),...patch}});
-  const fcheck=useFinalCheck({ed,au,src,settings,setSettings,paraTimes:times,seekTo,dirty,recount,setMsg,rangeStart:()=>{const r=rangeNow();return r?r.start:0;}});
+  const fcheck=useFinalCheck({ed,au,src,workId:work.id,settings,setSettings,paraTimes:times,rangesNow,rules,raw:work.raw,baseline:work.baseline,getEvidence:reviewEvidenceForQueue,disableSolo:()=>{soloR.current=null;setSolo(null);},onVerify:p=>{snapSp('אימות מפורש במרכז הבדיקה');setVerified(p,true);recount();dirty();setMsg('אימות דובר נשמר באישורך.');},setMsg});
   const tools=useAudioTools({au,src,volume:P.volume==null?1:+P.volume,mode:P.audioMode||(P.boost?'speech':'off'),spk:gainOf(P.spGain,nowSpk)*soloFactor(solo,nowSpk),bass:clampEq(P.bass),treble:clampEq(P.treble),lvl:clampLvl(P.lvl==null?1:P.lvl),slowOn:!!P.slowOn,setPlayer:setPlayerP});
   // שמע שזוכר את ההקלטה: ההגדרות נשמרות ב-work.meta.aud וחוזרות כשפותחים אותה שוב
   const audLoaded=useRef(null);

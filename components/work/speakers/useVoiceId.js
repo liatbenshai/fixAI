@@ -2,6 +2,7 @@
 // זיהוי דוברים לפי קול: מהפסקאות המאומתות ✔ של כל דובר, ומציע דובר אחר לפסקאות שהקול שלהן דומה יותר לדובר אחר.
 // ההקלטה מפוענחת בדפדפן, ורק קטעים קצרים (עד 8 שניות לפסקה) נשלחים לשרת הקול ב-Modal. אחרי ההשוואה אין שינוי בלי אישור.
 import {useEffect,useRef,useState} from 'react';
+import {evidenceForQueue} from '../../../lib/reviewV2/voiceReasons.js';
 import {setSpeakerOn} from '../dom.js';
 import {spParas,sampLines} from './lines.js';
 import {planCutEdit,applyCutEdit} from './cutEdit.js';
@@ -24,11 +25,12 @@ import {decodeRange,pcmB64,DECODE_MAX_MB} from '../../../lib/audioDecode.js';
 
 export function useVoiceId({ed,file,dur,getCur,ensureSpeaker,snapSp,recount,dirty,setMsg,spRef,workId,getEvidenceMeta,getMemoryFolder,workTitle}){
   const [vid,setVid]=useState(null);   // {phase:'ask'|'run'|'res'|'err', ...}
-  const abort=useRef(null),openToken=useRef(0),vidRef=useRef(vid);vidRef.current=vid;
+  const abort=useRef(null),openToken=useRef(0),vidRef=useRef(vid),lastReview=useRef(null);vidRef.current=vid;
+  useEffect(()=>{if(vid?.phase==='res'&&vid.mode==='v2')lastReview.current=vid;},[vid]);
   const scope=clientScope(getMemoryFolder?.());
   const context=useRef(null);context.current={file,workId,scope};
   useEffect(()=>{
-    setVid(null);
+    setVid(null);lastReview.current=null;
     return ()=>{openToken.current++;abort.current?.abort();};
   },[file,workId,scope]);
   const namesNow=()=>spRef.current.map(s=>s.name).sort();
@@ -157,6 +159,19 @@ export function useVoiceId({ed,file,dur,getCur,ensureSpeaker,snapSp,recount,dirt
       v.lines.every((l,i)=>sameLine(l,lines[i]))&&v.evidenceSnapshot===evidenceNow());
     return unchanged&&v2Safe?{ps,lines}:null;
   }
+  // שימוש חוזר בראיות של בדיקה שכבר בוצעה, ללא קריאה נוספת למודל או לשרת.
+  async function reviewEvidenceForQueue(){
+    const v=lastReview.current;
+    let valid=!!v&&!!currentReview(v);
+    if(valid&&v.memoryUsed){
+      try{valid=(await readMemory(v.memoryScope)).revision===v.memoryRevision&&!!currentReview(v);}catch(e){valid=false;}
+    }
+    const ps=[...ed.current.querySelectorAll('p')],heads=spParas(ed),indices=new Map(ps.map((p,i)=>[p,i]));
+    if(valid)return {rows:v.review.map(r=>evidenceForQueue(indices.get(v.ps[r.i]),r)),source:v.overlapOnly?'סקירת חפיפה קיימת (ללא ניתוח קול)':v.genderOnly?'בדיקת תדר וזכר/נקבה מקומית קיימת':v.memoryUsed?'בדיקת קול וזיכרון תקפה מסבב קודם':'בדיקת דוברים תקפה מסבב קודם'};
+    const meta=getEvidenceMeta?.()||{},lines=sampLines(ed);
+    const review=buildEvidenceReview(lines,{rows:[]},spRef.current,meta.client||[],meta.recSheet||null,{end:dur||null});
+    return {rows:review.map(r=>evidenceForQueue(indices.get(heads[r.i]),r)),source:v?'בדיקת הקול הקודמת אינה בתוקף; מוצגות רק ראיות מקומיות של תוכן, דף מקליט וזכר/נקבה לפי הרשימה':'ראיות מקומיות של תוכן, דף מקליט וזכר/נקבה לפי הרשימה (לא הורצה בדיקת קול)'};
+  }
   async function forgetStale(){
     const v=vidRef.current;
     if(v?.phase!=='res'||!v.memoryStaleIds?.length||v.memorySaving||!currentReview(v))return;
@@ -239,5 +254,5 @@ export function useVoiceId({ed,file,dur,getCur,ensureSpeaker,snapSp,recount,dirt
   function closeDone(){
     setVid(v=>{if(v&&v.done)v.done.forEach(x=>{if(x.p&&x.p.isConnected)x.p.removeAttribute('data-vchg');});return null;});
   }
-  return {vid,openVoiceId:open,runVoiceId:run,closeVoiceId:close,jumpVoiceId:jump,jumpReview,applyVoiceId:apply,applyCutCompletions:applyCuts,rememberVoiceSamples:remember,forgetVoiceMemory:forget,forgetStaleVoiceSamples:forgetStale};
+  return {vid,reviewEvidenceForQueue,openVoiceId:open,runVoiceId:run,closeVoiceId:close,jumpVoiceId:jump,jumpReview,applyVoiceId:apply,applyCutCompletions:applyCuts,rememberVoiceSamples:remember,forgetVoiceMemory:forget,forgetStaleVoiceSamples:forgetStale};
 }

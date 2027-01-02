@@ -62,7 +62,7 @@ export function SpeakersCard({numOf=()=>'',speakers,kind,setKind,counts,verCount
                   <td className="cnt">{act.samples&&<button className={'sp-play'+(act.samples.playing===s.name?' on':'')} onMouseDown={e=>e.preventDefault()} onClick={()=>act.samples.play(i)}
                     title={s.sample?`השמעת דגימת קול של ${s.name} (Ctrl+Shift+${i+1}). ההקלטה הראשית נשארת במקום. שוב לעצירה.${(s.sample.q===1?' הפסקה קצרה, אז הדגימה קצרה.':s.sample.q===0?' דובר כללי של התוכנה (לא מזוהה בשם).':'')+(s.sample.m?'':' נבחרה אוטומטית מפסקה שלא סומנה לבדיקה.')}`:'עוד אין דגימה לדובר הזה. לחיצה תסביר למה'}>{act.samples.playing===s.name?'■':'▶'}{i<9&&<sup>{i+1}</sup>}</button>}{act.samples&&<select className="spact samp-set" value="" onChange={e=>{act.spAction(i,e.target.value);e.target.value='';}} title="קביעת דגימת קול חדשה לדובר הזה. תמיד אפשרי, גם אם יש לו פסקאות לא בטוחות, ומשפיע רק על הדגימה (הפסקה שבחרת מסומנת כמאומתת)">
                       <option value="">🎙</option>
-                      <option value="samp:caret">דגימה: הפסקה שהסמן בה (מסמן אותה מאומתת)</option>
+                      <option value="samp:caret">דגימה: הפסקה שהסמן בה (ללא אימות)</option>
                       <option value="samp:now">דגימה: ממקום ההשמעה עכשיו</option>
                       {(s.sample&&!s.sample.m)||(s.sample&&s.sample.pin)?<option value="samp:auto">דגימה: בחירה אוטומטית מחדש</option>:null}
                     </select>}({counts[s.name]||0}){unsureCounts[s.name]>0&&<span className="sp-unsure" title={'פסקאות של '+s.name+' שסומנו כלא בטוח. ב-⋯ אפשר לשנות או לאשר את כולן'}> ?{unsureCounts[s.name]}</span>}{verCounts[s.name]>0&&<span className="sp-ver" title={'פסקאות של '+s.name+' שסומנו כדובר מאומת (ודאי). המערכת לא משנה אותן'}> ✔{verCounts[s.name]}</span>}
@@ -220,7 +220,7 @@ export function FinishCard({busy,msg,lastLearn,preview,onPreview,onExport,onFini
             {lastLearn&&<p className="tip" style={{marginTop:4}}>למידה אחרונה: {new Date(lastLearn.at).toLocaleString('he-IL',{day:'numeric',month:'numeric',hour:'2-digit',minute:'2-digit'})}. {lastLearn.msg}</p>}
             {lastLearn&&<LearnedList items={lastLearn.items}/>}
             {msg&&<div className="learnmsg">{msg}</div>}
-            <button className="btn btn-ghost btn-sm" style={{marginTop:4,width:'100%'}} onClick={onFinalCheck} title="מנגן ברצף רק את הפסקאות המסומנות (לבדיקה, דובר לא בטוח, מילים חשודות), עם כמה שניות לפני כל אחת. בדיקה נוספת, לא במקום האזנה מלאה">🎧 בדיקה סופית בקול</button>
+            <button className="btn btn-ghost btn-sm" style={{marginTop:4,width:'100%'}} onClick={onFinalCheck} title="מרכז מקומות חשודים, סיבות והאזנה; אינו מאמת דוברים אוטומטית">🎧 מרכז בדיקה והאזנה</button>
             <div className="row"><button className="btn btn-ghost btn-sm" onClick={onPreCheck}>בדיקה לפני ייצוא</button><button className="btn btn-ghost btn-sm" onClick={onPunctSuggest} title="פסיק לפני ו' החיבור, נקודתיים לפני ציטוט, סימן כפול. לא תלוי בלמידה">פיסוק לפי האקדמיה</button><button className="btn btn-ghost btn-sm" onClick={onReview}>לסקירה ←</button></div>
             <Help><p className="tip">הלמידה נשמרת רק ב"סיום ולמידה" או בייצוא. עד אז התיקונים רק בתמליל הזה.</p><p className="tip">שמירה אוטומטית תוך שתי שניות. לחיצה על מספר שורה, או Ctrl ולחיצה על מילה, מקפיצה את ההקלטה לשם.</p></Help>
           </FoldCard>
