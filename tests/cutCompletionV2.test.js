@@ -65,7 +65,7 @@ test('מילון לבדו, המשך אצל דובר אחר, או ריבוי אפ
   const different=lines();different[2].speaker='יעל';
   assert.equal(cutCompletion(different,0,dictionary),null);
   assert.equal(cutCompletion(lines('הנוש-,','הנושא הנושך.'),0,()=>null),null);
-  assert.equal(cutCompletion(lines('הנוש-,','הנושאים רבים.'),0,()=>null),null);
+  assert.equal(cutCompletion(lines('הנוש-,','הנושאים רבים.'),0,()=>null).to,'הנושאים,');
   assert.equal(cutCompletion(lines('הנוש-,','(הנושא) לא.'),0,()=>null),null);
   assert.equal(cutCompletion(lines('הנוש-,','הנושא-,'),0,()=>null),null);
 });
@@ -119,12 +119,12 @@ test('אישור נקודתי משנה רק את המילה והפסיק ומס�
   assert.equal(result[1].textContent,'הנושא,');assert.equal(result[1].className,'spf');
   assert.equal(result[1].dataset.cutFrom,'הנוש-,');assert.equal(result[2].data,'  ');
 });
-test('טקסט שהשתנה, תגית שסומנה בעבר או החלפה ארוכה אינם נדרסים',()=>{
+test('טקסט שהשתנה, תגית שסומנה בעבר או החלפה שאינה המשך למילה אינם נדרסים',()=>{
   const {p,node,getResult}=fakePara('את הנוש-,');
   const plan=planCutEdit(p,{from:'הנוש-,',to:'הנושא,'});node.data='את הנושא.';
   assert.equal(applyCutEdit(plan),false);assert.equal(getResult(),null);
   assert.equal(planCutEdit(fakePara('את הנוש-,',{marked:true}).p,{from:'הנוש-,',to:'הנושא,'}),null);
-  assert.equal(planCutEdit(fakePara('את הנוש-,').p,{from:'הנוש-,',to:'הנושאים,'}),null);
+  assert.equal(planCutEdit(fakePara('את הנוש-,').p,{from:'הנוש-,',to:'התקציב,'}),null);
 });
 
 test('החלת כללי מילון בעבודה פתוחה אינה מציעה להחליף חלק מילה קטוע',()=>{
@@ -142,4 +142,17 @@ test('החלת כללי מילון בעבודה פתוחה אינה מציעה �
     if(doc===undefined)delete globalThis.document;else globalThis.document=doc;
     if(filter===undefined)delete globalThis.NodeFilter;else globalThis.NodeFilter=filter;
   }
+});
+
+test('השלמה של יותר מאות אחת אפשרית כאשר בהמשך יש מילה מלאה יחידה מתאימה',()=>{
+  const input=lines('ההצ-,','להעלות את ההצעה מחדש.');
+  const c=cutCompletion(input,0,()=>null);
+  assert.equal(c.from,'ההצ-,');assert.equal(c.to,'ההצעה,');
+  const {p,getResult}=fakePara('את ההצ-,');
+  assert.equal(applyCutEdit(planCutEdit(p,c)),true);
+  assert.equal(getResult()[1].textContent,'ההצעה,');
+});
+test('השלמות באורכים שונים מתחרות זו בזו ולא נבחרת אחת לפי אורכה',()=>{
+  assert.equal(cutCompletion(lines('ההצ-,','ההצעה, ההצבעה.'),0,()=>null),null);
+  assert.equal(cutCompletion(lines('ההצ-,','אין מילה מתאימה.'),0,()=>null),null);
 });

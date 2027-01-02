@@ -10,7 +10,7 @@ export function planCutEdit(p,suggestion){
   const old=last.data,cut=terminalCut(old);
   if(!cut||cut.from!==suggestion.from)return null;
   const target=String(suggestion.to||'').slice(0,-1);
-  if(!/^[א-ת]+,$/.test(suggestion.to)||!target.startsWith(cut.stem)||target.length>cut.stem.length+1)return null;
+  if(!/^[א-ת]+,$/.test(suggestion.to)||!target.startsWith(cut.stem))return null;
   return {node:last,old,at:cut.at,from:cut.from,to:suggestion.to};
 }
 export function applyCutEdit(edit){
