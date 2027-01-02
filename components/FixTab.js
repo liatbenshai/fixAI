@@ -1,6 +1,6 @@
 'use client';
 import {useState,useRef,useEffect} from 'react';
-import {runPipeline,analyzeSpeakers,parseLines,escHtml,DEFAULT_PARAMS,isForeignGlitch} from '../lib/engine.js';
+import {runPipeline,analyzeSpeakers,parseLines,escHtml,isForeignGlitch} from '../lib/engine.js';
 import {makeLearnFn,learnFromPair,contentOfLines,confidence,ctxLabel,withJobs} from '../lib/learn.js';
 import {markTexts} from '../lib/prefix.js';
 import {isWord,isOk,loadDict} from '../lib/hebDict.js';
@@ -8,7 +8,8 @@ import {saveLearning,saveJob} from '../lib/db.js';
 import {buildDocx} from '../lib/docx.js';
 import {buildDocxFromTemplate} from '../lib/template.js';
 import {readTextFile,triggerDL,OPTIONS} from '../lib/files.js';
-import {linesToHtml,withCodes} from '../lib/doc.js';
+import {linesToHtml,withCodes,finalContentOf} from '../lib/doc.js';
+import {isOverlapNoteText} from '../lib/speakerV2/overlapFormat.js';
 import {autoCorrectAtCaret,isTrigger,useAutocorrect} from '../lib/autocorrect.js';
 import {folderOf,orderOf,baseName,rememberLists,foldersOf,missingClientJob} from '../lib/folders.js';
 import {listTemplates,templateIdFor} from '../lib/templates.js';
@@ -217,7 +218,7 @@ export default function FixTab({rules,settings,setSettings,refreshRules,work=nul
       if(b){
         const name=b.textContent.replace(/:$/,'');
         out.push({speaker:name,text:fixTm(p,p.textContent.slice(b.textContent.length).replace(/^[\s ]+/,''))});
-      }else out.push({speaker:null,text:fixTm(p,p.textContent),tag:p.classList.contains('tagline'),h:p.classList.contains('h1')?1:p.classList.contains('h2')?2:p.classList.contains('h3')?3:0});
+      }else out.push({speaker:null,text:fixTm(p,p.textContent),tag:p.classList.contains('tagline')||isOverlapNoteText(p.textContent,settings.params),h:p.classList.contains('h1')?1:p.classList.contains('h2')?2:p.classList.contains('h3')?3:0});
     });
     return out;
   }
@@ -228,7 +229,7 @@ export default function FixTab({rules,settings,setSettings,refreshRules,work=nul
   // אם המשכת לערוך אחרי זה: רק השינויים החדשים, בלי לספור פעמיים.
   async function learnNow(silent){
     if(!run.current||busy)return;
-    const finalContent=previewParas().filter(p=>p.text.trim()!==((settings.params&&settings.params.crossText)||DEFAULT_PARAMS.crossText)).map(p=>p.text).join(' ');
+    const finalContent=finalContentOf(previewParas(),settings);
     const incremental=run.current.learnedFrom!=null;
     const base=incremental?run.current.learnedFrom:run.current.baselineContent;
     if(incremental&&base===finalContent){if(!silent)setMsg('אין עריכות חדשות מאז הלמידה האחרונה.');return;}

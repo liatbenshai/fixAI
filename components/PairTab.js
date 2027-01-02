@@ -23,7 +23,7 @@ export default function PairTab({rules,settings,setSettings,refreshRules}){
     const r=runPipeline(raw,{opts:{...settings.opts,optKw:false,optForeign:false},params:settings.params,year:'',kwText:'',
       alwaysRules:rules.filter(x=>x.source==='manual'&&x.mode!=='off').map(x=>({find:x.wrong,replace:x.right,word:x.word}))});
     const base=contentOfLines(r.baseline);
-    const L=learnFromPair(base,contentOfText(fin),rules,numStylesOf(settings).after);
+    const L=learnFromPair(base,contentOfText(fin,settings.params),rules,numStylesOf(settings).after);
     const known=new Set(rules.map(x=>ruleKey(x.wrong,x.right)));
     const fresh=L.candidates.filter(c=>!known.has(ruleKey(c.wrong,c.right)));
     // חשודים כרעש: תיקון חד-פעמי של מילה שנשארה כמו שהיא הרבה פעמים
