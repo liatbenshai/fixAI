@@ -1,6 +1,7 @@
 'use client';
 import {useState,useEffect,useMemo} from 'react';
-import {confidence,generalAction as ruleAction,ctxAction,ctxLabel,tokens,withJobs,hasTaughtContext} from '../lib/learn.js';
+import {confidence,contextRuleStatus,contextStatusFor,ctxLabel,tokens,withJobs,hasTaughtContext} from '../lib/learn.js';
+import {isWord,loadDict} from '../lib/hebDict.js';
 import {noiseRules} from '../lib/ruleCleanup.js';
 import {updateRule,deleteRule,deleteRules,addRules,loadRules,countJobs} from '../lib/db.js';
 import {triggerDL} from '../lib/files.js';
@@ -39,22 +40,25 @@ export default function MemoryTab({rules,settings,setSettings,refreshRules}){
   const [q,setQ]=useState('');
   const [filter,setFilter]=useState('useful');
   const [jobs,setJobs]=useState(0);
+  const [dictLoaded,setDictLoaded]=useState(false);
+  useEffect(()=>{loadDict().then(()=>setDictLoaded(true));},[]);
   const [err,setErr]=useState('');
   const [nw,setNw]=useState({wrong:'',right:'',word:false,after:'',before:''});
   useEffect(()=>{countJobs().then(setJobs).catch(()=>{});},[rules]);
   const th=withJobs({autoConf:settings.autoConf,autoMin:settings.autoMin,flagConf:settings.flagConf},settings);
 
+  const ruleAction=(r,t)=>contextRuleStatus(r,t,isWord);
   const list=useMemo(()=>rules.map(r=>({...r,act:ruleAction(r,th),conf:confidence(r)}))
     .filter(r=>filter==='all'||(filter==='useful'?r.act!=='off':r.act===filter))
     .filter(r=>!q||r.wrong.includes(q)||r.right.includes(q))
-    .sort((a,b)=>(b.fixed-a.fixed)||(b.conf-a.conf)),[rules,q,filter,settings]);// eslint-disable-line
+    .sort((a,b)=>(b.fixed-a.fixed)||(b.conf-a.conf)),[rules,q,filter,settings,dictLoaded]);// eslint-disable-line
   const count=k=>rules.filter(r=>ruleAction(r,th)===k).length;
 
   const act=fn=>async(...a)=>{setErr('');try{await fn(...a);await refreshRules();}catch(e){setErr(e.message);}};
   const setMode=act((id,mode)=>updateRule(id,{mode}));
   const setRight=act((id,right)=>updateRule(id,{right}));
   // תיקון חד-פעמי: נלמד, לא חזר, ועדיין לא פועל. אין סיבה להשאיר אותו בזיכרון
-  const weak=useMemo(()=>rules.filter(r=>r.source!=='manual'&&r.source!=='context'&&!hasTaughtContext(r)&&ruleAction(r,th)==='off'&&(r.fixed||0)<=1),[rules,settings]);// eslint-disable-line
+  const weak=useMemo(()=>rules.filter(r=>r.source!=='manual'&&r.source!=='context'&&!hasTaughtContext(r)&&ruleAction(r,th)==='off'&&(r.fixed||0)<=1),[rules,settings,dictLoaded]);// eslint-disable-line
   const cleanWeak=act(async()=>{if(!weak.length||!confirm(`למחוק ${weak.length} תיקונים חד-פעמיים שלא חזרו ולא פועלים? כללים שפועלים או שכתבת בעצמך לא נוגעים.`))return;await deleteRules(weak.map(r=>r.id));});
   const del=act(async id=>{if(confirm('למחוק את הכלל הזה מהזיכרון?'))await deleteRule(id);});
   const addManual=act(async()=>{
@@ -77,7 +81,7 @@ export default function MemoryTab({rules,settings,setSettings,refreshRules}){
   const setCtxMode=act((r,key,mode)=>updateRule(r.id,{contexts:{...r.contexts,[key]:{...r.contexts[key],mode}}}));
   const delCtx=act((r,key)=>{const c={...r.contexts};delete c[key];return updateRule(r.id,{contexts:c});});
   // הקשרים שכדאי להציג: ידניים, או כאלה שמתנהגים אחרת מהכלל הכללי
-  const shownCtx=r=>Object.entries(r.contexts||{}).map(([key,c])=>({key,c,act:ctxAction(c,th)}))
+  const shownCtx=r=>Object.entries(r.contexts||{}).map(([key,c])=>({key,c,act:contextStatusFor(r,key,c,th,isWord)}))
     .filter(x=>(x.c.mode&&x.c.mode!=='learn')||((x.c.fixed||0)+(x.c.kept||0)>=2&&x.act!==r.act))
     .sort((a,b)=>((b.c.fixed||0)+(b.c.kept||0))-((a.c.fixed||0)+(a.c.kept||0)));
 
@@ -117,7 +121,7 @@ export default function MemoryTab({rules,settings,setSettings,refreshRules}){
           <div className="stat"><b>{count('manual')}</b><span>מילון קבוע</span></div>
           <div className="stat"><b>{jobs}</b><span>עבודות שנלמדו</span></div>
         </div>
-        <p className="hint">כל טעות מקבלת ביטחון לפי כמה פעמים תיקנת אותה, מול כמה פעמים אותה מילה הופיעה והשארת אותה. מעל הסף שבהגדרות המערכת מתקנת לבד ומסמנת בירוק; מתחת לו היא רק מסמנת בסגול. אפשר לקבוע לכל כלל ידנית: תמיד לתקן, רק לסמן, או לכבות.</p>
+        <p className="hint">כל טעות מקבלת ביטחון לפי כמה פעמים תיקנת אותה, מול כמה פעמים אותה מילה הופיעה והשארת אותה. תיקון אוטומטי נדרש לעמוד גם בשער הראיות: מילה שלא זוהתה במילון, תיקון בשתי עבודות מזוהות לפחות וללא ראיה סותרת בהקשר. מילים תקינות מוצעות בהקשר; כלל שאישרת במפורש נשמר. אפשר לקבוע לכל כלל ידנית: תמיד לתקן, רק לסמן, או לכבות.</p>
         <div className="row">
           <input className="search" placeholder="חיפוש מילה" value={q} onChange={e=>setQ(e.target.value)}/>
           <select value={filter} onChange={e=>setFilter(e.target.value)} className="search" style={{minWidth:150}}>

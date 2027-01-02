@@ -5,6 +5,7 @@ import {listHistoryWorks,listHistoryJobs} from '../lib/db.js';
 import {readParas,finalContentOf} from '../lib/doc.js';
 import {contentOfText} from '../lib/learn.js';
 import {loadDict} from '../lib/hebDict.js';
+import HistoryContextPreview from './HistoryContextPreview.js';
 import {scanHistory} from '../lib/learningV2/historyScan.js';
 
 const pause=()=>new Promise(r=>setTimeout(r,0));
@@ -62,7 +63,8 @@ export default function PatternsCard({rules=[],settings={}}){
         <div className="stat"><b>{result.stats.totalPatterns}</b><span>תיקונים ב־2 מקורות ומעלה</span></div>
       </div>
       <p className="hint">נקראו {result.stats.works} עבודות גמורות ו־{result.stats.jobs} השוואות. לא נספרו שוב {result.stats.duplicates} רשומות בעלות שם או בסיס זהה; דולגו {result.stats.incremental} השוואות מצטברות חלקיות, {result.stats.missing} ללא שני נוסחים ו־{result.stats.unnamed} ללא שם. השיוך היסטורי לפי שם ובסיס, לא מזהה הקלטה. נוסח סופי עשוי לכלול גם תיקוני מערכת.</p>
-      <p className="hint">מוצגים עד 150 תיקונים חוזרים. “נשאר” הוא מופע שנמצא ללא שינוי בנוסח הסופי, לא אימות מפורש. הקשר או מילה מוכרת מחייבים בחינה, גם אם התיקון חזר פעמים רבות.</p>
+      <p className="hint">מוצגים עד 150 תיקונים חוזרים. “נשאר” הוא מופע שנמצא ללא שינוי בנוסח הסופי, לא אימות מפורש. הקשר נבדק גם בשיטה שבה כל עבודה נבחנת לפי העבודות האחרות בלבד. גם דפוס מבוסס הוא הצעה לבדיקה, לא אישור לתיקון.</p>
+      <HistoryContextPreview rows={result.rows}/>
       <div className="row">
         <input className="search" placeholder="חיפוש תיקון בעברית" value={search} onChange={e=>setSearch(e.target.value)}/>
         <select className="search" value={filter} onChange={e=>setFilter(e.target.value)}>
@@ -77,7 +79,11 @@ export default function PatternsCard({rules=[],settings={}}){
           <td className="cnt">{r.works}</td><td className="cnt">{r.fixed}</td><td className="cnt">{r.kept}<small>{r.keptWorks} מקורות</small></td>
           <td className="ex"><details><summary>הצגת ראיות</summary>
             <p>{r.example}</p>
-            {r.contexts.map(c=><p key={c.key}>{c.label}: תוקן {c.fixed}, נשאר {c.kept} ({c.works} מקורות מתקנים)</p>)}
+            {r.contexts.map(c=><div key={c.key} style={{marginTop:8}}>
+              <b>{c.label}</b><p>תוקן {c.fixed}, נשאר {c.kept}, תוקן אחרת {c.other} ({c.works} מקורות מתקנים).</p>
+              <p>{c.replay.status==='conflict'?'ראיות סותרות — לא להפעיל לבד':c.replay.status==='supported'?'הקשר נתמך בעבודות נוספות — הצעה לבדיקה':'אין עדיין מספיק מקורות לבדיקת ההקשר'}
+                {c.replay.attempts>0?' · בבדיקה ללא העבודה הנבחנת: '+c.replay.agree+' תואמים, '+c.replay.disagree+' סותרים מתוך '+c.replay.attempts+' מופעים':''}</p>
+            </div>)}
             {r.evidence.map((e,i)=><p key={i}>{e.name} — תוקן {e.fixed}, נשאר {e.kept}</p>)}
           </details></td>
         </tr>)}</tbody>

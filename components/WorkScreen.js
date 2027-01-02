@@ -1119,7 +1119,7 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
       try{fresh=await fixesFromEdits({baseline:work.baseline,learnedFrom:work.learned_from,paras:readParas(ed.current),settings});}catch(e){}
       lastFixes.current=mergeFixes(lastFixes.current,fresh);
       const res=await learnEdits({rules,settings,baseline:work.baseline,learnedFrom:work.learned_from,
-        paras:readParas(ed.current),name:work.name,raw:work.raw,snap:work.meta&&work.meta.spSnap});
+        paras:readParas(ed.current),name:work.name,workId:work.id,raw:work.raw,snap:work.meta&&work.meta.spSnap});
       clearTimeout(saveT.current);saveT.current=null;
       if(res.numStyles)setSettings(res.numStyles.patch);
       if(res.settingsPatch)setSettings(res.settingsPatch);

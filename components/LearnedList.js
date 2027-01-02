@@ -3,15 +3,16 @@
 const GROUPS=[
   ['auto','יתוקן לבד מעכשיו','lg-auto','בתמליל הבא זה יתוקן בלי שתצטרכי לעשות כלום.'],
   ['flag','יסומן לך לבדיקה','lg-flag','בתמליל הבא זה יסומן, ואת מחליטה אם לתקן.'],
-  ['off','נרשם, עוד לא פועל','lg-off','המערכת זוכרת את התיקון אבל עוד לא פועלת לפיו. עוד תיקון או שניים, וזה יתחיל לפעול.'],
+  ['ctx','תלוי הקשר','lg-flag','התיקון ייבחן רק בהקשרים שנלמדו או אושרו.'],
+  ['off','נרשם, עוד לא פועל','lg-off','המערכת זוכרת את התיקון, אך עדיין אין ראיות מספיקות או אישור מפורש.'],
 ];
 function Line({i,k}){
   if(i.punct)return (<li><span className="tag">פיסוק</span> <span className="r">{i.rule||(i.wrong+' ← '+i.right)}</span>
     {i.became&&k!=='off'?<span className="new">חדש</span>:null}
     {k==='off'&&i.left?<span className="ex"> (נראה {i.fixed} {i.fixed===1?'פעם':'פעמים'}, עוד תיקון {i.left>1?i.left+' ':''}וזה יופעל)</span>:null}</li>);
-  return (<li><span className="tag">מילה</span> בכל מקום שכתוב <span className="w">{i.wrong}</span> יבוא <span className="r">{i.right}</span>
+  return (<li><span className="tag">מילה</span> <span className="w">{i.wrong}</span> ← <span className="r">{i.right}</span>
     {i.became&&k!=='off'?<span className="new">חדש</span>:null}
-    {k==='off'&&i.left?<span className="ex"> ({i.valid?'זו מילה תקינה בעברית, לכן ממתינים. ':''}עוד תיקון {i.left>1?i.left+' ':''}וזה יתוקן לבד)</span>:null}</li>);
+    {k==='off'&&i.left?<span className="ex"> ({i.valid?'זו מילה תקינה בעברית, לכן ממתינים. ':''}נדרשות ראיות נוספות)</span>:null}</li>);
 }
 export default function LearnedList({items,open:open0=false}){
   if(!items||!items.length)return null;

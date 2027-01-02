@@ -58,7 +58,7 @@ function ExportWorkCard({work,settings,setSettings,rules,refreshRules,onSaveWork
       let out=warn||'הקובץ ירד.';
       // ייצוא = העבודה גמורה, אז המערכת לומדת מהתיקונים כבר עכשיו
       try{
-        const res=await learnEdits({rules,settings,baseline:work.baseline,learnedFrom:work.learned_from,paras,name:work.name,raw:work.raw,snap:work.meta&&work.meta.spSnap});
+        const res=await learnEdits({rules,settings,baseline:work.baseline,learnedFrom:work.learned_from,paras,name:work.name,workId:work.id,raw:work.raw,snap:work.meta&&work.meta.spSnap});
         if(res.numStyles)setSettings(res.numStyles.patch);
         if(res.settingsPatch)setSettings(res.settingsPatch);
         if(!res.none){
