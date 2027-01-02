@@ -3,26 +3,45 @@
 import {useState,useRef,useEffect} from 'react';
 import {clock} from '../../lib/range.js';
 import VoiceEvidenceReview from './VoiceEvidenceReview.js';
+import {VoiceMemorySettings,VoiceMemoryEnrollment} from './VoiceMemoryControls.js';
+import {loadHandle} from '../../lib/audio.js';
+import {sameFileMark,fileMark} from '../../lib/speakerV2/memorySamples.js';
 const MAX_WIN=2400;
 const LISTEN=10;      // שניות האזנה לכל שורה   // עד 40 דקות בבדיקה אחת
 
-export default function VoiceIdRun({vid,file,onRun,onApply,onClose,onBeforePlay,onJump}){
+export default function VoiceIdRun({vid,file,onRun,onApply,onClose,onBeforePlay,onJump,onRemember,onForget,onForgetStale}){
   // האזנה לשורה: נגן נפרד מהקובץ הפתוח, 10 שניות מזמן הפסקה. לחיצה נוספת עוצרת.
-  const au=useRef(null),url=useRef(null),stopT=useRef(null),playToken=useRef(0);
+  const au=useRef(null),url=useRef(null),stopT=useRef(null),audioFile=useRef(null),playToken=useRef(0);
   const [playing,setPlaying]=useState(-1);
+  const [playError,setPlayError]=useState(''),[useMemory,setUseMemory]=useState(false);
   const stop=()=>{playToken.current++;clearTimeout(stopT.current);if(au.current)au.current.pause();setPlaying(-1);};
-  useEffect(()=>()=>{playToken.current++;clearTimeout(stopT.current);if(au.current)au.current.pause();if(url.current)URL.revokeObjectURL(url.current);au.current=null;url.current=null;},[file]);
-  function listen(k,t,end=t+LISTEN){
+  useEffect(()=>()=>{playToken.current++;clearTimeout(stopT.current);if(au.current)au.current.pause();if(url.current)URL.revokeObjectURL(url.current);au.current=null;url.current=null;audioFile.current=null;},[file]);
+  function listen(k,t,end=t+LISTEN,sourceFile=file){
     if(playing===k){stop();return;}
-    if(!file||(vid.source&&vid.source.file!==file))return;
-    stop();const token=playToken.current;onBeforePlay&&onBeforePlay();
-    if(!au.current){url.current=URL.createObjectURL(file);au.current=new Audio(url.current);au.current.onended=()=>setPlaying(-1);}
+    if(!sourceFile||(vid.source&&vid.source.file!==file))return;
+    stop();setPlayError('');const token=playToken.current;onBeforePlay&&onBeforePlay();
+    if(audioFile.current!==sourceFile){if(url.current)URL.revokeObjectURL(url.current);au.current=null;url.current=null;audioFile.current=sourceFile;}
+    if(!au.current){url.current=URL.createObjectURL(file);au.current=new Audio(url.current);au.current.onended=()=>setPlaying(-1);au.current.onerror=()=>{setPlaying(-1);setPlayError('לא ניתן לנגן את דגימת השמע בדפדפן.');};}
     const a=au.current,go=()=>{
       if(token!==playToken.current)return;
       a.currentTime=Math.max(0,t);
-      a.play().then(()=>{if(token!==playToken.current)return;setPlaying(k);stopT.current=setTimeout(stop,Math.max(0,end-t)*1000);}).catch(()=>{if(token===playToken.current)setPlaying(-1);});
+      a.play().then(()=>{if(token!==playToken.current)return;setPlaying(k);stopT.current=setTimeout(stop,Math.max(0,end-t)*1000);}).catch(()=>{if(token===playToken.current){setPlaying(-1);setPlayError('לא ניתן לנגן את דגימת השמע.');}});
     };
     a.readyState>=1?go():a.addEventListener('loadedmetadata',go,{once:true});
+  }
+  async function listenHistory(k,ref){
+    if(playing===k){stop();return;}
+    stop();setPlayError('');const token=playToken.current;
+    try{
+      if(sameFileMark(ref.file,fileMark(file))){listen(k,ref.a,ref.b);return;}
+      const handle=await loadHandle(ref.workId);
+      if(token!==playToken.current)return;
+      if(!handle||await handle.queryPermission({mode:'read'})!=='granted')throw new Error('יש לפתוח את ההקלטה בעבודת המקור כדי לשמוע את הדגימה.');
+      const f=await handle.getFile();
+      if(token!==playToken.current)return;
+      if(!sameFileMark(ref.file,fileMark(f)))throw new Error('קובץ המקור אינו תואם לדגימה שנשמרה. לא תושמע הקלטה אחרת.');
+      listen(k,ref.a,ref.b,f);
+    }catch(e){if(token===playToken.current)setPlayError(e.message||'לא ניתן לפתוח את דגימת המקור.');}
   }
   const [sel,setSel]=useState(new Set());
   const toggle=k=>setSel(x=>{const y=new Set(x);y.has(k)?y.delete(k):y.add(k);return y;});
@@ -39,6 +58,7 @@ export default function VoiceIdRun({vid,file,onRun,onApply,onClose,onBeforePlay,
         <button className="ws-modal-x" onClick={onClose}>✕</button>
         <h3>זיהוי דוברים לפי קול</h3>
         {vid.phase==='ask'&&<>
+          {!file&&<p className="hint">אין הקלטה פתוחה. אפשר לנהל את הזיכרון בלבד.</p>}
           <p className="hint">המערכת לוקחת את הפסקאות המאומתות ✔ של כל דובר כדוגמה לקול שלו, ובודקת בשאר ההקלטה אם הקול בפסקה דומה יותר לדובר אחר. רק הצעות: את מאשרת כל אחת. פסקאות קצרות מאוד (פחות מכ-3 שניות) לא נבדקות, כי שם הקול לא מספיק לזיהוי.</p>
           <p>פסקאות מאומתות לפי דובר: {names.length?names.map(n=><b key={n} style={{marginInlineEnd:10}}>{n} ({ver[n]})</b>):'אין עדיין בטווח הזה.'}</p>
           {names.length<2&&<p className="hint">לזיהוי הרגיל צריך פסקאות מאומתות ✔ של שני דוברים לפחות, באורך שלוש שניות לפחות (סימון: ⋯ של הדובר, "אימות").</p>}
@@ -47,9 +67,10 @@ export default function VoiceIdRun({vid,file,onRun,onApply,onClose,onBeforePlay,
             עד דקה <input type="number" min="0" value={tm} placeholder="הסוף" onChange={e=>setTm(e.target.value)} style={{width:70}}/></div>
           {vid.big&&<p className="hint">ההקלטה גדולה, ולכן בודקים טווח של עד 40 דקות בכל פעם. הפסקאות המאומתות ✔ צריכות להיות בתוך הטווח.</p>}
           {tooLong&&<p className="hint">הטווח ארוך מ-40 דקות. מקצרים אותו.</p>}
-          <div className="row"><button className="btn btn-primary" disabled={names.length<2||tooLong||!inWin.length} onClick={()=>onRun(from,to)}>לבדוק {inWin.length} פסקאות (רגיל)</button></div>
-          <p className="hint">בזיהוי המשודרג (ניסיוני) רואים את הקול, רמזים מתוכן מפורש ודף מקליט שמור, כולל סתירות. אין שינוי ללא אישורך. נדרשת לפחות דגימת קול מאומתת מתאימה בטווח.</p>
-          <div className="row"><button className="btn btn-ghost" disabled={!v2Verified||tooLong||!v2Win.length} onClick={()=>onRun(from,to,'v2')}>זיהוי קולי משודרג — {v2Win.length} מקטעים</button></div>
+          <div className="row"><button className="btn btn-primary" disabled={!file||names.length<2||tooLong||!inWin.length} onClick={()=>onRun(from,to)}>לבדוק {inWin.length} פסקאות (רגיל)</button></div>
+          <p className="hint">בזיהוי המשודרג (ניסיוני) רואים את הקול, רמזים מתוכן מפורש ודף מקליט שמור, כולל סתירות. אין שינוי ללא אישורך. נדרשת דגימה מאומתת בטווח או בחירה להשתמש בזיכרון מקומי מתאים.</p>
+          <VoiceMemorySettings vid={vid} useMemory={useMemory} setUseMemory={setUseMemory} onForget={onForget}/>
+          <div className="row"><button className="btn btn-ghost" disabled={!file||(!v2Verified&&!(useMemory&&vid.memory?.usable))||tooLong||!v2Win.length||!!vid.memoryLoading} onClick={()=>onRun(from,to,'v2',useMemory)}>זיהוי קולי משודרג — {v2Win.length} מקטעים</button></div>
         </>}
         {vid.phase==='run'&&<p className="hint">{vid.msg}… {Math.round((vid.p||0)*100)}%</p>}
         {vid.phase==='err'&&<p style={{color:'var(--danger,#b00020)'}}>{vid.msg}</p>}
@@ -62,6 +83,7 @@ export default function VoiceIdRun({vid,file,onRun,onApply,onClose,onBeforePlay,
           <div className="row" style={{marginTop:6}}><button className="btn btn-primary btn-sm" onClick={onClose}>סגירה והסרת הסימון</button></div>
         </>}
         {vid.phase==='res'&&<>
+          {playError&&<p style={{color:'var(--danger,#b00020)'}}>{playError}</p>}
           {!vid.ok?<p>{vid.why}</p>:<>
             {vid.mode==='v2'&&<>
               <p className="hint">בדיקה ניסיונית משולבת · {vid.profileCount} פרופילי קול תקפים בטווח. הספים עדיין לא כוילו על עבודות אמיתיות. אישור הצעה אינו אימות דובר.</p>
@@ -71,7 +93,14 @@ export default function VoiceIdRun({vid,file,onRun,onApply,onClose,onBeforePlay,
                 {c.items.map((it,j)=><button key={it.i} type="button" className="btn btn-ghost btn-sm" onClick={()=>listen('conf'+i+'-'+j,it.a,it.b)}>{playing==='conf'+i+'-'+j?'⏹':'▶'} {clock(it.a)}</button>)}
               </div>)}
             </>}
-            {vid.mode==='v2'?<VoiceEvidenceReview review={vid.review} hasSheet={vid.hasSheet} file={file} playing={playing} listen={listen} onApply={r=>{stop();onApply(r);}}/>:<>
+            {vid.mode==='v2'&&<>
+              {vid.memoryReport&&<p className="hint">זיכרון קולי: {vid.memoryReport.profileCount} פרופילים זמינים. {!vid.memoryReport.versionKnown&&'גרסת המודל אינה מזוהה על ידי השרת; הזיכרון מוצג כרמז בלבד.'} {vid.memoryStale>0&&`${vid.memoryStale} דגימות מהעבודה הנוכחית לא תואמות עוד לאימותים ולכן הוחרגו.`}</p>}
+              {!!vid.memoryStale&&<button className="btn btn-ghost btn-sm" disabled={vid.memorySaving} onClick={onForgetStale}>למחוק מהזיכרון {vid.memoryStale} דגימות שאינן תואמות לאימותים</button>}
+              {vid.memoryReport?.conflicts.map(c=><p key={c.name} className="hint">דגימות זיכרון סותרות אצל {c.person} — לא נעשה בהן שימוש. אפשר למחוק דגימות בניהול הזיכרון.</p>)}
+              {vid.memorySaveMessage&&<p className="hint">{vid.memorySaveMessage}</p>}
+              <VoiceMemoryEnrollment vid={vid} playing={playing} listen={listen} onRemember={onRemember}/>
+            </>}
+            {vid.mode==='v2'?<VoiceEvidenceReview review={vid.review} hasSheet={vid.hasSheet} file={file} playing={playing} listen={listen} listenHistory={listenHistory} disabled={!!vid.memorySaving} onApply={r=>{stop();onApply(r);}}/>:<>
             <p className="hint">{vid.same} פסקאות מתאימות לקול של הדובר המסומן ✓. {vid.unsure} לא ברורות או קצרות ונשארו כמו שהן. {vid.skipped>0&&`${vid.skipped} לא נבדקו או לא התקבלה עבורן דגימה תקפה. `}{vid.diff.length?`${vid.diff.length} הצעות לבדיקה:`:'אין הצעות שינוי.'}</p>
             <div className="fsr-list">{vid.diff.map((d,k)=>(
               <label key={k} className={'fsr-row'+(sel.has(k)?' on':'')}>

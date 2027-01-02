@@ -3,7 +3,7 @@ import {useState} from 'react';
 import {clock} from '../../lib/range.js';
 
 // בחירה נפרדת לכל פסקה. גם המלצה מסומנת אינה מאושרת מראש.
-export default function VoiceEvidenceReview({review,hasSheet,file,playing,listen,onApply}){
+export default function VoiceEvidenceReview({review,hasSheet,file,playing,listen,listenHistory,disabled,onApply}){
   const [choice,setChoice]=useState({});
   const [selected,setSelected]=useState({});
   const value=r=>choice[r.i]??r.preferred??'';
@@ -35,6 +35,15 @@ export default function VoiceEvidenceReview({review,hasSheet,file,playing,listen
           <span>{v.name} · דמיון {v.score.toFixed(2)}{r.strongVoice===v.name?' · התאמה חזקה':''}</span>
           {play('v'+r.i+'-'+k,v.reference,'דגימה מאומתת')}
         </div>)}</div>:<p className="hint">{r.verified?'האימות שסימנת נשמר.':'אין השוואת קול תקפה לפסקה זו.'}</p>}
+        {!!r.history?.length&&<div>
+          <b>היכרות קודמת עם קול (לא אימות נוכחי)</b>
+          {r.historyConflict&&<p className="hint">זיכרון הקול אינו תואם לכל הראיות האחרות.</p>}
+          {r.history.map((h,k)=><div className="row" key={h.name}>
+            <span>{h.name} · דמיון {h.score.toFixed(2)} · {h.count} דגימות מ-{h.recordings} הקלטות{r.memoryPreferred===h.name?' · הצעת זיכרון':''}</span>
+            <span className="hint">{h.reference.workTitle||'עבודת המקור'} · {clock(h.reference.a)}</span>
+            <button type="button" className="btn btn-ghost btn-sm" onClick={()=>listenHistory('h'+r.i+'-'+k,h.reference)}>{playing==='h'+r.i+'-'+k?'⏹':'▶'} דגימה מהזיכרון</button>
+          </div>)}
+        </div>}
         {r.cluster&&<div className="row"><span>{r.cluster.name} · קבוצה זמנית של {r.cluster.size} מקטעים</span>{play('c'+r.i,r.cluster.reference,'מקטע מהקבוצה')}</div>}
         {r.external.map((e,j)=><div key={j}>
           <b>{e.source==='sheet'?'דף מקליט, שורה '+e.row:'תוכן הדברים'}:</b> {e.name||e.observed}
@@ -54,7 +63,7 @@ export default function VoiceEvidenceReview({review,hasSheet,file,playing,listen
     </div>
     {!!review.length&&<div className="row" style={{marginTop:6}}>
       <button className="btn btn-ghost btn-sm" onClick={()=>setSelected({})}>ניקוי אישורים</button>
-      <button className="btn btn-primary btn-sm" disabled={!requests.length} onClick={()=>onApply(requests)}>להחיל {requests.length} שינויים שאושרו</button>
+      <button className="btn btn-primary btn-sm" disabled={disabled||!requests.length} onClick={()=>onApply(requests)}>להחיל {requests.length} שינויים שאושרו</button>
     </div>}
   </>;
 }
