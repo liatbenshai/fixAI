@@ -20,7 +20,7 @@ export default function PairTab({rules,settings,setSettings,refreshRules}){
   function compare(){
     if(!raw.trim()||!fin.trim()){alert('צריך גם את הפלט הגולמי וגם את הנוסח הסופי.');return;}
     // אותם כללים קבועים כמו בתיקון רגיל, כדי שהשוואה תמצא רק טעויות מילים ולא עיצוב
-    const r=runPipeline(raw,{opts:{...settings.opts,optKw:false,optForeign:false},params:settings.params,year:'',kwText:'',
+    const r=runPipeline(raw,{verbatim:true,opts:{...settings.opts,optKw:false,optForeign:false},params:settings.params,year:'',kwText:'',
       alwaysRules:rules.filter(x=>x.source==='manual'&&x.mode!=='off').map(x=>({find:x.wrong,replace:x.right,word:x.word}))});
     const base=contentOfLines(r.baseline);
     const L=learnFromPair(base,contentOfText(fin,settings.params),rules,numStylesOf(settings).after);

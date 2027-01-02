@@ -2,6 +2,7 @@
 import { hiSupported, setHilite, setAnchorMarks, wordRangeAt } from '../lib/wordHilite';
 import {useEffect,useRef,useState,useCallback,useMemo} from 'react';
 import {createPortal} from 'react-dom';
+import FidelityReview from './work/FidelityReview.js';
 import {readParas,learnEdits,previewLearning,fmtTime,withCodes,headingOf,isNoteText} from '../lib/doc.js';
 import {markTexts} from '../lib/prefix.js';
 import {parseLines,tsSeconds,setRepeatKeep,repeatKeepList} from '../lib/engine.js';
@@ -820,7 +821,7 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
   const {rulesPlan, setRulesPlan, rulesUndo, canUndoRules, setCanUndoRules, openRules, verbPlan, setVerbPlan, openVerbs, applyVerbs, applyRules, spellPlan, setSpellPlan, spellBusy, openSpell, punctPlan, setPunctPlan, openPunct, applyPunct, applySpell, undoRules}=useApplyPlans({ed,flush,rules,settings,work,kind,spRef,recount,dirty,setMsg});
   // תמליל AI חדש: בדיקת עברית אוטומטית עם הקשר (כתיב, התאמת מין לפי הדובר). רצה פעם אחת לעבודה, ומציגה רשימה לאישור
   useEffect(()=>{
-    if(autoHebRef.current||settings.autoHeb===false||work.status==='done'||!(work.raw||'').trim()||(work.meta||{}).autoHeb)return;
+    if(autoHebRef.current||settings.autoHeb!==true||work.status==='done'||!(work.raw||'').trim()||(work.meta||{}).autoHeb)return;
     const t=setTimeout(()=>{if(!ed.current||autoHebRef.current)return;autoHebRef.current=true;onSave({meta:{...(workR.current.meta||{}),autoHeb:true}}).catch(()=>{});openSpell();},2000);
     return ()=>clearTimeout(t);
   // eslint-disable-next-line
@@ -1359,6 +1360,9 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
           <VisualCard key={vkey} open={!!vnote} t={vnote&&vnote.t} fmt={VS.format} isVideo={isVid} onOpen={openVisual} onSubmit={submitVisual} onCancel={()=>closeVisual(true)}/>
           {pre&&<PreCheckCard issues={pre.issues} only={pre.only} fromExport={pre.fromExport} onJump={jumpIssue} onKeepRepeat={w=>{const l=repeatKeepList(settings);if(!l.includes(w)){setSettings({repeatKeepAll:[...l,w]});setRepeatKeep({repeatKeepAll:[...l,w]});}setMsg('המילה "'+w+'" נוספה לחריגים: בלי פסיק בין שתי מופעים שלה');}} onRecheck={()=>runPreCheck(pre.fromExport,pre.only)}
             onExport={()=>{flush();setPre(null);goExport&&goExport();}} onClose={()=>setPre(null)}/>}
+          <FidelityReview raw={work.raw} baseline={work.baseline}
+            getCurrent={()=>[...ed.current.querySelectorAll('p')].map((p,i)=>({row:i,text:bodyText(p),skip:p.classList.contains('tagline'),t:timeAt(p)}))}
+            onJump={c=>jumpIssue({i:c.row,at:0,len:0})}/>
           <FinishCard busy={busy} msg={msg} lastLearn={m0.lastLearn} preview={learnPrev} onPreview={previewLearn} onExport={exportClick} onPreCheck={()=>runPreCheck(false)} onFinalCheck={fcheck.start} onPunctSuggest={()=>runPreCheck(false,'academy')}
             onFinish={()=>finish(false)} onReview={()=>{flush();goReview();}}/>
           </>}
@@ -1375,7 +1379,7 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
         {cross&&<CrossFix work={work} fixes={cross.fixes} settings={settings} auto={cross.auto} onClose={()=>setCross(null)}/>}
         {rulesPlan&&<ApplyRules plan={rulesPlan} onApply={applyRules} onClose={()=>setRulesPlan(null)}/>}
         {punctPlan&&<ApplyRules plan={punctPlan} title="פיסוק לפי התיקונים שלי" emptyText="אין כאן הצעות מהלמידה: המערכת עוד לא למדה מספיק מהתיקונים שלך, או שהכול כבר מתאים. כללי האקדמיה (פסיק לפני ו' החיבור, נקודתיים לפני ציטוט) נמצאים בכפתור 'פיסוק לפי האקדמיה' בכרטיס הסיום." hint={`${punctPlan.changes.length} מקומות שבהם, לפי מה שתיקנת בעבודות קודמות, חסר או מיותר פסיק או נקודה. אפשר להוריד את הסימון ממה שלא רוצים.`} emptyText="אין הצעות פיסוק: או שעוד לא נלמד מספיק, או שהכול כבר מתאים ✓" onApply={applyPunct} onClose={()=>setPunctPlan(null)}/>}
-        {spellPlan&&<ApplyRules plan={spellPlan} title="שגיאות כתיב ברורות (Claude)" onApply={applySpell} onClose={()=>setSpellPlan(null)}/>}
+        {spellPlan&&<ApplyRules plan={spellPlan} title="הצעות תיקון תמלול (Claude)" onApply={applySpell} onClose={()=>setSpellPlan(null)}/>}
         {detailsOpen&&<MeetingDetails work={work} settings={settings} folder={folderOf(settings,work)} onSave={onSave} onClose={()=>setDetailsOpen(false)}/>}
         {smartOpen&&<SmartRedo work={work} settings={settings} folder={folderOf(settings,work)} speakers={speakers} kind={kind}
           getLines={smartLines} onApply={applySmart} onSavePeople={saveSmartPeople} onClose={()=>setSmartOpen(false)}/>}

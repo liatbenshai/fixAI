@@ -136,10 +136,10 @@ export default function FixTab({rules,settings,setSettings,refreshRules,work=nul
     const th=withJobs({autoConf:settings.autoConf,autoMin:settings.autoMin,flagConf:settings.flagConf},settings);
     const pre=prePassOf(settings);
     const raw2=pre?convertText(raw,pre):raw;
-    const res=runPipeline(raw2,{
+    const res=runPipeline(raw2,{verbatim:true,
       opts,params:settings.params,year:meta.fYear,kwText:settings.kw,speakerMap,genderMap,
       alwaysRules:rules.filter(r=>r.source==='manual'&&r.mode!=='off').map(r=>({find:r.wrong,replace:r.right,word:r.word})),
-      learnFn:on('optLearn')?makeLearnFn(learned,th,{isWord,isOk,okCtx:settings.okCtx}):null
+      learnFn:on('optLearn')?makeLearnFn(learned,th,{contextV2:true,isWord,isOk,okCtx:settings.okCtx}):null
     });
     run.current={baselineContent:contentOfLines(res.baseline),rulesById:new Map(rules.map(r=>[r.id,r])),learnedFrom:null};
     setReport(res.report);setForeign(res.foreign);setMsg('');

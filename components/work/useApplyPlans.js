@@ -45,10 +45,10 @@ export function useApplyPlans({ed,flush,rules,settings,work,kind,spRef,recount,d
       // תיקונים לפי הקשר ומילים תקינות בהקשר: Claude מקבל אותם כדוגמאות, וכך מבין מה תלוי בהקשר
       const ctxTaught=[];
       rules.forEach(r=>Object.entries(r.contexts||{}).forEach(([k,c])=>{
-        if(r.right&&(c.mode==='always'||(c.fixed||0)>=1))ctxTaught.push('only in this context, change: '+ctxExample(k,r.wrong)+' -> '+r.right);
+        if(r.right&&r.mode!=='off'&&(c.mode==='always'||((c.fixed||0)>=2&&!(c.kept||0)&&c.mode!=='off')))ctxTaught.push('only in this context, change: '+ctxExample(k,r.wrong)+' -> '+r.right);
       }));
       (settings.okCtx||[]).forEach(x=>ctxTaught.push('this is CORRECT as written, do not change: '+ctxExample(x.k,x.w)));
-      const taught0=rules.filter(r=>r.right&&r.mode!=='off'&&(r.source==='manual'||r.mode==='always'||(r.fixed||0)>=2)).sort((a,b)=>(b.source==='manual')-(a.source==='manual')||(b.fixed||0)-(a.fixed||0)).slice(0,120).map(r=>r.wrong+' -> '+r.right);
+      const taught0=rules.filter(r=>r.right&&r.mode!=='off'&&(r.source==='manual'||r.mode==='always')).sort((a,b)=>(b.source==='manual')-(a.source==='manual')||(b.fixed||0)-(a.fixed||0)).slice(0,120).map(r=>r.wrong+' -> '+r.right);
       const taught=[...ctxTaught.slice(0,80),...taught0];
       const {plan}=await checkSpelling(ed.current,{ctx,names,genders,ok:settings.okWords||[],taught,onProgress:(a,b)=>setSpellBusy(`בודק ${a} מתוך ${b} פסקאות...`)});
       setSpellPlan(plan);
@@ -68,7 +68,7 @@ export function useApplyPlans({ed,flush,rules,settings,work,kind,spRef,recount,d
     rulesUndo.current=ed.current.innerHTML;
     const n=applyPlan(spellPlan,ids);
     setSpellPlan(null);setCanUndoRules(true);recount();dirty();
-    setMsg(`תוקנו ${n} שגיאות כתיב. הן מסומנות בקו ירוק מנוקד, ואפשר לבטל הכול.`);
+    setMsg(`הוחלו ${n} הצעות כתיב שאושרו. הן מסומנות בקו ירוק מנוקד, ואפשר לבטל הכול.`);
   }
   function undoRules(){
     if(rulesUndo.current==null)return;

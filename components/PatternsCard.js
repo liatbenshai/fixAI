@@ -64,6 +64,7 @@ export default function PatternsCard({rules=[],settings={}}){
       </div>
       <p className="hint">נקראו {result.stats.works} עבודות גמורות ו־{result.stats.jobs} השוואות. לא נספרו שוב {result.stats.duplicates} רשומות בעלות שם או בסיס זהה; דולגו {result.stats.incremental} השוואות מצטברות חלקיות, {result.stats.missing} ללא שני נוסחים ו־{result.stats.unnamed} ללא שם. השיוך היסטורי לפי שם ובסיס, לא מזהה הקלטה. נוסח סופי עשוי לכלול גם תיקוני מערכת.</p>
       <p className="hint">מוצגים עד 150 תיקונים חוזרים. “נשאר” הוא מופע שנמצא ללא שינוי בנוסח הסופי, לא אימות מפורש. הקשר נבדק גם בשיטה שבה כל עבודה נבחנת לפי העבודות האחרות בלבד. גם דפוס מבוסס הוא הצעה לבדיקה, לא אישור לתיקון.</p>
+      <p className="hint">בין נוסח הבסיס לנוסח הסופי נמצאו {result.fidelity.missing} מילים שהוסרו, {result.fidelity.added} מילים שנוספו, {result.fidelity.replaced} קבוצות החלפה ו־{result.fidelity.sensitive} שינויים רגישים. אלו הבדלי נוסח שזוהו, לא טעויות הקלטה מאומתות.</p>
       <HistoryContextPreview rows={result.rows}/>
       <div className="row">
         <input className="search" placeholder="חיפוש תיקון בעברית" value={search} onChange={e=>setSearch(e.target.value)}/>

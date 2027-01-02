@@ -96,7 +96,7 @@ function TypingCard({settings,setSettings}){
         <input type="text" dir="rtl" style={{width:'100%'}} defaultValue={visualOf(settings).format}
           onBlur={e=>{const v=e.target.value.trim();setSettings({visual:{...visualOf(settings),format:v.includes('{טקסט}')?v:DEFAULT_VISUAL.format}});if(!v.includes('{טקסט}'))e.target.value=DEFAULT_VISUAL.format;}}/></label>
       <label className="opt"><input type="checkbox" checked={visualOf(settings).pause} onChange={e=>setSettings({visual:{...visualOf(settings),pause:e.target.checked}})}/><span>לעצור את ההשמעה בזמן הקלדת ההערה ולהמשיך אחריה</span></label>
-      <label className="opt"><input type="checkbox" checked={settings.autoHeb!==false} onChange={e=>setSettings({autoHeb:e.target.checked})}/><span>בדיקת עברית אוטומטית של Claude (כתיב, התאמת מין לפי הדובר, לפי סוג השיחה) כשפותחים תמליל AI חדש. עולה פחות מחצי דולר לשעת הקלטה</span></label>
+      <label className="opt"><input type="checkbox" checked={settings.autoHeb===true} onChange={e=>setSettings({autoHeb:e.target.checked})}/><span>פתיחת הצעות כתיב של Claude אוטומטית בעבודה חדשה (שירות בתשלום לפי שימוש; לא תיקון לשוני אוטומטי)</span></label>
     </div>
   );
 }
@@ -187,7 +187,7 @@ export default function SettingsTab({settings,setSettings}){
   const setPrm=(k,v)=>setSettings({params:{...(settings.params||{}),[k]:v}});
   const changed=Object.keys(DEFAULT_PARAMS).filter(k=>prm[k]!==DEFAULT_PARAMS[k]);
   let sample='';
-  if(sec==='rules')try{sample=runPipeline(SAMPLE,{opts:{...opts,optKw:false,optForeign:false},params:prm,year:'2026'}).lines
+  if(sec==='rules')try{sample=runPipeline(SAMPLE,{verbatim:true,opts:{...opts,optKw:false,optForeign:false},params:prm,year:'2026'}).lines
     .map(l=>(l.speaker?l.speaker+': ':'')+stripAll(l.content)).join('\n');}catch(e){sample='';}
 
   return (
@@ -204,7 +204,8 @@ export default function SettingsTab({settings,setSettings}){
         {sec==='rules'&&<>
           <div className="card">
             <h2>מה המערכת מתקנת בפלט של תוכנת התמלול</h2>
-            {OPTIONS.map(([id,b,sm])=>(
+            <p className="hint">תמלול מילולי: מילות היסוס, חזרות וחלקי גמגום נשמרים גם בישיבות. עריכת נוסח נקי היא שלב נפרד.</p>
+            {OPTIONS.filter(([id])=>id!=='optDropAh'&&id!=='optStutterKeep').map(([id,b,sm])=>(
               <label key={id} className="opt"><input type="checkbox" checked={opts[id]!==false} onChange={e=>setOpt(id,e.target.checked)}/>
                 <span><b>{b}</b><small>{sm}</small></span></label>))}
           </div>
