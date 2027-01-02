@@ -806,7 +806,7 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
     else if(v==='unver:all')unverify([...ed.current.querySelectorAll('p[data-spver]')],'בתמליל');
     else spAction(i,v);
   };
-  const {vid,openVoiceId,runVoiceId,closeVoiceId,applyVoiceId,jumpVoiceId}=useVoiceId({ed,file,dur,getCur:()=>{const x=a();return x&&x.currentTime;},ensureSpeaker,snapSp,recount,dirty,setMsg});
+  const {vid,openVoiceId,runVoiceId,closeVoiceId,applyVoiceId,jumpVoiceId}=useVoiceId({ed,file,dur,getCur:()=>{const x=a();return x&&x.currentTime;},ensureSpeaker,snapSp,recount,dirty,setMsg,spRef,workId:work.id});
   const {fix,openFix,closeFix,applyFix,similar,applySimilar,closeSimilar}=useFixBack({ed,ensureSpeaker,snapSp,recount,dirty,setMsg,refreshSamples});
   // כל מי שהוקלד כמשתתף (דוברי הלקוח, נוכחים, משתתפים...) מופיע ברשימת הדוברים, גם אם המערכת לא זיהתה שדיבר
   useEffect(()=>{
@@ -905,9 +905,10 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
   }
   // דובר חדש לרשימה (או הקיים בשם הזה). מחזיר אותו
   function ensureSpeaker(n,g){
-    let sp=speakers.find(s=>s.name===n);
-    if(!sp){const used=new Set(speakers.map(x=>x.code));sp={name:n,gender:g||'',color:colorOf(speakers.length)};sp.code=codeFor(sp,used);
-      const list=[...speakers,sp];spRef.current=list;setSpeakers(list);dirty();}
+    const current=spRef.current;
+    let sp=current.find(s=>s.name===n);
+    if(!sp){const used=new Set(current.map(x=>x.code));sp={name:n,gender:g||'',color:colorOf(current.length)};sp.code=codeFor(sp,used);
+      const list=[...current,sp];spRef.current=list;setSpeakers(list);dirty();}
     return sp;
   }
   function nameAdd(n,g){
