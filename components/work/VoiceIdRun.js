@@ -2,6 +2,7 @@
 // חלון "זיהוי לפי קול": הסבר, התקדמות, ורשימת הצעות שמאשרים אחת אחת. שום דבר לא משתנה בלי אישור.
 import {useState,useRef,useEffect} from 'react';
 import {clock} from '../../lib/range.js';
+import VoiceEvidenceReview from './VoiceEvidenceReview.js';
 const MAX_WIN=2400;
 const LISTEN=10;      // שניות האזנה לכל שורה   // עד 40 דקות בבדיקה אחת
 
@@ -47,7 +48,7 @@ export default function VoiceIdRun({vid,file,onRun,onApply,onClose,onBeforePlay,
           {vid.big&&<p className="hint">ההקלטה גדולה, ולכן בודקים טווח של עד 40 דקות בכל פעם. הפסקאות המאומתות ✔ צריכות להיות בתוך הטווח.</p>}
           {tooLong&&<p className="hint">הטווח ארוך מ-40 דקות. מקצרים אותו.</p>}
           <div className="row"><button className="btn btn-primary" disabled={names.length<2||tooLong||!inWin.length} onClick={()=>onRun(from,to)}>לבדוק {inWin.length} פסקאות (רגיל)</button></div>
-          <p className="hint">בזיהוי הקולי המשודרג (ניסיוני) אפשר גם להציע קבוצת קול לא מזוהה. אין שינוי ללא אישורך. נדרשת לפחות דגימת קול מאומתת מתאימה בטווח.</p>
+          <p className="hint">בזיהוי המשודרג (ניסיוני) רואים את הקול, רמזים מתוכן מפורש ודף מקליט שמור, כולל סתירות. אין שינוי ללא אישורך. נדרשת לפחות דגימת קול מאומתת מתאימה בטווח.</p>
           <div className="row"><button className="btn btn-ghost" disabled={!v2Verified||tooLong||!v2Win.length} onClick={()=>onRun(from,to,'v2')}>זיהוי קולי משודרג — {v2Win.length} מקטעים</button></div>
         </>}
         {vid.phase==='run'&&<p className="hint">{vid.msg}… {Math.round((vid.p||0)*100)}%</p>}
@@ -63,13 +64,14 @@ export default function VoiceIdRun({vid,file,onRun,onApply,onClose,onBeforePlay,
         {vid.phase==='res'&&<>
           {!vid.ok?<p>{vid.why}</p>:<>
             {vid.mode==='v2'&&<>
-              <p className="hint">בדיקה ניסיונית לפי קול בלבד · {vid.profileCount} פרופילי קול תקפים בטווח. הספים עדיין לא כוילו על עבודות אמיתיות. אישור הצעה אינו אימות דובר.</p>
-              {!vid.profileCount&&<p className="hint">אין פרופיל קול מאומת תקף בטווח. לא יוצעו שיוכים.</p>}
+              <p className="hint">בדיקה ניסיונית משולבת · {vid.profileCount} פרופילי קול תקפים בטווח. הספים עדיין לא כוילו על עבודות אמיתיות. אישור הצעה אינו אימות דובר.</p>
+              {!vid.profileCount&&<p className="hint">אין פרופיל קול מאומת תקף בטווח; לא יוצעו שיוכים על סמך קול.</p>}
               {vid.conflicts.map((c,i)=><div key={c.name} className="fsr-row">
-                <span>דגימות מאומתות סותרות אצל <b>{c.name}</b>. לא הוצעו שיוכים עד לבירור האימותים.</span>
+                <span>דגימות מאומתות סותרות אצל <b>{c.name}</b>. לא הוצעו שיוכים על סמך קול עד לבירור האימותים.</span>
                 {c.items.map((it,j)=><button key={it.i} type="button" className="btn btn-ghost btn-sm" onClick={()=>listen('conf'+i+'-'+j,it.a,it.b)}>{playing==='conf'+i+'-'+j?'⏹':'▶'} {clock(it.a)}</button>)}
               </div>)}
             </>}
+            {vid.mode==='v2'?<VoiceEvidenceReview review={vid.review} hasSheet={vid.hasSheet} file={file} playing={playing} listen={listen} onApply={r=>{stop();onApply(r);}}/>:<>
             <p className="hint">{vid.same} פסקאות מתאימות לקול של הדובר המסומן ✓. {vid.unsure} לא ברורות או קצרות ונשארו כמו שהן. {vid.skipped>0&&`${vid.skipped} לא נבדקו או לא התקבלה עבורן דגימה תקפה. `}{vid.diff.length?`${vid.diff.length} הצעות לבדיקה:`:'אין הצעות שינוי.'}</p>
             <div className="fsr-list">{vid.diff.map((d,k)=>(
               <label key={k} className={'fsr-row'+(sel.has(k)?' on':'')}>
@@ -83,6 +85,7 @@ export default function VoiceIdRun({vid,file,onRun,onApply,onClose,onBeforePlay,
               <button className="btn btn-ghost btn-sm" onClick={()=>setSel(new Set(vid.diff.map((_,k)=>k)))}>סימון הכול</button>
               <button className="btn btn-ghost btn-sm" onClick={()=>setSel(new Set())}>ניקוי</button>
               <button className="btn btn-primary btn-sm" disabled={!sel.size} onClick={()=>{stop();onApply([...sel].sort((a,b)=>a-b));}}>להעביר {sel.size} פסקאות</button></div>}
+            </>}
           </>}
         </>}
       </div>

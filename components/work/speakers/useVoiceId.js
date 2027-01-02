@@ -7,10 +7,13 @@ import {spParas,sampLines} from './lines.js';
 import {planSegments,classify,BATCH} from '../../../lib/voiceId.js';
 import {classifyVoiceV2} from '../../../lib/speakerV2/classify.js';
 import {planVoiceV2} from '../../../lib/speakerV2/segments.js';
+import {clipQuality} from '../../../lib/speakerV2/audioQuality.js';
+import {buildEvidenceReview} from '../../../lib/speakerV2/evidenceReview.js';
+import {approvedChoices} from '../../../lib/speakerV2/reviewChoices.js';
 import {canApplyProposal,sameLine,sameVerifiedSnapshot} from '../../../lib/speakerV2/reviewGuard.js';
 import {decodeRange,pcmB64,DECODE_MAX_MB} from '../../../lib/audioDecode.js';
 
-export function useVoiceId({ed,file,dur,getCur,ensureSpeaker,snapSp,recount,dirty,setMsg,spRef,workId}){
+export function useVoiceId({ed,file,dur,getCur,ensureSpeaker,snapSp,recount,dirty,setMsg,spRef,workId,getEvidenceMeta}){
   const [vid,setVid]=useState(null);   // {phase:'ask'|'run'|'res'|'err', ...}
   const abort=useRef(null);
   const context=useRef(null);context.current={file,workId};
@@ -19,6 +22,11 @@ export function useVoiceId({ed,file,dur,getCur,ensureSpeaker,snapSp,recount,dirt
     return ()=>abort.current?.abort();
   },[file,workId]);
   const namesNow=()=>spRef.current.map(s=>s.name).sort();
+  const evidenceNow=()=>{
+    const meta=getEvidenceMeta?.()||{};
+    return JSON.stringify({roster:spRef.current.map(({name,full,role,label})=>({name,full,role,label})),
+      client:Array.isArray(meta.client)?meta.client:[],sheet:meta.recSheet||null});
+  };
 
   function open(){
     if(!ed.current)return;
@@ -33,6 +41,7 @@ export function useVoiceId({ed,file,dur,getCur,ensureSpeaker,snapSp,recount,dirt
     const ac=new AbortController();abort.current=ac;
     const active=()=>abort.current===ac&&!ac.signal.aborted;
     const source={file,workId},roster=namesNow();
+    const evidenceSnapshot=mode==='v2'?evidenceNow():null;
     try{
       setVid(v=>({...v,phase:'run',msg:'קוראת את ההקלטה בדפדפן',p:0}));
       const ps=spParas(ed),lines=sampLines(ed);
@@ -40,7 +49,8 @@ export function useVoiceId({ed,file,dur,getCur,ensureSpeaker,snapSp,recount,dirt
       if(!plan.length)throw new Error('אין קטעי קול מתאימים בטווח שנבחר.');
       const {data,base}=await decodeRange(file,from,to);
       if(!active())return;
-      if(mode==='v2')plan=plan.filter(x=>x.a>=base&&x.b<=base+data.length/16000);
+      if(mode==='v2')plan=plan.filter(x=>x.a>=base&&x.b<=base+data.length/16000)
+        .map(x=>({...x,quality:clipQuality(data,x.a,x.b,base)}));
       if(!plan.length)throw new Error('לא נמצאו קטעי קול שלמים בטווח שנבחר.');
       if(mode!=='v2')fetch('/api/separate?warm=1').catch(()=>{});
       const embs=new Array(plan.length).fill(null);
@@ -60,7 +70,9 @@ export function useVoiceId({ed,file,dur,getCur,ensureSpeaker,snapSp,recount,dirt
       const res=mode==='v2'?classifyVoiceV2(lines,plan,embs,roster):classify(lines,plan,embs);
       const diff=res.rows.filter(x=>x.status==='diff').map(x=>({...x,text:lines[x.i].text.slice(0,90),t:lines[x.i].t}));
       const cnt=s=>res.rows.filter(x=>x.status===s).length;
-      setVid({phase:'res',mode,source,roster,lines,profileCount:res.profileCount,conflicts:res.conflicts||[],ok:res.ok,why:res.why,diff,same:cnt('same'),unsure:cnt('unsure'),ver:cnt('ver'),skipped:plan.length-res.rows.length,ps});
+      const evidence=mode==='v2'?JSON.parse(evidenceSnapshot):null;
+      const review=evidence?buildEvidenceReview(lines,res,evidence.roster,evidence.client,evidence.sheet,{from,to,items:plan}):[];
+      setVid({phase:'res',mode,source,roster,lines,review,evidenceSnapshot,hasSheet:!!evidence?.sheet?.rows?.length,profileCount:res.profileCount,conflicts:res.conflicts||[],ok:res.ok,why:res.why,diff,same:cnt('same'),unsure:cnt('unsure'),ver:cnt('ver'),skipped:plan.length-res.rows.length,ps});
     }catch(e){
       if(!active())return;
       setVid({phase:'err',msg:e&&e.name==='AbortError'||(e&&e.message==='בוטל')?'בוטל.':'הזיהוי לפי קול נכשל: '+(e&&e.message||e)});
@@ -74,9 +86,9 @@ export function useVoiceId({ed,file,dur,getCur,ensureSpeaker,snapSp,recount,dirt
     const unchanged=current.file===v.source.file&&current.workId===v.source.workId&&
       sameVerifiedSnapshot(v.lines,lines)&&v.ps.length===ps.length&&v.ps.every((p,i)=>p===ps[i]);
     const v2Safe=v.mode!=='v2'||(JSON.stringify(v.roster)===JSON.stringify(namesNow())&&
-      v.lines.every((l,i)=>sameLine(l,lines[i])));
-    const chosen=[...new Set(idxs)].map(k=>v.diff[k]).filter(Boolean);
-    if(!unchanged||!v2Safe){setVid({phase:'err',msg:'התמליל, האימותים או ההקלטה השתנו מאז הבדיקה. יש להריץ בדיקה מחדש.'});return;}
+      v.lines.every((l,i)=>sameLine(l,lines[i]))&&v.evidenceSnapshot===evidenceNow());
+    const chosen=v.mode==='v2'?approvedChoices(v.review,idxs):[...new Set(idxs)].map(k=>v.diff[k]).filter(Boolean);
+    if(!unchanged||!v2Safe){setVid({phase:'err',msg:'התמליל, האימותים, פרטי המשתתפים, דף המקליט או ההקלטה השתנו מאז הבדיקה. יש להריץ בדיקה מחדש.'});return;}
     const eligible=chosen.filter(d=>canApplyProposal(v.lines[d.i],lines[d.i]));
     if(eligible.length)snapSp(`${eligible.length} פסקאות לפי הקול`);
     const done=[],skipped=chosen.filter(d=>!eligible.includes(d));
