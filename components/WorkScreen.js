@@ -8,7 +8,8 @@ import {markTexts} from '../lib/prefix.js';
 import {parseLines,tsSeconds,setRepeatKeep,repeatKeepList} from '../lib/engine.js';
 import {CODES,colorOf,codeFor} from '../lib/speakers.js';
 import {rangeOf,rangesOf,snapToRanges,metaWithRanges} from '../lib/range.js';
-import {canPick,pickAudio,reopenHandle,loadHandle,saveHandle} from '../lib/audio.js';
+import {canPick,pickAudio,reopenHandle,loadHandle,updateRecordingHandle} from '../lib/audio.js';
+import {recordingMeta,recordingEditBlocked} from '../lib/recordingAttachment.js';
 import {autoCorrectAtCaret,isTrigger,useAutocorrect} from '../lib/autocorrect.js';
 import {typingBeforeKey,typingAfterWord,numbersOnLeave,typingOf,tagsOf,insertTag,endsWithMark,applyNumStyles,undoNumStyles} from '../lib/typing.js';
 import {numStylesOf} from '../lib/numbers.js';
@@ -69,7 +70,7 @@ import {onPedal,onPedalStatus,autoConnectPedal,connectPedal,DEFAULT_PLAYER} from
 
 const WORD_LEAD=0.6; // שניות אחורה מהמילה המוערכת, כדי לא לפספס את תחילתה
 const MARK_SEL='mark.lrn-a,mark.lrn-f,mark.kw,mark.gen';
-export default function WorkScreen({work,rules,historyModel,settings,setSettings,refreshRules,audioFile,onSave,goReview,goExport}){
+export default function WorkScreen({work,rules,historyModel,settings,setSettings,refreshRules,audioFile,onAudioFileChange,onSave,goReview,goExport}){
   const ed=useRef(null),au=useRef(null);
   const P={...DEFAULT_PLAYER,...(settings.player||{})};
   const Pref=useRef(P);Pref.current=P;
@@ -83,6 +84,10 @@ export default function WorkScreen({work,rules,historyModel,settings,setSettings
   const spkCache=useRef(null);
   const [nowSpk,setNowSpk]=useState('');   // הדובר שמדבר עכשיו בהקלטה (לעוצמה לפי דובר)
   const [file,setFile]=useState(null);
+  const recordingFile=useRef(null),audioEpoch=useRef(0),audioChanging=useRef(false);
+  const [changingAudio,setChangingAudio]=useState(false);
+  const pendingDuration=useRef(null);
+  const [audioRevision,setAudioRevision]=useState(0);
   const [noPic,setNoPic]=useState(false);   // קובץ וידאו בלי תמונה (למשל mp4 של קול בלבד): מנגנים בלי חלון וידאו
   const [vnote,setVnote]=useState(null);       // {t, resume}: הערה חזותית פתוחה, והזמן שבו נלחץ הקיצור
   const [vkey,setVkey]=useState(0);
@@ -189,10 +194,15 @@ export default function WorkScreen({work,rules,historyModel,settings,setSettings
       ed.current.normalize();recount();listMarks();setTimeout(()=>flush(),0);
     });
     autoConnectPedal();
+    const epoch=audioEpoch.current;
+    // גם כשקובץ הועבר מהטופס, טוענים את הידית כדי שאפשר יהיה לנתק אותה.
     if(audioFile)loadFile(audioFile);
-    else loadHandle(work.id).then(async h=>{
-      if(!h)return;setHandle(h);
-      try{if(await h.queryPermission({mode:'read'})==='granted')loadFile(await h.getFile());}catch(e){}
+    loadHandle(work.id).then(async h=>{
+      if(!h||epoch!==audioEpoch.current)return;setHandle(h);
+      if(audioFile)return;
+      try{if(await h.queryPermission({mode:'read'})==='granted'){
+        const f=await h.getFile();if(epoch===audioEpoch.current)loadFile(f);
+      }}catch(e){}
     });
     const off=onPedalStatus(setPedal);
     const flushOnHide=()=>{savePos(true,true);if(saveT.current)flush();};
@@ -204,43 +214,94 @@ export default function WorkScreen({work,rules,historyModel,settings,setSettings
     const onLeave=e=>{if(saveT.current)flush();if(unsaved.current){e.preventDefault();e.returnValue='';}};
     window.addEventListener('beforeunload',onLeave);
     window.addEventListener('pagehide',flushOnHide);document.addEventListener('visibilitychange',onVis);window.addEventListener('blur',flushOnHide);
-    return ()=>{off();mo.disconnect();cancelAnimationFrame(rnf);window.removeEventListener('beforeunload',onLeave);window.removeEventListener('pagehide',flushOnHide);window.removeEventListener('timlul-save',saveNow);document.removeEventListener('visibilitychange',onVis);window.removeEventListener('blur',flushOnHide);savePos(true,true);if(saveT.current)flush();};
+    return ()=>{audioEpoch.current++;off();mo.disconnect();cancelAnimationFrame(rnf);window.removeEventListener('beforeunload',onLeave);window.removeEventListener('pagehide',flushOnHide);window.removeEventListener('timlul-save',saveNow);document.removeEventListener('visibilitychange',onVis);window.removeEventListener('blur',flushOnHide);savePos(true,true);if(saveT.current)flush();};
     // eslint-disable-next-line
   },[work.id]);
   useEffect(()=>()=>{if(src)URL.revokeObjectURL(src);},[src]);
 
-  // שם קובץ הקול ואורך ההקלטה נשמרים בעבודה לבד, לייצוא
+  // שם ואורך ההקלטה בלבד נשמרים בעבודה, לייצוא.
   function audioMeta(d){
-    const m=work.meta||{};
-    if(!file||(m.audioName===file.name&&m.fLen))return;
-    onSave({meta:{...m,audioName:file.name,audioSize:file.size,duration:d,fLen:fmtTime(d,true)}}).catch(()=>{});
+    if(!file||recordingFile.current!==file)return;
+    if(audioChanging.current){pendingDuration.current={file,d};return;}
+    persistRecordingDuration(file,d);
+  }
+  function persistRecordingDuration(f,d){
+    if(!f||recordingFile.current!==f)return;
+    const m=workR.current.meta||{};
+    if(m.audioName===f.name&&m.audioSize===f.size&&m.fLen&&
+       (recordingEditBlocked(m)||m.duration===d))return;
+    if(recordingEditBlocked(m)&&m.fLen)return;
+    return onSave({meta:recordingMeta(m,f,d)}).catch(e=>setErr('פרטי ההקלטה לא נשמרו: '+e.message));
   }
   const playTried=useRef(null);
   function loadFile(f){
-    playTried.current=null;
+    playTried.current=null;recordingFile.current=f;
     setFile(f);setNoPic(false);setSrc(URL.createObjectURL(f));setErr('');
   }
-  // הדפדפן לא מנגן את הפורמט: מכינים עותק לנגינה בזיכרון (לא נשמר, הקובץ המקורי לא משתנה)
+  // המרת פורמט ישן לא יכולה להחזיר הקלטה שכבר הוחלפה או נותקה.
   async function onPlayFail(){
-    if(!src||!file)return;
+    if(!src||!file||recordingFile.current!==file)return;
+    const epoch=audioEpoch.current;
     if(playTried.current===file){setErr('הדפדפן לא מצליח לנגן את הקובץ הזה.');return;}
     playTried.current=file;
     setErr('');setMsg('הדפדפן לא מנגן את הפורמט הזה, מכינה עותק לנגינה (רק לנגינה, לא נשמר)...');
     try{
       const {playableUrl}=await import('../lib/ffmpegSlice.js');
-      const u=await playableUrl(file,p=>setMsg('מכינה עותק לנגינה... '+Math.round(p*100)+'%'));
+      if(epoch!==audioEpoch.current)return;
+      const u=await playableUrl(file,p=>{if(epoch===audioEpoch.current)setMsg('מכינה עותק לנגינה... '+Math.round(p*100)+'%');});
+      if(epoch!==audioEpoch.current){URL.revokeObjectURL(u);return;}
       setSrc(u);setMsg('');
-    }catch(e){setMsg('');setErr('לא הצלחתי להכין עותק לנגינה ('+(e&&e.message||'שגיאה')+'). אם הקובץ גדול מאוד, אפשר לנסות פורמט אחר.');}
+    }catch(e){if(epoch===audioEpoch.current){setMsg('');setErr('לא הצלחתי להכין עותק לנגינה ('+(e&&e.message||'שגיאה')+'). אם הקובץ גדול מאוד, אפשר לנסות פורמט אחר.');}}
+  }
+  function canEditRecording(detach=false){
+    if((detach||recordingFile.current)&&recordingEditBlocked(workR.current.meta)){
+      setErr('בעבודה עם חלקים או גיבויים יש לשמור על ציר הזמן. החלפה או ניתוק של ההקלטה הראשית אינם זמינים כרגע.');return false;
+    }
+    return !audioChanging.current;
+  }
+  async function changeRecording(f,h=null){
+    if(!canEditRecording(!f))return;
+    const preserveTimeline=recordingEditBlocked(workR.current.meta);
+    audioChanging.current=true;pendingDuration.current=null;setChangingAudio(true);
+    const epoch=++audioEpoch.current;
+    try{
+      // אם המשתמשת ביטלה את בחירת הקובץ לא מגיעים לכאן. שינוי הידית קודם לשינוי בנגן.
+      await updateRecordingHandle(work.id,h);
+      if(epoch!==audioEpoch.current)return;
+      if(au.current)au.current.pause();
+      audioRestored.current=false;timesCache.current=null;setPlaying(false);setCur(0);setDur(0);
+      tools.clearLoop();setSolo(null);setNowSpk('');setVnote(null);setAudioRevision(v=>v+1);
+      setHandle(h);setMsg('');setErr('');
+      if(f)loadFile(f);
+      else{recordingFile.current=null;playTried.current=null;setFile(null);setSrc(null);setNoPic(false);}
+      onAudioFileChange?.(f);
+      if(!preserveTimeline){
+        const meta=recordingMeta(workR.current.meta,f,null);
+        await onSave({meta});
+      }
+      if(epoch!==audioEpoch.current)return;
+      const pending=pendingDuration.current;pendingDuration.current=null;
+      if(pending)await persistRecordingDuration(pending.file,pending.d);
+      if(epoch===audioEpoch.current)setMsg(f?'ההקלטה הוחלפה. סימוני הזמן נשמרו ללא שינוי.':'ההקלטה נותקה. התמליל והקובץ במחשב נשמרו.');
+    }catch(e){if(epoch===audioEpoch.current)setErr('לא הצלחתי להשלים את שינוי שיוך ההקלטה: '+(e.message||e));}
+    finally{audioChanging.current=false;if(epoch===audioEpoch.current)setChangingAudio(false);}
   }
   async function openAudio(){
+    if(!canEditRecording())return;
+    const epoch=audioEpoch.current;
     try{
-      if(canPick()){const r=await pickAudio();await saveHandle(work.id,r.handle);setHandle(r.handle);loadFile(r.file);}
+      if(canPick()){const r=await pickAudio();if(r&&epoch===audioEpoch.current)await changeRecording(r.file,r.handle);}
       else document.getElementById('wsAudioIn').click();
-    }catch(e){if(e.name!=='AbortError')setErr(e.message);}
+    }catch(e){if(e.name!=='AbortError'&&epoch===audioEpoch.current)setErr(e.message);}
+  }
+  function detachRecording(){
+    if(!canEditRecording(true))return;
+    if(window.confirm('לנתק את ההקלטה מהעבודה? התמליל, סימוני הזמן והקובץ במחשב לא יימחקו.'))changeRecording(null);
   }
   async function reopen(){
-    try{const f=await reopenHandle(handle);if(f)loadFile(f);else setErr('הדפדפן לא אישר את הגישה לקובץ. אפשר לפתוח אותו מחדש.');}
-    catch(e){setErr('הקובץ לא נמצא במקום שבו היה. צריך לפתוח אותו מחדש.');setHandle(null);}
+    const epoch=audioEpoch.current;
+    try{const f=await reopenHandle(handle);if(epoch!==audioEpoch.current)return;if(f)loadFile(f);else setErr('הדפדפן לא אישר את הגישה לקובץ. אפשר לפתוח אותו מחדש.');}
+    catch(e){if(epoch===audioEpoch.current){setErr('הקובץ לא נמצא במקום שבו היה. צריך לפתוח אותו מחדש.');setHandle(null);}}
   }
 
   /* ---------- המקום האחרון: הקלטה וסמן, לכל עבודה (בענן, וגם במחשב הזה למקרה שהחלון נסגר) ---------- */
@@ -1283,7 +1344,7 @@ export default function WorkScreen({work,rules,historyModel,settings,setSettings
   return (
     <div className={'ws'+(focusOn?' focus':'')+(focusOn&&(FS.speakers||FS.sections)?' fshow':'')+(topS?' has-toph':'')} style={{'--ez':zoom/100,...(topS?{'--tops':topS}:{})}}>
       <PlayerBar auRef={au} setErr={setErr} tools={tools} onVoiceId={openVoiceId} aud={{bass:clampEq(P.bass),treble:clampEq(P.treble),lvl:clampLvl(P.lvl==null?1:P.lvl),slowOn:!!P.slowOn,slowRate:clampSlow(P.slowRate)}} onSlowRate={v=>setPlayerP({slowRate:clampSlow(v)})} spkName={nowSpk} solo={solo} onSolo={toggleSolo} onSoloMode={m=>setSolo(v=>v?{...v,mode:m}:v)} onTurn={jumpTurn} spkGain={gainOf(P.spGain,nowSpk)} onSpkGain={v=>setPlayerP({spGain:withGain(P.spGain,nowSpk,v)})} volume={P.volume==null?1:+P.volume} mode={P.audioMode||(P.boost?'speech':'off')} focus={focusOn} onFocus={()=>setFocus(!focusOn)} zoom={zoom} onZoom={setZoom} focusShow={FS} onFocusShow={setFocusShow} panels={panelBtns} showSections={kind==='meeting'} onRec={()=>setRecOpen(o=>!o)} recOpen={recOpen} work={work} onRename={v=>onSave({name:v}).catch(()=>{})} file={file} pedal={pedal} onConnectPedal={()=>connectPedal().catch(e=>setErr(e.message))}
-        saved={saved} src={src} handle={handle} reopen={reopen} openAudio={openAudio} onPickFile={loadFile}
+        saved={saved} src={src} handle={handle} reopen={reopen} openAudio={openAudio} onPickFile={changeRecording} detachRecording={detachRecording} changingAudio={changingAudio} audioRevision={audioRevision}
         cur={cur} dur={dur} playing={playing} jump={jump} toggle={toggle} rate={P.rate||1}
         setRate={v=>setSettings({player:{...(settings.player||{}),rate:v}})} isVideo={isVid&&!noPic} videoSize={vsize} hideVideo={!!P.hideVideo}
         setVideo={patch=>setSettings({player:{...(settings.player||{}),...patch,...(patch.videoSize?{vw:0}:{})}})} seekTo={seekTo} err={err} onRange={setRange}

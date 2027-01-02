@@ -42,14 +42,17 @@ export default function OverlapSplit({file,au,loop,cur,dur,setErr,tools}){
     const ac=new AbortController();abort.current=ac;
     try{
       const rt=await import('../../lib/overlapRun.js');
+      if(ac.signal.aborted)return;
       const s=pickSegment({cur,dur,loop,max});if(!s.ok){setErr&&setErr('הקטע קצר מדי להפרדה');return;}
       if(au.current)au.current.pause();
       if(!remote){
         setSt({phase:'model',p:0,msg:'טוענת את מודל ההפרדה (כ-'+MODEL_SIZE_MB+'MB, פעם אחת בלבד)'});
         await rt.getSession(p=>setSt({phase:'model',p,msg:'מורידה את מודל ההפרדה (פעם אחת בלבד)'}));
       }
+      if(ac.signal.aborted)return;
       setSt({phase:'cap',p:0,msg:'קוראת את הקטע מהקובץ'});
       const mix=await rt.captureSegment(file,s.start,s.end,p=>setSt({phase:'cap',p,msg:'קוראת את הקטע מהקובץ'}),ac.signal);
+      if(ac.signal.aborted)return;
       let out;
       if(remote){
         setSt({phase:'sep',p:0.5,msg:'שולחת את הקטע לשרת ההפרדה (עד כדקה)'});
@@ -57,12 +60,14 @@ export default function OverlapSplit({file,au,loop,cur,dur,setErr,tools}){
       }else{
         setSt({phase:'sep',p:0,msg:'מפרידה את הקולות'});
         await new Promise(r=>setTimeout(r,50));
+        if(ac.signal.aborted)return;
         out=await rt.separate(mix,null,p=>setSt({phase:'sep',p,msg:'מפרידה את הקולות'}));
       }
+      if(ac.signal.aborted)return;
       setRes({seg:s,mix,srcs:out.srcs,single:out.single,coactivity:out.coactivity,remoteOverlap:out.overlap});setSt({phase:'done',p:1,msg:''});setOpen(true);
     }catch(e){
       setSt({phase:'idle',p:0,msg:''});
-      if(e&&e.message!=='בוטל')setErr&&setErr('ההפרדה נכשלה: '+(e.message||e));
+      if(!ac.signal.aborted&&e&&e.message!=='בוטל')setErr&&setErr('ההפרדה נכשלה: '+(e.message||e));
     }
   };
   const cancel=()=>{abort.current&&abort.current.abort();setSt({phase:'idle',p:0,msg:''});};

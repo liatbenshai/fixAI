@@ -81,20 +81,20 @@ export function NewWork({rules,settings,setSettings,folderId,pending,jobNos,onCr
   async function onAudio(file,handle){
     setAudio({file,handle,duration:null});gotName(file.name);
     const d=await audioDuration(file);
-    setAudio({file,handle,duration:d});
+    setAudio(current=>current?.file===file?{...current,duration:d}:current);
   }
   // טעינת הקלטה רק להאזנה, מתוך חלון הסיכום או שלב 4 (בלי לגעת בשם, בתאריך ובשאר השדות)
   async function attachAudio(file){
     setAudio({file,handle:null,duration:null});
     const d=await audioDuration(file);
-    setAudio({file,handle:null,duration:d});
+    setAudio(current=>current?.file===file?{...current,duration:d}:current);
   }
   async function openAudio(){
     try{
       if(canPick()){
         const items=await pickAudioMany();
         if(!items.length)return;
-        await onAudio(items[0].file,items[0].handle);setQueue(items.slice(1));setDone(0);
+        onAudio(items[0].file,items[0].handle);setQueue(items.slice(1));setDone(0);
       }else document.getElementById('audioIn').click();
     }catch(e){if(e.name!=='AbortError')setErr(e.message);}
   }
@@ -258,7 +258,8 @@ export function NewWork({rules,settings,setSettings,folderId,pending,jobNos,onCr
         <div className="card">
           <h2><span className="step">2</span> ההקלטה ופרטי העבודה</h2>
           <div className="row" style={{marginTop:0,marginBottom:12}}>
-            <button className="btn btn-primary" onClick={openAudio}>פתיחת הקלטה</button>
+            <button className="btn btn-primary" onClick={openAudio} disabled={busy}>{audio?'החלפת הקלטה':'פתיחת הקלטה'}</button>
+            {audio&&<button type="button" className="btn" disabled={busy} onClick={()=>{if(queue.length&&!window.confirm('לנתק גם את ההקלטות הממתינות בתור?'))return;setAudio(null);setQueue([]);setDone(0);}}>ניתוק הקלטה</button>}
             <input id="audioIn" type="file" multiple accept="audio/*,video/*" hidden onChange={e=>{const fs=[...e.target.files];e.target.value='';onAudioMany(fs);}}/>
             {audio&&<span className="hint" style={{margin:0}}><b>{audio.file.name}</b> · {mb(audio.file.size)} · {audio.duration?fmtTime(audio.duration,true):'בודקת אורך...'}</span>}
           </div>

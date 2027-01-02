@@ -237,7 +237,7 @@ export default function Home(){
         <div className="row" style={{justifyContent:'center'}}><button className="btn btn-primary" onClick={()=>setTab('works')}>לרשימת העבודות</button></div>
       </div></div>}
       {tab==='work'&&work&&<WorkScreen key={work.id+':'+rev} work={work} rules={rules} historyModel={historyModel} settings={settings} setSettings={setSettings}
-        refreshRules={refreshRules} audioFile={audioFile} onSave={saveWork} goReview={()=>setTab('fix')} goExport={()=>setTab('export')}/>}
+        refreshRules={refreshRules} audioFile={audioFile} onAudioFileChange={setAudioFile} onSave={saveWork} goReview={()=>setTab('fix')} goExport={()=>setTab('export')}/>}
       {work?(tab==='fix'&&<FixTab key={work.id+':'+rev} work={work} onSaveWork={saveWork} rules={rules} settings={settings} setSettings={setSettings} refreshRules={refreshRules}/>)
         :<div style={{display:tab==='fix'?'block':'none'}}><FixTab key="free" rules={rules} settings={settings} setSettings={setSettings} refreshRules={refreshRules}/></div>}
       {tab==='pair'&&<PairTab rules={rules} settings={settings} setSettings={setSettings} refreshRules={refreshRules}/>}

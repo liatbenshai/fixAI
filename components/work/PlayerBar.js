@@ -15,7 +15,7 @@ import OverlapSplit from './OverlapSplit.js';
 // אחורה = חץ לימין, קדימה = חץ לשמאל, כמו הכיוון שבו הכפתור יושב על המסך.
 const Arrow=({right})=><svg width="18" height="10" viewBox="0 0 18 10" aria-hidden="true" style={{transform:right?'none':'scaleX(-1)'}}><path d="M1 1l4 4-4 4M8 1l4 4-4 4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/></svg>;
 
-export default function PlayerBar({work,onRename,file,pedal,onConnectPedal,saved,src,handle,reopen,openAudio,onPickFile,
+export default function PlayerBar({work,onRename,file,pedal,onConnectPedal,saved,src,handle,reopen,openAudio,onPickFile,detachRecording,changingAudio,audioRevision,
   cur,dur,playing,jump,toggle,rate,setRate,seekTo,err,children,onRange,isVideo,videoSize,hideVideo,setVideo,focus,onFocus,zoom=100,onZoom,focusShow={},onFocusShow,showSections,onRec,recOpen,tools,onVoiceId,panels=[],volume,mode,tracksUi,spkName,spkGain=1,onSpkGain,solo,onSolo,onSoloMode,onTurn,aud={},onSlowRate,auRef,setErr}){
   const rgs=rangesOf(work.meta),rg=rgs.length?rgs:null;
   const [rgOpen,setRgOpen]=useState(false);
@@ -53,11 +53,13 @@ export default function PlayerBar({work,onRename,file,pedal,onConnectPedal,saved
             <button className="lnk" onClick={onConnectPedal}>חיבור פדל</button>:<span>הפדל עובד רק בכרום או Edge</span>}
           {' · '}<span className={saved.startsWith('נשמר')?'ok':saved.startsWith('השמירה')?'err':''} title="כל שינוי נשמר לבד במסד, שתי שניות אחרי שמפסיקים להקליד">{saved}</span>
         </div>
-        {!src?<div className="pl-open">
-            {handle&&<button className="pbtn wide" onClick={reopen}>לפתוח שוב את "{handle.name}"</button>}
-            <button className="pbtn wide" onClick={openAudio}>{handle?'הקלטה אחרת':'פתיחת הקלטה'}</button>
-            <input id="wsAudioIn" type="file" accept="audio/*,video/*" hidden onChange={e=>{const f=e.target.files[0];e.target.value='';if(f)onPickFile(f);}}/>
-          </div>
+        <input id="wsAudioIn" type="file" accept="audio/*,video/*" hidden onChange={e=>{const f=e.target.files[0];e.target.value='';if(f)onPickFile(f);}}/>
+        <div className="pl-open">
+          {!src&&handle&&<button type="button" className="pbtn wide" disabled={changingAudio} onClick={reopen}>לפתוח שוב את "{handle.name}"</button>}
+          <button type="button" className="pbtn wide" disabled={changingAudio} onClick={openAudio}>{src||handle||work.meta?.audioName?'החלפת הקלטה':'פתיחת הקלטה'}</button>
+          {(src||handle||work.meta?.audioName)&&<button type="button" className="pbtn wide" disabled={changingAudio} onClick={detachRecording} title="ניתוק מהעבודה בלבד, בלי למחוק את התמליל או הקובץ במחשב">ניתוק הקלטה</button>}
+        </div>
+        {!src?null
           :<><div className="pl-clock" dir="rtl" title="איפה את בהקלטה"><b dir="ltr">{fmtTime(cur,dur>=3600)}</b><span>מתוך <bdi dir="ltr">{fmtTime(dur,dur>=3600)}</bdi></span>{dur?<small dir="ltr">{Math.round(pct)}%</small>:null}</div>
           <div className="pl-btns" dir="rtl">
             {[15,10,5].map(s=><button key={'b'+s} className="pbtn" onClick={()=>jump(-s)} title={'אחורה (ימינה) '+s+' שניות'}><Arrow right/><small>{s}s</small></button>)}
@@ -89,7 +91,7 @@ export default function PlayerBar({work,onRename,file,pedal,onConnectPedal,saved
               <button type="button" className={'tl'+(tools.loop.on?' on':'')} onClick={tools.toggleLoop} disabled={tools.loop.a==null||tools.loop.b==null||tools.loop.b<=tools.loop.a}>↻ לולאה</button>
               {(tools.loop.a!=null||tools.loop.b!=null)&&<button type="button" className="tl" onClick={tools.clearLoop} title="ניקוי הקטע">✕</button>}
             </span>
-            <OverlapSplit tools={tools} file={file} au={auRef} loop={tools.loop} cur={cur} dur={dur} setErr={setErr}/>
+            <OverlapSplit key={audioRevision} tools={tools} file={file} au={auRef} loop={tools.loop} cur={cur} dur={dur} setErr={setErr}/>
             <details className="eq" title="כוונון ידני של הצליל בדפדפן, בלי לשנות את הקובץ. נשמר עם ההקלטה">
               <summary>🎚 כוונון שמע{(aud.bass||aud.treble||(aud.lvl&&aud.lvl!==1))?' •':''}</summary>
               <div className="eq-box">
