@@ -3,11 +3,14 @@ import {useState} from 'react';
 import {clock} from '../../lib/range.js';
 import TurnEvidence from './TurnEvidence.js';
 import OverlapEvidence from './OverlapEvidence.js';
+import CutEvidence from './CutEvidence.js';
 
 // בחירה נפרדת לכל פסקה. גם המלצה מסומנת אינה מאושרת מראש.
-export default function VoiceEvidenceReview({review,hasSheet,file,playing,listen,listenHistory,disabled,onApply}){
+export default function VoiceEvidenceReview({review,hasSheet,file,playing,listen,listenHistory,disabled,onApply,onApplyCuts}){
   const [choice,setChoice]=useState({});
   const [selected,setSelected]=useState({});
+  const [cuts,setCuts]=useState({});
+  const cutRequests=review.filter(r=>r.cut&&cuts[r.i]).map(r=>r.i);
   const value=r=>choice[r.i]??r.preferred??'';
   const requests=review.filter(r=>selected[r.i]&&!r.verified&&r.options.includes(value(r))).map(r=>({i:r.i,target:value(r)}));
   const play=(id,clip,label)=>file&&clip&&<button type="button" className="btn btn-ghost btn-sm" onClick={()=>listen(id,clip.a,clip.b)}>{playing===id?'⏹':'▶'} {label}</button>;
@@ -19,7 +22,7 @@ export default function VoiceEvidenceReview({review,hasSheet,file,playing,listen
       {review.map(r=><div key={r.i} className={'fsr-row'+(selected[r.i]?' on':'')} style={{display:'block',padding:8}}>
         <div className="row">
           <b>{clock(r.t)} · {r.speaker}</b>
-          {r.verified&&<b>✔ אימות שלך — לא ניתן לשנות כאן</b>}
+          {r.verified&&<b>✔ אימות שלך — שיוך הדובר לא ניתן לשינוי כאן</b>}
           {r.conflict&&<b style={{color:'var(--danger,#b00020)'}}>ראיות סותרות או לא חד-משמעיות</b>}
           {r.ambiguous&&<b>קולות דומים — נדרשת הכרעה</b>}
           {play('p'+r.i,r.clip,'המקטע שנבדק')}
@@ -27,6 +30,8 @@ export default function VoiceEvidenceReview({review,hasSheet,file,playing,listen
         </div>
         <p style={{margin:'4px 0'}}>{r.text.slice(0,200)}</p>
         <OverlapEvidence overlap={r.overlap}/>
+        <CutEvidence cut={r.cut} file={file} playing={playing} listen={listen} selected={!!cuts[r.i]}
+          onSelect={checked=>setCuts(x=>({...x,[r.i]:checked}))}/>
         {r.context.some(Boolean)&&<details style={{margin:'4px 0'}}>
           <summary>הקשר בתמליל (השמות כפי שהם כרגע)</summary>
           {r.context[0]&&<p>לפני · {r.context[0].speaker}: {r.context[0].text}</p>}
@@ -61,13 +66,14 @@ export default function VoiceEvidenceReview({review,hasSheet,file,playing,listen
             {r.options.map(n=><option key={n} value={n}>{n}{n===r.preferred?' (הצעת המערכת)':''}</option>)}
           </select></label>
           <label><input type="checkbox" checked={!!selected[r.i]} disabled={!value(r)} onChange={e=>setSelected(x=>({...x,[r.i]:e.target.checked}))}/> אישור שינוי הפסקה</label>
-        </div>:<p className="hint">לא יבוצע שינוי בפסקה זו.</p>}
+        </div>:<p className="hint">לא יבוצע שינוי שיוך דובר בפסקה זו.</p>}
         {r.strongVoice===r.speaker&&r.conflict&&<p className="hint">העדיפות הקולית תומכת בשיוך הנוכחי; אפשר לבחור אחרת לאחר בדיקה.</p>}
       </div>)}
     </div>
     {!!review.length&&<div className="row" style={{marginTop:6}}>
-      <button className="btn btn-ghost btn-sm" onClick={()=>setSelected({})}>ניקוי אישורים</button>
-      <button className="btn btn-primary btn-sm" disabled={disabled||!requests.length} onClick={()=>onApply(requests)}>להחיל {requests.length} שינויים שאושרו</button>
+      <button className="btn btn-ghost btn-sm" onClick={()=>{setSelected({});setCuts({});}}>ניקוי אישורים</button>
+      <button className="btn btn-primary btn-sm" disabled={disabled||!requests.length} onClick={()=>onApply(requests)}>להחיל {requests.length} שינויי דוברים שאושרו</button>
+      {!!review.some(r=>r.cut)&&<button className="btn btn-primary btn-sm" disabled={disabled||!cutRequests.length} onClick={()=>onApplyCuts(cutRequests)}>להחיל {cutRequests.length} השלמות שאושרו (בלבד)</button>}
     </div>}
   </>;
 }

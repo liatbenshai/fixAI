@@ -9,7 +9,7 @@ import {sameFileMark,fileMark} from '../../lib/speakerV2/memorySamples.js';
 const MAX_WIN=2400;
 const LISTEN=10;      // שניות האזנה לכל שורה   // עד 40 דקות בבדיקה אחת
 
-export default function VoiceIdRun({vid,file,onRun,onApply,onClose,onBeforePlay,onJump,onRemember,onForget,onForgetStale}){
+export default function VoiceIdRun({vid,file,onRun,onApply,onApplyCuts,onClose,onBeforePlay,onJump,onRemember,onForget,onForgetStale}){
   // האזנה לשורה: נגן נפרד מהקובץ הפתוח, 10 שניות מזמן הפסקה. לחיצה נוספת עוצרת.
   const au=useRef(null),url=useRef(null),stopT=useRef(null),audioFile=useRef(null),playToken=useRef(0);
   const [playing,setPlaying]=useState(-1);
@@ -106,7 +106,7 @@ export default function VoiceIdRun({vid,file,onRun,onApply,onClose,onBeforePlay,
               {vid.memorySaveMessage&&<p className="hint">{vid.memorySaveMessage}</p>}
               <VoiceMemoryEnrollment vid={vid} playing={playing} listen={listen} onRemember={onRemember}/>
             </>}
-            {vid.mode==='v2'?<VoiceEvidenceReview review={vid.review} hasSheet={vid.hasSheet} file={file} playing={playing} listen={listen} listenHistory={listenHistory} disabled={!!vid.memorySaving} onApply={r=>{stop();onApply(r);}}/>:<>
+            {vid.mode==='v2'?<VoiceEvidenceReview review={vid.review} hasSheet={vid.hasSheet} file={file} playing={playing} listen={listen} listenHistory={listenHistory} disabled={!!vid.memorySaving} onApply={r=>{stop();onApply(r);}} onApplyCuts={r=>{stop();onApplyCuts(r);}}/>:<>
             <p className="hint">{vid.same} פסקאות מתאימות לקול של הדובר המסומן ✓. {vid.unsure} לא ברורות או קצרות ונשארו כמו שהן. {vid.skipped>0&&`${vid.skipped} לא נבדקו או לא התקבלה עבורן דגימה תקפה. `}{vid.diff.length?`${vid.diff.length} הצעות לבדיקה:`:'אין הצעות שינוי.'}</p>
             <div className="fsr-list">{vid.diff.map((d,k)=>(
               <label key={k} className={'fsr-row'+(sel.has(k)?' on':'')}>

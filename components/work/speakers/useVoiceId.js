@@ -4,6 +4,9 @@
 import {useEffect,useRef,useState} from 'react';
 import {setSpeakerOn} from '../dom.js';
 import {spParas,sampLines} from './lines.js';
+import {planCutEdit,applyCutEdit} from './cutEdit.js';
+import {cutCompletion,sameCutSuggestion} from '../../../lib/speakerV2/cutCompletion.js';
+import {isWord} from '../../../lib/hebDict.js';
 import {planSegments,classify,BATCH} from '../../../lib/voiceId.js';
 import {classifyVoiceV2} from '../../../lib/speakerV2/classify.js';
 import {planVoiceV2} from '../../../lib/speakerV2/segments.js';
@@ -189,10 +192,30 @@ export function useVoiceId({ed,file,dur,getCur,ensureSpeaker,snapSp,recount,dirt
     if(done.length){recount();dirty();setMsg(`${done.length} פסקאות הועברו באישורך, ללא אימות אוטומטי. אפשר לבטל בכרטיס הדוברים.`);}
     setVid({phase:'done',done,skipped});
   }
+  function applyCuts(indexes){
+    const v=vidRef.current;
+    if(v?.phase!=='res'||v.mode!=='v2'||v.memorySaving||!indexes.length)return;
+    const current=currentReview(v);
+    if(!current){setVid({phase:'err',msg:'התמליל או הראיות השתנו. יש להריץ את הבדיקה מחדש לפני השלמת קטיעה.'});return;}
+    const {ps,lines}=current,selected=new Set(indexes),edits=[];
+    for(const row of v.review){
+      if(!selected.has(row.i)||!row.cut)continue;
+      const now=cutCompletion(lines,row.i,isWord);
+      if(!sameCutSuggestion(row.cut,now))continue;
+      const edit=planCutEdit(ps[row.i],now);
+      if(edit)edits.push(edit);
+    }
+    if(!edits.length){setVid({phase:'err',msg:'לא נמצאה השלמה תקפה בצומת טקסט נקי. אפשר להשלים ידנית לאחר האזנה.'});return;}
+    snapSp('השלמת מילה קטועה באישור');
+    let done=0;for(const edit of edits)if(applyCutEdit(edit))done++;
+    if(done){recount();dirty();}
+    setVid(null);
+    setMsg(`הושלמו ${done} מילים באישורך. ${selected.size-done?selected.size-done+' לא שונו; יש לבדוק ידנית. ':''}השינויים מסומנים בירוק וניתנים לביטול בכרטיס הדוברים. הצעות דוברים לא הוחלו.`);
+  }
   // מעבר לפסקה ששונתה
   function jump(p){if(p&&p.isConnected){p.scrollIntoView({block:'center',behavior:'smooth'});p.classList.remove('vchg-flash');void p.offsetWidth;p.classList.add('vchg-flash');setTimeout(()=>p.classList.remove('vchg-flash'),1800);}}
   function closeDone(){
     setVid(v=>{if(v&&v.done)v.done.forEach(x=>{if(x.p&&x.p.isConnected)x.p.removeAttribute('data-vchg');});return null;});
   }
-  return {vid,openVoiceId:open,runVoiceId:run,closeVoiceId:close,jumpVoiceId:jump,applyVoiceId:apply,rememberVoiceSamples:remember,forgetVoiceMemory:forget,forgetStaleVoiceSamples:forgetStale};
+  return {vid,openVoiceId:open,runVoiceId:run,closeVoiceId:close,jumpVoiceId:jump,applyVoiceId:apply,applyCutCompletions:applyCuts,rememberVoiceSamples:remember,forgetVoiceMemory:forget,forgetStaleVoiceSamples:forgetStale};
 }
