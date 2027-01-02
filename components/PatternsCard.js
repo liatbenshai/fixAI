@@ -1,75 +1,87 @@
 'use client';
-// "בדיקת דפוסים בעבודות ישנות": תיקונים שחזרו בכמה עבודות, מקובצים ע"י Claude, ואישור לפני שכלל נכנס
-import {useState} from 'react';
-import {listJobsForMining,listWorksForMining,addRules} from '../lib/db.js';
-import {newAgg,addJobs,finishAgg} from '../lib/jobPatterns.js';
+// סקירת הארכיון לקריאה בלבד. שום API של AI, שינוי כללים או שמירה במסד.
+import {useState,useRef,useEffect} from 'react';
+import {listHistoryWorks,listHistoryJobs} from '../lib/db.js';
 import {readParas,finalContentOf} from '../lib/doc.js';
-import {postJson} from '../lib/postJson.js';
-import {ruleKey} from '../lib/learn.js';
+import {contentOfText} from '../lib/learn.js';
+import {loadDict} from '../lib/hebDict.js';
+import {scanHistory} from '../lib/learningV2/historyScan.js';
 
-const KIND={recognition:'זיהוי שגוי של התוכנה',spelling:'כתיב',terms:'מונחים',names:'שמות',style:'סגנון',other:'אחר'};
+const pause=()=>new Promise(r=>setTimeout(r,0));
+async function readPages(fetchPage,convert,cancelled,onProgress){
+  const out=[];
+  for(let from=0;!cancelled();from+=10){
+    const page=await fetchPage(10,from);
+    if(cancelled())break;
+    out.push(...page.map(convert));onProgress(out.length);
+    await pause();
+    if(page.length<10)break;
+  }
+  return out;
+}
 
-export default function PatternsCard({rules,settings,refreshRules}){
-  const [busy,setBusy]=useState('');const [err,setErr]=useState('');const [msg,setMsg]=useState('');
-  const [res,setRes]=useState(null);   // {patterns, pairs}
-  const [sel,setSel]=useState(new Set());
+export default function PatternsCard({rules=[],settings={}}){
+  const [busy,setBusy]=useState(''),[error,setError]=useState(''),[result,setResult]=useState(null);
+  const [filter,setFilter]=useState('all'),[search,setSearch]=useState('');
+  const stop=useRef(false);
+  useEffect(()=>()=>{stop.current=true;},[]);
   async function run(){
-    setErr('');setMsg('');setRes(null);setBusy('קורא עבודות...');
+    stop.current=false;setResult(null);setError('');setBusy('טוענת את המילון העברי...');
+    const cancelled=()=>stop.current;
     try{
-      // כל העבודות, בחלקים של 20: קודם מה שנלמד (טבלת jobs), ואחר כך עבודות שעוד לא למדו מהן
-      const agg=newAgg();let total=0;
-      for(let from=0;from<1000;from+=20){
-        const part=await listJobsForMining(20,from);
-        total+=addJobs(agg,part);
-        setBusy(`משווה עבודות... ${total}`);await new Promise(r=>setTimeout(r,0));
-        if(part.length<20)break;
-      }
-      for(let from=0;from<400;from+=20){
-        const part=await listWorksForMining(20,from);
-        const conv=part.map(w=>{const d=document.createElement('div');d.innerHTML=w.html||'';return {baseline:w.baseline,final:finalContentOf(readParas(d),settings||{})};});
-        total+=addJobs(agg,conv);
-        setBusy(`משווה עבודות... ${total}`);await new Promise(r=>setTimeout(r,0));
-        if(part.length<20)break;
-      }
-      const jobs={length:total};
-      const pairs=finishAgg(agg,rules,total);
-      if(!pairs.length){setMsg(`בדקתי ${jobs.length} עבודות ולא מצאתי תיקון שחזר בכמה עבודות.`);setBusy('');return;}
-      setBusy('Claude מקבץ לדפוסים...');
-      const j=await postJson('/api/patterns',{pairs});
-      const have=new Set(rules.map(r=>ruleKey(r.wrong,r.right)));
-      const by=new Map(pairs.map(p=>[ruleKey(p.wrong,p.right),p]));
-      // רק הצעות שמקורן בזוגות שנשלחו ושעוד אין להם כלל
-      const patterns=(j.patterns||[]).map(p=>({...p,rules:(p.rules||[]).filter(r=>by.has(ruleKey(r.wrong,r.right))&&!have.has(ruleKey(r.wrong,r.right)))}));
-      setRes({patterns,pairs:by,jobs:jobs.length});
-      setSel(new Set());
-    }catch(e){setErr(e.message);}
-    setBusy('');
+      await loadDict();
+      const works=await readPages(listHistoryWorks,w=>{
+        const d=document.createElement('div');d.innerHTML=w.html||'';
+        const {html,...rest}=w;
+        return {...rest,final:finalContentOf(readParas(d),settings)};
+      },cancelled,n=>setBusy('קוראת עבודות גמורות: '+n));
+      const jobs=await readPages(listHistoryJobs,j=>({...j,final:contentOfText(j.final||'',settings.params)}),
+        cancelled,n=>setBusy('קוראת השוואות שמורות: '+n));
+      if(cancelled())return;
+      const res=await scanHistory({works,jobs,rules,cancelled,yieldControl:pause,
+        progress:(label,n,total)=>setBusy(label+': '+n+' / '+total)});
+      if(res&&!cancelled())setResult(res);
+    }catch(e){if(!cancelled())setError(e.message||String(e));}
+    finally{setBusy('');}
   }
-  const toggle=k=>setSel(s=>{const t=new Set(s);if(t.has(k))t.delete(k);else t.add(k);return t;});
-  async function add(){
-    try{
-      const rows=[...sel].map(k=>{const p=res.pairs.get(k);return {wrong:p.wrong,right:p.right,source:'pattern',mode:'learn',word:false,fixed:p.jobs,kept:0,examples:p.example?[p.example]:[]};});
-      await addRules(rows);await refreshRules();
-      setMsg(`נוספו ${rows.length} כללים. הם יתוקנו לבד לפי הספים שבהגדרות.`);setRes(null);setSel(new Set());
-    }catch(e){setErr(e.message);}
-  }
-  return (
-    <div className="card">
-      <h2>בדיקת דפוסים בעבודות ישנות</h2>
-      <p className="hint">המערכת עוברת על כל העבודות שלך, שנלמדו ושעוד לא, מוצאת תיקונים שחזרו בכמה עבודות שונות (ככל שיש יותר עבודות הסף עולה, כדי שתיקון חד-פעמי לא ייחשב דפוס), ו-Claude מקבץ אותם לדפוסים. שום דבר לא נכנס לזיכרון בלי שתסמני ותאשרי.</p>
-      <div className="row"><button className="btn btn-run" disabled={!!busy} onClick={run}>{busy||'בדיקת דפוסים'}</button></div>
-      {err&&<p className="err">{err}</p>}{msg&&<p className="hint">{msg}</p>}
-      {res&&(!res.patterns.length?<p className="hint">לא נמצאו דפוסים חדשים להציע.</p>:<>
-        {res.patterns.map((p,n)=>(<div key={n} className="lg" style={{marginTop:8}}>
-          <b>{p.title}</b> <span className="tag">{KIND[p.kind]||p.kind}</span>
-          <p className="ex" style={{margin:'4px 0'}}>{p.explanation}</p>
-          {p.rules.length?<table className="memtable"><tbody>{p.rules.map(r=>{const k=ruleKey(r.wrong,r.right),o=res.pairs.get(k);return (
-            <tr key={k}><td><input type="checkbox" checked={sel.has(k)} onChange={()=>toggle(k)}/></td>
-              <td><s style={{color:'#b33'}}>{r.wrong}</s> ← <b style={{color:'#2e7d32'}}>{r.right}</b>{!r.safe&&<small> (זהירות: המילה יכולה להיות תקינה)</small>}</td>
-              <td className="cnt">{o.jobs} עבודות, {o.count} פעמים</td><td className="ex">{o.example}</td></tr>);})}</tbody></table>
-            :<p className="ex">אין כאן כלל חדש להצעה.</p>}
-        </div>))}
-        <div className="row"><button className="btn btn-run" disabled={!sel.size} onClick={add}>הוספה לזיכרון ({sel.size})</button></div></>)}
+  const visible=(result?.rows||[]).filter(r=>
+    (filter==='all'||(filter==='new'&&!r.saved)||(filter==='conflict'&&(r.kept||r.reverse||r.validWord)))&&
+    (r.wrong+' '+r.right+' '+r.example).includes(search.trim()));
+  return <div className="card">
+    <h2>למידה מהעבודות הקודמות — סקירת ראיות</h2>
+    <p className="hint">השוואה בין בסיס התמלול לנוסח הסופי בעבודות גמורות, והשלמה מהשוואות שמורות. תיקון חוזר הוא ראיה לבדיקה, לא אישור לתיקון אוטומטי. הסקירה מתבצעת בדפדפן ללא כתיבה למסד וללא שליחת תמלילים למודל AI.</p>
+    <div className="row">
+      <button className="btn btn-run" disabled={!!busy} onClick={run}>{busy||'סריקת העבודות הקודמות'}</button>
+      {busy&&<button className="btn btn-ghost" onClick={()=>{stop.current=true;setBusy('מבטלת...');}}>ביטול</button>}
     </div>
-  );
+    {error&&<p className="err">{error}</p>}
+    {result&&<>
+      <div className="stats">
+        <div className="stat"><b>{result.stats.compared}</b><span>השוואות לאחר סינון</span></div>
+        <div className="stat"><b>{result.stats.fromWorks}</b><span>מתוכן עבודות גמורות</span></div>
+        <div className="stat"><b>{result.stats.totalPatterns}</b><span>תיקונים ב־2 מקורות ומעלה</span></div>
+      </div>
+      <p className="hint">נקראו {result.stats.works} עבודות גמורות ו־{result.stats.jobs} השוואות. לא נספרו שוב {result.stats.duplicates} רשומות בעלות שם או בסיס זהה; דולגו {result.stats.incremental} השוואות מצטברות חלקיות, {result.stats.missing} ללא שני נוסחים ו־{result.stats.unnamed} ללא שם. השיוך היסטורי לפי שם ובסיס, לא מזהה הקלטה. נוסח סופי עשוי לכלול גם תיקוני מערכת.</p>
+      <p className="hint">מוצגים עד 150 תיקונים חוזרים. “נשאר” הוא מופע שנמצא ללא שינוי בנוסח הסופי, לא אימות מפורש. הקשר או מילה מוכרת מחייבים בחינה, גם אם התיקון חזר פעמים רבות.</p>
+      <div className="row">
+        <input className="search" placeholder="חיפוש תיקון בעברית" value={search} onChange={e=>setSearch(e.target.value)}/>
+        <select className="search" value={filter} onChange={e=>setFilter(e.target.value)}>
+          <option value="all">כל הדפוסים</option><option value="new">טרם קיים כלל</option><option value="conflict">ראיות סותרות / תלויי הקשר</option>
+        </select>
+      </div>
+      {!visible.length?<p className="hint">אין דפוסים להצגה בסינון הזה.</p>:<table className="memtable">
+        <thead><tr><th>שינוי שנצפה</th><th>מקורות</th><th>תוקן</th><th>נשאר</th><th>ראיות והקשרים</th></tr></thead>
+        <tbody>{visible.map(r=><tr key={r.key}>
+          <td>{r.wrong} ← <b>{r.right}</b><small>{r.saved?'כלל קיים':'אין כלל קיים'}</small>
+            {(r.kept>0||r.reverse>0||r.validWord)&&<small>נדרשת בדיקת הקשר{r.reverse>0?' · נמצא גם תיקון הפוך':''}</small>}</td>
+          <td className="cnt">{r.works}</td><td className="cnt">{r.fixed}</td><td className="cnt">{r.kept}<small>{r.keptWorks} מקורות</small></td>
+          <td className="ex"><details><summary>הצגת ראיות</summary>
+            <p>{r.example}</p>
+            {r.contexts.map(c=><p key={c.key}>{c.label}: תוקן {c.fixed}, נשאר {c.kept} ({c.works} מקורות מתקנים)</p>)}
+            {r.evidence.map((e,i)=><p key={i}>{e.name} — תוקן {e.fixed}, נשאר {e.kept}</p>)}
+          </details></td>
+        </tr>)}</tbody>
+      </table>}
+    </>}
+  </div>;
 }
