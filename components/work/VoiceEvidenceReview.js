@@ -1,6 +1,7 @@
 'use client';
 import {useState} from 'react';
 import {clock} from '../../lib/range.js';
+import TurnEvidence from './TurnEvidence.js';
 
 // בחירה נפרדת לכל פסקה. גם המלצה מסומנת אינה מאושרת מראש.
 export default function VoiceEvidenceReview({review,hasSheet,file,playing,listen,listenHistory,disabled,onApply}){
@@ -10,7 +11,7 @@ export default function VoiceEvidenceReview({review,hasSheet,file,playing,listen
   const requests=review.filter(r=>selected[r.i]&&!r.verified&&r.options.includes(value(r))).map(r=>({i:r.i,target:value(r)}));
   const play=(id,clip,label)=>file&&clip&&<button type="button" className="btn btn-ghost btn-sm" onClick={()=>listen(id,clip.a,clip.b)}>{playing===id?'⏹':'▶'} {label}</button>;
   return <>
-    <p className="hint">{hasSheet?'נבדק דף המקליט השמור בעבודה.':'אין דף מקליט שמור בעבודה זו.'} ראיות תוכן בשלב זה: הזדהות מילולית והצגת תפקיד מפורשת בלבד. סתירה אינה אימות או שינוי.</p>
+    <p className="hint">{hasSheet?'נבדק דף המקליט השמור בעבודה.':'אין דף מקליט שמור בעבודה זו.'} ראיות תוכן: הזדהות והצגת תפקיד מפורשות, ורמזים נפרדים מסדר השיחה. סתירה אינה אימות או שינוי.</p>
     <p><b>{review.length} פסקאות לבדיקה</b></p>
     {!review.length&&<p className="hint">לא נמצאו הצעות או סתירות לפי הראיות הזמינות.</p>}
     <div className="fsr-list">
@@ -49,6 +50,7 @@ export default function VoiceEvidenceReview({review,hasSheet,file,playing,listen
           <b>{e.source==='sheet'?'דף מקליט, שורה '+e.row:'תוכן הדברים'}:</b> {e.name||e.observed}
           {!e.name&&' (לא ניתן למפות לאדם יחיד)'} · {e.reason}{e.recorderUnsure?' · המקליט סימן ספק':''} · ״{e.text}״
         </div>)}
+        <TurnEvidence turns={r.turns} index={r.i} file={file} playing={playing} listen={listen}/>
         {!r.external.some(e=>e.source==='content')&&<p className="hint">לא נמצאה הזדהות מפורשת בתוכן.</p>}
         {hasSheet&&!r.external.some(e=>e.source==='sheet')&&<p className="hint">לא נמצאה התאמה ייחודית לדף המקליט.</p>}
         {!r.verified&&r.options.length>0?<div className="row">
