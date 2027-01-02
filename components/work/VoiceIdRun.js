@@ -50,6 +50,7 @@ export default function VoiceIdRun({vid,file,onRun,onApply,onClose,onBeforePlay,
   const inWin=(vid.plan||[]).filter(x=>x.a>=from&&x.b<=to);
   const ver=Object.create(null);inWin.forEach(x=>{const l=vid.lines[x.i];if(l.ver)ver[l.speaker]=(ver[l.speaker]||0)+1;});
   const v2Win=(vid.v2Plan||[]).filter(x=>x.a>=from&&x.b<=to);
+  const overlapCount=vid.phase==='ask'?(vid.lines||[]).filter(l=>l.overlap&&Number.isFinite(l.t)&&l.t>=from&&l.t<to).length:0;
   const v2Verified=v2Win.some(x=>vid.lines[x.i].ver===true);
   const names=Object.keys(ver),tooLong=vid.big&&(to-from>MAX_WIN||to>=1e9);
   return (
@@ -69,6 +70,10 @@ export default function VoiceIdRun({vid,file,onRun,onApply,onClose,onBeforePlay,
           {tooLong&&<p className="hint">הטווח ארוך מ-40 דקות. מקצרים אותו.</p>}
           <div className="row"><button className="btn btn-primary" disabled={!file||names.length<2||tooLong||!inWin.length} onClick={()=>onRun(from,to)}>לבדוק {inWin.length} פסקאות (רגיל)</button></div>
           <p className="hint">בזיהוי המשודרג (ניסיוני) רואים את הקול, רמזים מתוכן מפורש ודף מקליט שמור, כולל סתירות. אין שינוי ללא אישורך. נדרשת דגימה מאומתת בטווח או בחירה להשתמש בזיכרון מקומי מתאים.</p>
+          {!!overlapCount&&<div className="row">
+            <span className="hint">{overlapCount} פסקאות מסומנות או צמודות לסימון חפיפה; אינן דגימות לזיהוי קול משודרג.</span>
+            <button className="btn btn-ghost" onClick={()=>onRun(from,to,'v2-overlap')}>סקירת חפיפות מסומנות (ללא קריאת API)</button>
+          </div>}
           <VoiceMemorySettings vid={vid} useMemory={useMemory} setUseMemory={setUseMemory} onForget={onForget}/>
           <div className="row"><button className="btn btn-ghost" disabled={!file||(!v2Verified&&!(useMemory&&vid.memory?.usable))||tooLong||!v2Win.length||!!vid.memoryLoading} onClick={()=>onRun(from,to,'v2',useMemory)}>זיהוי קולי משודרג — {v2Win.length} מקטעים</button></div>
         </>}
@@ -85,7 +90,8 @@ export default function VoiceIdRun({vid,file,onRun,onApply,onClose,onBeforePlay,
         {vid.phase==='res'&&<>
           {playError&&<p style={{color:'var(--danger,#b00020)'}}>{playError}</p>}
           {!vid.ok?<p>{vid.why}</p>:<>
-            {vid.mode==='v2'&&<>
+            {vid.mode==='v2'&&vid.overlapOnly&&<p className="hint">סקירת סימוני חפיפה בתמליל בלבד — ללא ניתוח קולי או שליחת שמע לשרת.</p>}
+            {vid.mode==='v2'&&!vid.overlapOnly&&<>
               <p className="hint">בדיקה ניסיונית משולבת · {vid.profileCount} פרופילי קול תקפים בטווח. הספים עדיין לא כוילו על עבודות אמיתיות. אישור הצעה אינו אימות דובר.</p>
               {!vid.profileCount&&<p className="hint">אין פרופיל קול מאומת תקף בטווח; לא יוצעו שיוכים על סמך קול.</p>}
               {vid.conflicts.map((c,i)=><div key={c.name} className="fsr-row">
@@ -93,7 +99,7 @@ export default function VoiceIdRun({vid,file,onRun,onApply,onClose,onBeforePlay,
                 {c.items.map((it,j)=><button key={it.i} type="button" className="btn btn-ghost btn-sm" onClick={()=>listen('conf'+i+'-'+j,it.a,it.b)}>{playing==='conf'+i+'-'+j?'⏹':'▶'} {clock(it.a)}</button>)}
               </div>)}
             </>}
-            {vid.mode==='v2'&&<>
+            {vid.mode==='v2'&&!vid.overlapOnly&&<>
               {vid.memoryReport&&<p className="hint">זיכרון קולי: {vid.memoryReport.profileCount} פרופילים זמינים. {!vid.memoryReport.versionKnown&&'גרסת המודל אינה מזוהה על ידי השרת; הזיכרון מוצג כרמז בלבד.'} {vid.memoryStale>0&&`${vid.memoryStale} דגימות מהעבודה הנוכחית לא תואמות עוד לאימותים ולכן הוחרגו.`}</p>}
               {!!vid.memoryStale&&<button className="btn btn-ghost btn-sm" disabled={vid.memorySaving} onClick={onForgetStale}>למחוק מהזיכרון {vid.memoryStale} דגימות שאינן תואמות לאימותים</button>}
               {vid.memoryReport?.conflicts.map(c=><p key={c.name} className="hint">דגימות זיכרון סותרות אצל {c.person} — לא נעשה בהן שימוש. אפשר למחוק דגימות בניהול הזיכרון.</p>)}

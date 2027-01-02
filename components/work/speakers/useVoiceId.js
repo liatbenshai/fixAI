@@ -7,6 +7,7 @@ import {spParas,sampLines} from './lines.js';
 import {planSegments,classify,BATCH} from '../../../lib/voiceId.js';
 import {classifyVoiceV2} from '../../../lib/speakerV2/classify.js';
 import {planVoiceV2} from '../../../lib/speakerV2/segments.js';
+import {overlapOf} from '../../../lib/speakerV2/overlapMarks.js';
 import {clipQuality} from '../../../lib/speakerV2/audioQuality.js';
 import {buildEvidenceReview} from '../../../lib/speakerV2/evidenceReview.js';
 import {clientScope,memoryIdentities} from '../../../lib/speakerV2/memoryIdentity.js';
@@ -46,7 +47,7 @@ export function useVoiceId({ed,file,dur,getCur,ensureSpeaker,snapSp,recount,dirt
     const big=(file?.size||0)>DECODE_MAX_MB*1048576,cur=Math.floor((getCur&&getCur())||0);
     // קובץ גדול: ברירת מחדל חצי שעה מהמקום שבו עומדים. קובץ קטן: כל ההקלטה
     const token=++openToken.current,folder=getMemoryFolder?.(),folderScope=clientScope(folder);
-    setVid({phase:'ask',big,memoryScope:folderScope,memoryClient:folder?.name||'',memoryLoading:!!folderScope,v2Plan:planVoiceV2(lines,dur||null),lines:lines.map(l=>({speaker:l.speaker,ver:l.ver,t:l.t})),plan,from:big?cur:0,to:big?cur+1800:Math.ceil(dur||0)||1e9});
+    setVid({phase:'ask',big,memoryScope:folderScope,memoryClient:folder?.name||'',memoryLoading:!!folderScope,v2Plan:planVoiceV2(lines,dur||null),lines:lines.map(l=>({speaker:l.speaker,ver:l.ver,t:l.t,overlap:overlapOf(l)})),plan,from:big?cur:0,to:big?cur+1800:Math.ceil(dur||0)||1e9});
     if(!folderScope)return;
     try{
       const m=await readMemory(folderScope);
@@ -64,6 +65,8 @@ export function useVoiceId({ed,file,dur,getCur,ensureSpeaker,snapSp,recount,dirt
     }catch(e){if(openToken.current===token)setVid(x=>x?.phase==='ask'?{...x,memoryLoading:false,memoryError:'מחיקת הזיכרון נכשלה.'}:x);}
   }
   async function run(from,to,mode='legacy',useMemory=false){
+    const overlapOnly=mode==='v2-overlap';
+    if(overlapOnly){mode='v2';useMemory=false;}
     abort.current?.abort();
     const ac=new AbortController();abort.current=ac;
     const active=()=>abort.current===ac&&!ac.signal.aborted;
@@ -74,6 +77,13 @@ export function useVoiceId({ed,file,dur,getCur,ensureSpeaker,snapSp,recount,dirt
       const ps=spParas(ed),lines=sampLines(ed);
       const evidence=mode==='v2'?JSON.parse(evidenceSnapshot):null;
       const ids=evidence?memoryIdentities(evidence.roster,evidence.client):[];
+      if(overlapOnly){
+        const result=classifyVoiceV2(lines,[],[],roster);
+        const review=buildEvidenceReview(lines,result,evidence.roster,evidence.client,evidence.sheet,{from,to,onlyOverlap:true});
+        setVid({phase:'res',mode,source,roster,lines,review,evidenceSnapshot,memoryUsed:false,memoryStale:0,enroll:[],
+          overlapOnly:true,hasSheet:!!evidence.sheet?.rows?.length,profileCount:0,conflicts:[],ok:true,ps});
+        return;
+      }
       const memoryUsed=mode==='v2'&&useMemory===true&&!!scope;
       const memory=memoryUsed?await readMemory(scope):emptyMemory();
       const currentMemory=memoryUsed?currentMemorySamples(memory.samples,{workId,file:fileMark(file),lines,plan:planVoiceV2(lines,dur||null),identities:ids}):{samples:[],stale:0};

@@ -7,6 +7,7 @@ import {clock} from '../../lib/range.js';
 import {MODEL_SIZE_MB} from '../../lib/overlapRun.js';
 import SepTrack from './SepTrack.js';
 import {SEP_RATE} from '../../lib/overlapSep.js';
+import OverlapActivityReview from './OverlapActivityReview.js';
 
 const NAMES=['דובר א\' (החזק)','דובר ב\'','שאר הקולות'];
 
@@ -21,15 +22,15 @@ export default function OverlapSplit({file,au,loop,cur,dur,setErr,tools}){
   const [prog,setProg]=useState(0);   // התקדמות ההשמעה 0..1
   const [now,setNow]=useState(null);   // איזה זרם מתנגן: 'mix' | 0 | 1
   const [remote,setRemote]=useState(false);   // האם מוגדר שרת הפרדה (Modal)
-  const playStart=useRef(0),play=useRef(null),ctxR=useRef(null),abort=useRef(null);
+  const playStart=useRef(0),playOffset=useRef(0),play=useRef(null),ctxR=useRef(null),abort=useRef(null);
   const stop=()=>{try{play.current&&play.current.stop();}catch(e){}play.current=null;setNow(null);};
   useEffect(()=>()=>{stop();abort.current&&abort.current.abort();try{ctxR.current&&ctxR.current.close();}catch(e){}},[]); // eslint-disable-line
   useEffect(()=>{if(KEEP.file&&KEEP.file!==file){stop();setRes(null);}setSt({phase:'idle',p:0,msg:''});},[file]); // eslint-disable-line
   useEffect(()=>{import('../../lib/overlapRun.js').then(r=>r.serverOn()).then(setRemote).catch(()=>{});},[]);
   useEffect(()=>{
-    if(now==null)return;let raf,t0=playStart.current;
+    if(now==null)return;let raf;
     const len=(now==='mix'?(res&&res.mix.length):(res&&res.srcs[now].length))/SEP_RATE||1;
-    const tick=()=>{const c=ctxR.current;if(c)setProg(Math.min(1,(c.currentTime-t0)/len));raf=requestAnimationFrame(tick);};
+    const tick=()=>{const c=ctxR.current;if(c)setProg(Math.min(1,(playOffset.current+c.currentTime-playStart.current)/len));raf=requestAnimationFrame(tick);};
     tick();return ()=>cancelAnimationFrame(raf);
   },[now]); // eslint-disable-line
   if(!file)return null;
@@ -58,14 +59,14 @@ export default function OverlapSplit({file,au,loop,cur,dur,setErr,tools}){
         await new Promise(r=>setTimeout(r,50));
         out=await rt.separate(mix,null,p=>setSt({phase:'sep',p,msg:'מפרידה את הקולות'}));
       }
-      setRes({seg:s,mix,srcs:out.srcs,single:out.single});setSt({phase:'done',p:1,msg:''});setOpen(true);
+      setRes({seg:s,mix,srcs:out.srcs,single:out.single,coactivity:out.coactivity,remoteOverlap:out.overlap});setSt({phase:'done',p:1,msg:''});setOpen(true);
     }catch(e){
       setSt({phase:'idle',p:0,msg:''});
       if(e&&e.message!=='בוטל')setErr&&setErr('ההפרדה נכשלה: '+(e.message||e));
     }
   };
   const cancel=()=>{abort.current&&abort.current.abort();setSt({phase:'idle',p:0,msg:''});};
-  const playIt=k=>{
+  const playIt=(k,range=null)=>{
     if(!res)return;stop();if(au.current)au.current.pause();
     const data=k==='mix'?res.mix:res.srcs[k];
     if(!ctxR.current)ctxR.current=new (window.AudioContext||window.webkitAudioContext)();
@@ -73,11 +74,15 @@ export default function OverlapSplit({file,au,loop,cur,dur,setErr,tools}){
     const buf=ctx.createBuffer(1,data.length,16000);buf.copyToChannel(data,0);
     const s=ctx.createBufferSource();s.buffer=buf;s.connect(ctx.destination);
     s.onended=()=>{if(play.current===s){play.current=null;setNow(null);}};
-    playStart.current=ctx.currentTime;setProg(0);s.start();play.current=s;setNow(k);
+    const len=data.length/SEP_RATE,offset=Math.max(0,Math.min(len,range?.start??0));
+    const end=Math.max(offset,Math.min(len,range?.end??len));
+    if(end<=offset)return;
+    playStart.current=ctx.currentTime;playOffset.current=offset;setProg(offset/len);
+    s.start(0,offset,end-offset);play.current=s;setNow(k);
   };
   const busy=st.phase!=='idle'&&st.phase!=='done';
   return (
-    <details className="eq ovl" open={open} onToggle={e=>setOpen(e.currentTarget.open)} title="מפרידה קטע קצר שבו שניים מדברים יחד, לשני קולות שאפשר להשמיע בנפרד. הכל קורה בדפדפן וההקלטה לא יוצאת מהמחשב">
+    <details className="eq ovl" open={open} onToggle={e=>setOpen(e.currentTarget.open)} title="מפרידה קטע קצר שבו שניים מדברים יחד, לשני קולות שאפשר להשמיע בנפרד. אפשר להשוות למקור; במצב שרת נשלח רק הקטע שנבחר.">
       <summary>🗣 הפרדת קולות חופפים{res?' •':''}</summary>
       <div className="eq-box ovl-box" dir="rtl">
         <div><b>איך מסמנים קטע:</b> מנגנים עד תחילת החפיפה ולוחצים "סימון התחלה", ממשיכים עד סופה ולוחצים "סימון סוף". בלי סימון, לוקחים 8 שניות מהמקום הנוכחי.</div>
@@ -93,7 +98,8 @@ export default function OverlapSplit({file,au,loop,cur,dur,setErr,tools}){
           <button type="button" className="tl" onClick={cancel}>ביטול</button>
         </>:<button type="button" className="tl" onClick={run} disabled={!seg.ok}>הפרדה של הקטע הזה</button>}
         {res&&<div className="ovl-res">
-          {res.single&&<div className="ovl-warn">נראה שבקטע הזה דיבר בעיקר אדם אחד, אז אין הרבה מה להפריד.</div>}
+          {res.single&&<div className="ovl-warn">אחד מערוצי ההפרדה חלש מאוד לפני איזון העוצמות. ייתכן שזהו דובר חלש או שאריות קול; כדאי להשוות למקור.</div>}
+          <OverlapActivityReview result={res} onListen={playIt}/>
           <div className="sep-tracks">
             {res.srcs.map((d,i)=><SepTrack key={i} name={NAMES[i]||('קול '+(i+1))} data={d} playing={now===i} p={prog} onToggle={()=>now===i?stop():playIt(i)} fileName={'הפרדה-'+(i+1)}/>)}
             <SepTrack name="המקור (להשוואה)" data={res.mix} playing={now==='mix'} p={prog} onToggle={()=>now==='mix'?stop():playIt('mix')} fileName="הפרדה-מקור"/>

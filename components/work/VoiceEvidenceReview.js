@@ -2,6 +2,7 @@
 import {useState} from 'react';
 import {clock} from '../../lib/range.js';
 import TurnEvidence from './TurnEvidence.js';
+import OverlapEvidence from './OverlapEvidence.js';
 
 // בחירה נפרדת לכל פסקה. גם המלצה מסומנת אינה מאושרת מראש.
 export default function VoiceEvidenceReview({review,hasSheet,file,playing,listen,listenHistory,disabled,onApply}){
@@ -25,6 +26,7 @@ export default function VoiceEvidenceReview({review,hasSheet,file,playing,listen
           {!r.clip&&file&&Number.isFinite(r.t)&&<button type="button" className="btn btn-ghost btn-sm" onClick={()=>listen('p'+r.i,r.t)}>▶ האזנה מהפסקה</button>}
         </div>
         <p style={{margin:'4px 0'}}>{r.text.slice(0,200)}</p>
+        <OverlapEvidence overlap={r.overlap}/>
         {r.context.some(Boolean)&&<details style={{margin:'4px 0'}}>
           <summary>הקשר בתמליל (השמות כפי שהם כרגע)</summary>
           {r.context[0]&&<p>לפני · {r.context[0].speaker}: {r.context[0].text}</p>}
