@@ -36,7 +36,7 @@ function PunctCard({settings,setSettings}){
     </tbody></table></div></div>);
 }
 
-export default function MemoryTab({rules,settings,setSettings,refreshRules}){
+export default function MemoryTab({rules,settings,setSettings,refreshRules,historyModel,onHistoryModel}){
   const [q,setQ]=useState('');
   const [filter,setFilter]=useState('useful');
   const [jobs,setJobs]=useState(0);
@@ -135,7 +135,7 @@ export default function MemoryTab({rules,settings,setSettings,refreshRules}){
         </div>
         {err&&<p className="err">{err}</p>}
       </div>
-      <PatternsCard rules={rules} settings={settings} refreshRules={refreshRules}/>
+      <PatternsCard rules={rules} settings={settings} historyModel={historyModel} onHistoryModel={onHistoryModel}/>
       <WeeklyReportCard/>
       <AccuracyCard settings={settings}/>
       <FixExportCard rules={rules} refreshRules={refreshRules}/>

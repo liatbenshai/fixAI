@@ -47,6 +47,11 @@ function Login(){
 export default function Home(){
   const [session,setSession]=useState(undefined);
   const [tab,setTab]=useState('works');
+  const [historyState,setHistoryState]=useState(null);
+  const owner=session?.user?.id;
+  const historyModel=owner&&historyState?.owner===owner?historyState.model:null;
+  useEffect(()=>{setHistoryState(null);},[owner]);
+  const onHistoryModel=model=>setHistoryState(owner&&model?{owner,model}:null);
   const [moreOpen,setMoreOpen]=useState(false);
   const [work,setWork]=useState(null);
   const [audioFile,setAudioFile]=useState(null);
@@ -231,12 +236,12 @@ export default function Home(){
         <p className="hint">מסך העבודה מציג עבודה אחת. בוחרים עבודה ברשימה, או יוצרים חדשה.</p>
         <div className="row" style={{justifyContent:'center'}}><button className="btn btn-primary" onClick={()=>setTab('works')}>לרשימת העבודות</button></div>
       </div></div>}
-      {tab==='work'&&work&&<WorkScreen key={work.id+':'+rev} work={work} rules={rules} settings={settings} setSettings={setSettings}
+      {tab==='work'&&work&&<WorkScreen key={work.id+':'+rev} work={work} rules={rules} historyModel={historyModel} settings={settings} setSettings={setSettings}
         refreshRules={refreshRules} audioFile={audioFile} onSave={saveWork} goReview={()=>setTab('fix')} goExport={()=>setTab('export')}/>}
       {work?(tab==='fix'&&<FixTab key={work.id+':'+rev} work={work} onSaveWork={saveWork} rules={rules} settings={settings} setSettings={setSettings} refreshRules={refreshRules}/>)
         :<div style={{display:tab==='fix'?'block':'none'}}><FixTab key="free" rules={rules} settings={settings} setSettings={setSettings} refreshRules={refreshRules}/></div>}
       {tab==='pair'&&<PairTab rules={rules} settings={settings} setSettings={setSettings} refreshRules={refreshRules}/>}
-      {tab==='memory'&&<MemoryTab rules={rules} settings={settings} setSettings={setSettings} refreshRules={refreshRules}/>}
+      {tab==='memory'&&<MemoryTab rules={rules} settings={settings} setSettings={setSettings} refreshRules={refreshRules} historyModel={historyModel} onHistoryModel={onHistoryModel}/>}
       {tab==='export'&&<ExportPage key={work?work.id+':'+rev:'none'} work={work} settings={settings} setSettings={setSettings} rules={rules} refreshRules={refreshRules} onSaveWork={saveWork} goWork={()=>setTab('work')}/>}
       <div style={{display:tab==='chat'?'block':'none'}}><ChatExport settings={settings} active={tab==='chat'} onCreated={(w,file)=>{setWork(w);setAudioFile(file);localStorage.setItem('timlul-work',w.id);setTab('work');}}/></div>
       {tab==='clients'&&<ClientsPage settings={settings} setSettings={setSettings}/>}

@@ -6,13 +6,14 @@ import {DEFAULT_LEAD} from '../../lib/finalCheck.js';
 import {parseLines,tsSeconds} from '../../lib/engine.js';
 import {compareSpeech} from '../../lib/fidelityV2/compare.js';
 import {buildReviewQueue,reviewFilter,sameReviewRow} from '../../lib/reviewV2/queue.js';
+import {historyReviewFind} from '../../lib/learningV2/historyReviewFind.js';
 import {readReviewRows} from '../../lib/reviewV2/rows.js';
 import {reviewWindow} from '../../lib/reviewV2/playback.js';
 import {isProvisional} from '../../lib/speakerV2/policy.js';
 import ReviewQueuePanel from './ReviewQueuePanel.js';
 
 const generic=/^(?:דובר|דוברת|speaker)\s*\d*$/i;
-export default function useFinalCheck({ed,au,src,workId,settings,setSettings,paraTimes,rangesNow,rules,raw,baseline,getEvidence,disableSolo,onVerify,setMsg}){
+export default function useFinalCheck({ed,au,src,workId,workName,historyModel,settings,setSettings,paraTimes,rangesNow,rules,raw,baseline,getEvidence,disableSolo,onVerify,setMsg}){
   const [run,setRun]=useState(null),[filter,setFilter]=useState('all'),[remaining,setRemaining]=useState(false),[page,setPage]=useState(0),[sourceChoice,setSourceChoice]=useState('none');
   const R=useRef(null);R.current=run;
   const request=useRef(0),cleanupPlay=useRef(null),F=useRef({});
@@ -45,7 +46,11 @@ export default function useFinalCheck({ed,au,src,workId,settings,setSettings,par
         const source=choice==='raw'&&raw?.trim()?parseLines(raw,raw.split('\n').map(tsSeconds)).map(l=>({text:l.content,t:l.t})):choice==='baseline'&&baseline?.trim()?[{text:baseline}]:[];
         if(source.length){const result=compareSpeech(source,snapshot,250);changes=result.changes;note=' · הבדלים בין נוסחים אינם בהכרח טעויות'+(result.omitted?' (עוד '+result.omitted+' הבדלים לא מוצגים)':'');}
       }
-      const items=buildReviewQueue(snapshot,changes,e.rows);
+      const history=historyReviewFind(snapshot,historyModel,{workId,workName,rules,settings});
+      if(history.status==='active')note+=' · ראיות מהארכיון: '+history.findings.length+' הצעות הקשר';
+      else if(history.status==='source')note+=' · עבודה זו שימשה מקור לסריקה, לכן לא מוצגות בה ראיות ממנה';
+      else note+=' · הצעות מהארכיון אינן מופעלות (בלשונית הזיכרון)';
+      const items=buildReviewQueue(snapshot,changes,e.rows,history.findings);
       setRun({items,statuses:{},id:items[0]?.id,source:e.source+note,playing:false});
     }catch(err){if(token===request.current)setRun({items:[],statuses:{},error:'לא ניתן להשלים את הסריקה. נסי לרענן את הרשימה.'});}
   }

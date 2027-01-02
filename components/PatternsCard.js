@@ -1,11 +1,12 @@
 'use client';
 // סקירת הארכיון לקריאה בלבד. שום API של AI, שינוי כללים או שמירה במסד.
-import {useState,useRef,useEffect} from 'react';
+import {useState,useRef,useEffect,useMemo} from 'react';
 import {listHistoryWorks,listHistoryJobs} from '../lib/db.js';
 import {readParas,finalContentOf} from '../lib/doc.js';
 import {contentOfText} from '../lib/learn.js';
 import {loadDict} from '../lib/hebDict.js';
 import HistoryContextPreview from './HistoryContextPreview.js';
+import {buildHistoryReviewModel} from '../lib/learningV2/historyReviewModel.js';
 import {scanHistory} from '../lib/learningV2/historyScan.js';
 
 const pause=()=>new Promise(r=>setTimeout(r,0));
@@ -21,7 +22,7 @@ async function readPages(fetchPage,convert,cancelled,onProgress){
   return out;
 }
 
-export default function PatternsCard({rules=[],settings={}}){
+export default function PatternsCard({rules=[],settings={},historyModel,onHistoryModel}){
   const [busy,setBusy]=useState(''),[error,setError]=useState(''),[result,setResult]=useState(null);
   const [filter,setFilter]=useState('all'),[search,setSearch]=useState('');
   const stop=useRef(false);
@@ -45,6 +46,7 @@ export default function PatternsCard({rules=[],settings={}}){
     }catch(e){if(!cancelled())setError(e.message||String(e));}
     finally{setBusy('');}
   }
+  const model=useMemo(()=>buildHistoryReviewModel(result),[result]);
   const visible=(result?.rows||[]).filter(r=>
     (filter==='all'||(filter==='new'&&!r.saved)||(filter==='conflict'&&(r.kept||r.reverse||r.validWord)))&&
     (r.wrong+' '+r.right+' '+r.example).includes(search.trim()));
@@ -55,6 +57,10 @@ export default function PatternsCard({rules=[],settings={}}){
       <button className="btn btn-run" disabled={!!busy} onClick={run}>{busy||'סריקת העבודות הקודמות'}</button>
       {busy&&<button className="btn btn-ghost" onClick={()=>{stop.current=true;setBusy('מבטלת...');}}>ביטול</button>}
     </div>
+    {historyModel&&<div className="row">
+      <p className="hint">פעילים בסבב הנוכחי {historyModel.count} הקשרים מהארכיון. ההצעות מוצגות במרכז בדיקה והאזנה, ללא שינוי נוסח.</p>
+      <button className="btn btn-ghost" onClick={()=>onHistoryModel(null)}>כיבוי הצעות מהארכיון</button>
+    </div>}
     {error&&<p className="err">{error}</p>}
     {result&&<>
       <div className="stats">
@@ -65,6 +71,8 @@ export default function PatternsCard({rules=[],settings={}}){
       <p className="hint">נקראו {result.stats.works} עבודות גמורות ו־{result.stats.jobs} השוואות. לא נספרו שוב {result.stats.duplicates} רשומות בעלות שם או בסיס זהה; דולגו {result.stats.incremental} השוואות מצטברות חלקיות, {result.stats.missing} ללא שני נוסחים ו־{result.stats.unnamed} ללא שם. השיוך היסטורי לפי שם ובסיס, לא מזהה הקלטה. נוסח סופי עשוי לכלול גם תיקוני מערכת.</p>
       <p className="hint">מוצגים עד 150 תיקונים חוזרים. “נשאר” הוא מופע שנמצא ללא שינוי בנוסח הסופי, לא אימות מפורש. הקשר נבדק גם בשיטה שבה כל עבודה נבחנת לפי העבודות האחרות בלבד. גם דפוס מבוסס הוא הצעה לבדיקה, לא אישור לתיקון.</p>
       <p className="hint">בין נוסח הבסיס לנוסח הסופי נמצאו {result.fidelity.missing} מילים שהוסרו, {result.fidelity.added} מילים שנוספו, {result.fidelity.replaced} קבוצות החלפה ו־{result.fidelity.sensitive} שינויים רגישים. אלו הבדלי נוסח שזוהו, לא טעויות הקלטה מאומתות.</p>
+      <p className="hint">נמצאו {model.count} הקשרים משני הצדדים עם תמיכה בשלוש עבודות לפחות, ללא דוגמה נגדית באותו הקשר בבדיקה. ניתן להציג אותם כהצעות בתמליל אחר, לא כמחליפים אוטומטיים. ההפעלה נשמרת בזיכרון הדפדפן עד רענון או יציאה בלבד, לא במסד.</p>
+      <button className="btn btn-run btn-sm" disabled={!model.count||!!busy||historyModel===model} onClick={()=>onHistoryModel(model)}>הפעלת הצעות במרכז הבדיקה</button>
       <HistoryContextPreview rows={result.rows}/>
       <div className="row">
         <input className="search" placeholder="חיפוש תיקון בעברית" value={search} onChange={e=>setSearch(e.target.value)}/>

@@ -69,7 +69,7 @@ import {onPedal,onPedalStatus,autoConnectPedal,connectPedal,DEFAULT_PLAYER} from
 
 const WORD_LEAD=0.6; // שניות אחורה מהמילה המוערכת, כדי לא לפספס את תחילתה
 const MARK_SEL='mark.lrn-a,mark.lrn-f,mark.kw,mark.gen';
-export default function WorkScreen({work,rules,settings,setSettings,refreshRules,audioFile,onSave,goReview,goExport}){
+export default function WorkScreen({work,rules,historyModel,settings,setSettings,refreshRules,audioFile,onSave,goReview,goExport}){
   const ed=useRef(null),au=useRef(null);
   const P={...DEFAULT_PLAYER,...(settings.player||{})};
   const Pref=useRef(P);Pref.current=P;
@@ -1213,7 +1213,7 @@ export default function WorkScreen({work,rules,settings,setSettings,refreshRules
   useEffect(()=>{if(P.wordHi===false)setHilite(null);},[P.wordHi]);
   useEffect(()=>()=>setHilite(null),[]);
   const setPlayerP=patch=>setSettings({player:{...(settings.player||{}),...patch}});
-  const fcheck=useFinalCheck({ed,au,src,workId:work.id,settings,setSettings,paraTimes:times,rangesNow,rules,raw:work.raw,baseline:work.baseline,getEvidence:reviewEvidenceForQueue,disableSolo:()=>{soloR.current=null;setSolo(null);},onVerify:p=>{snapSp('אימות מפורש במרכז הבדיקה');setVerified(p,true);recount();dirty();setMsg('אימות דובר נשמר באישורך.');},setMsg});
+  const fcheck=useFinalCheck({ed,au,src,workId:work.id,workName:work.name,historyModel,settings,setSettings,paraTimes:times,rangesNow,rules,raw:work.raw,baseline:work.baseline,getEvidence:reviewEvidenceForQueue,disableSolo:()=>{soloR.current=null;setSolo(null);},onVerify:p=>{snapSp('אימות מפורש במרכז הבדיקה');setVerified(p,true);recount();dirty();setMsg('אימות דובר נשמר באישורך.');},setMsg});
   const tools=useAudioTools({au,src,volume:P.volume==null?1:+P.volume,mode:P.audioMode||(P.boost?'speech':'off'),spk:gainOf(P.spGain,nowSpk)*soloFactor(solo,nowSpk),bass:clampEq(P.bass),treble:clampEq(P.treble),lvl:clampLvl(P.lvl==null?1:P.lvl),slowOn:!!P.slowOn,setPlayer:setPlayerP});
   // שמע שזוכר את ההקלטה: ההגדרות נשמרות ב-work.meta.aud וחוזרות כשפותחים אותה שוב
   const audLoaded=useRef(null);
